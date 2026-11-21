@@ -1,0 +1,8 @@
+# HPC tooling used by tools/ (profiling, monitoring, MPI).
+# mpi4py additionally needs an MPI runtime:
+#   Windows : Microsoft MPI (msmpisetup.exe)  -> see tools/mpi/README.md
+#   Linux   : sudo apt install openmpi-bin libopenmpi-dev
+py-spy>=0.3.14
+line_profiler>=4.1
+snakeviz>=2.2
+mpi4py>=4.0

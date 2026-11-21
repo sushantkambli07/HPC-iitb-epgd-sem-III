@@ -1,0 +1,15 @@
+# Runtime dependencies (ranges). For the exact, tested versions use requirements-lock.txt.
+numpy>=1.26
+pandas>=2.2
+scipy>=1.13
+scikit-learn>=1.5.2,<1.11   # SVC(probability=True) removed in 1.11
+scikit-image>=0.24
+opencv-python-headless>=4.10
+imbalanced-learn>=0.12.4
+matplotlib>=3.9
+seaborn>=0.13
+pillow>=10.4
+pyyaml>=6.0
+joblib>=1.4
+psutil>=6.0
+threadpoolctl>=3.5

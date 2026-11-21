@@ -1,0 +1,287 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="1000" viewBox="0 0 1560 1000" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif">
+  <title>Cricket Object Detector - System Architecture (baseline v1.0)</title>
+  <desc>Layered architecture of the production refactor: interface, inputs, processing pipeline, persisted state and observability, with data-flow arrows and a legend.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#37474F"/>
+    </marker>
+    <marker id="arrow-teal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#00897B"/>
+    </marker>
+    <style>
+      .title{font-size:26px;font-weight:700;fill:#1A2733}
+      .subtitle{font-size:14px;fill:#546E7A}
+      .tab{font-size:12px;font-weight:700;fill:#FFFFFF;letter-spacing:1.5px}
+      .group{font-size:12px;font-weight:700;letter-spacing:1px}
+      .bt{font-size:15px;font-weight:700;fill:#1A2733}
+      .b{font-size:12.5px;fill:#37474F}
+      .m{font-size:11.5px;fill:#263238;font-family:Consolas, Menlo, monospace}
+      .s{font-size:11px;fill:#607D8B;font-style:italic}
+      .num{font-size:13px;font-weight:700;fill:#FFFFFF}
+      .leg{font-size:12.5px;fill:#37474F}
+      .flow{stroke:#37474F;stroke-width:1.8;fill:none}
+      .read{stroke:#37474F;stroke-width:1.6;fill:none;stroke-dasharray:6 4}
+      .tele{stroke:#00897B;stroke-width:1.8;fill:none;stroke-dasharray:2 4}
+    </style>
+  </defs>
+
+  <rect width="1560" height="1000" fill="#FFFFFF"/>
+
+  <!-- ===== Title ===== -->
+  <text x="22" y="44" class="title">Cricket Object Detector — System Architecture</text>
+  <text x="22" y="70" class="subtitle">Production refactor of the Sem-1 notebooks · baseline v1.0 (serial reference implementation) · package src/cricket_detector</text>
+  <text x="1530" y="44" class="subtitle" text-anchor="end">Group 03 · IIT Bombay EPGD · HPC capstone</text>
+  <text x="1530" y="70" class="subtitle" text-anchor="end">CPU-only · Python 3.11–3.13</text>
+
+  <!-- ===== Row A: Interface ===== -->
+  <rect x="22" y="96" width="34" height="100" rx="6" fill="#546E7A"/>
+  <text class="tab" transform="translate(44,146) rotate(-90)" text-anchor="middle">INTERFACE</text>
+  <rect x="60" y="96" width="1470" height="100" rx="8" fill="#F7F9FA" stroke="#B0BEC5"/>
+
+  <rect x="80" y="112" width="460" height="72" rx="7" fill="#ECEFF1" stroke="#546E7A" stroke-width="1.6"/>
+  <text x="96" y="136" class="bt">Command-line interface · cricket-detector</text>
+  <text x="96" y="157" class="m">info · prepare-data · verify-data · extract · label</text>
+  <text x="96" y="174" class="m">train · predict · mark · run-all · annotate   (exit 0/1/2)</text>
+
+  <rect x="564" y="112" width="218" height="72" rx="7" fill="#ECEFF1" stroke="#546E7A" stroke-width="1.6"/>
+  <text x="580" y="136" class="bt">Annotation GUI</text>
+  <text x="580" y="157" class="b">tkinter 8×8 tile tagger</text>
+  <text x="580" y="174" class="m">annotate</text>
+
+  <rect x="806" y="112" width="460" height="72" rx="7" fill="#ECEFF1" stroke="#546E7A" stroke-width="1.6"/>
+  <text x="822" y="136" class="bt">Configuration</text>
+  <text x="822" y="157" class="m">configs/default.yaml · smoke.yaml · -o key=value</text>
+  <text x="822" y="174" class="b">extends-inheritance · typed, validated, path-resolved</text>
+
+  <rect x="1290" y="112" width="218" height="72" rx="7" fill="#ECEFF1" stroke="#546E7A" stroke-width="1.6"/>
+  <text x="1306" y="136" class="bt">Automation</text>
+  <text x="1306" y="157" class="m">scripts/setup_env</text>
+  <text x="1306" y="174" class="m">scripts/run_pipeline</text>
+
+  <!-- ===== Row B: Inputs ===== -->
+  <rect x="22" y="212" width="34" height="130" rx="6" fill="#1E88E5"/>
+  <text class="tab" transform="translate(44,277) rotate(-90)" text-anchor="middle">INPUTS</text>
+  <rect x="60" y="212" width="734" height="130" rx="8" fill="#F5FAFF" stroke="#90CAF9"/>
+  <text x="76" y="231" class="group" fill="#1565C0">DATA  ·  images git-ignored (copyright, size)</text>
+  <rect x="798" y="212" width="732" height="130" rx="8" fill="#FFF7FA" stroke="#F48FB1"/>
+  <text x="814" y="231" class="group" fill="#AD1457">DOMAIN CONTRACTS  ·  constants.py · features/descriptors.py</text>
+
+  <rect x="80" y="242" width="218" height="88" rx="7" fill="#FFFFFF" stroke="#90A4AE" stroke-width="1.6" stroke-dasharray="6 4"/>
+  <text x="96" y="265" class="bt">Sem-1 image folders</text>
+  <text x="96" y="286" class="b">external · read-only source</text>
+  <text x="96" y="304" class="b">555 train · 64 test images</text>
+  <text x="96" y="321" class="s">never modified</text>
+
+  <rect x="322" y="242" width="218" height="88" rx="7" fill="#E3F2FD" stroke="#1E88E5" stroke-width="1.6"/>
+  <text x="338" y="265" class="bt">Frozen dataset</text>
+  <text x="338" y="286" class="m">data/raw/train  326 img</text>
+  <text x="338" y="304" class="m">data/raw/test    64 img</text>
+  <text x="338" y="321" class="s">labelled images only</text>
+
+  <rect x="564" y="242" width="218" height="88" rx="7" fill="#E3F2FD" stroke="#1E88E5" stroke-width="1.6"/>
+  <text x="580" y="265" class="bt">Annotations</text>
+  <text x="580" y="286" class="m">data/annotations/*.csv</text>
+  <text x="580" y="304" class="b">326 images · 2,271 object tiles</text>
+  <text x="580" y="321" class="s">committed (our own labels)</text>
+
+  <rect x="806" y="242" width="460" height="88" rx="7" fill="#FCE4EC" stroke="#D81B60" stroke-width="1.6"/>
+  <text x="822" y="265" class="bt">Feature specification · 3,290 values per tile</text>
+  <text x="822" y="286" class="m">HOG 3168 · LBP 28 · HSV 57 · Edge 9</text>
+  <text x="822" y="304" class="m">Shape 5 · Stats 7 · Gabor 16</text>
+  <text x="822" y="321" class="s">FEATURE_SPEC_VERSION "sem1-v1" · verified equal to Sem-1 output</text>
+
+  <rect x="1290" y="242" width="218" height="88" rx="7" fill="#FCE4EC" stroke="#D81B60" stroke-width="1.6"/>
+  <text x="1306" y="265" class="bt">Classes &amp; grid</text>
+  <text x="1306" y="286" class="b">0 Background · 1 Ball</text>
+  <text x="1306" y="304" class="b">2 Bat · 3 Stump</text>
+  <text x="1306" y="321" class="s">8×8 tiles → c01…c64</text>
+
+  <!-- ===== Row C: Pipeline ===== -->
+  <rect x="22" y="358" width="34" height="220" rx="6" fill="#43A047"/>
+  <text class="tab" transform="translate(44,468) rotate(-90)" text-anchor="middle">PROCESSING PIPELINE</text>
+  <rect x="60" y="358" width="1470" height="220" rx="8" fill="#F6FBF6" stroke="#A5D6A7"/>
+
+  <!-- S1 -->
+  <rect x="80" y="374" width="218" height="188" rx="7" fill="#E8F5E9" stroke="#43A047" stroke-width="1.6"/>
+  <circle cx="102" cy="398" r="13" fill="#2E7D32"/><text x="102" y="403" class="num" text-anchor="middle">1</text>
+  <text x="122" y="404" class="bt">Prepare data</text>
+  <text x="96" y="428" class="m">prepare-data</text>
+  <text x="96" y="452" class="b">copy labelled images</text>
+  <text x="96" y="470" class="b">decode-check every file</text>
+  <text x="96" y="488" class="b">SHA-256 manifest</text>
+  <text x="96" y="506" class="m">verify-data</text>
+  <text x="96" y="524" class="b">= data-freeze check</text>
+  <text x="96" y="548" class="s">one-off / on change</text>
+
+  <!-- S2 -->
+  <rect x="322" y="374" width="218" height="188" rx="7" fill="#E8F5E9" stroke="#43A047" stroke-width="1.6"/>
+  <circle cx="344" cy="398" r="13" fill="#2E7D32"/><text x="344" y="403" class="num" text-anchor="middle">2</text>
+  <text x="364" y="404" class="bt">Extract features</text>
+  <text x="338" y="428" class="m">extract --split all</text>
+  <text x="338" y="452" class="b">resize 800×600 → 8×8 tiles</text>
+  <text x="338" y="470" class="b">7 descriptors per tile</text>
+  <text x="338" y="488" class="b">→ 3,290 float64 values</text>
+  <text x="338" y="506" class="b">pure fn per image</text>
+  <text x="338" y="524" class="b">serial loop over images</text>
+  <text x="338" y="548" class="s">40 % of run · ≈1 s / image</text>
+
+  <!-- S3 -->
+  <rect x="564" y="374" width="218" height="188" rx="7" fill="#E8F5E9" stroke="#43A047" stroke-width="1.6"/>
+  <circle cx="586" cy="398" r="13" fill="#2E7D32"/><text x="586" y="403" class="num" text-anchor="middle">3</text>
+  <text x="606" y="404" class="bt">Label</text>
+  <text x="580" y="428" class="m">label</text>
+  <text x="580" y="452" class="b">validate wide tag CSVs</text>
+  <text x="580" y="470" class="b">(image, row, col) → class</text>
+  <text x="580" y="488" class="b">untagged tile → 0</text>
+  <text x="580" y="506" class="b">unlabelled images dropped</text>
+  <text x="580" y="524" class="b">adds column y</text>
+  <text x="580" y="548" class="s">I/O-bound: 86 s CSV rewrite</text>
+
+  <!-- S4 -->
+  <rect x="806" y="374" width="218" height="188" rx="7" fill="#E8F5E9" stroke="#43A047" stroke-width="1.6"/>
+  <circle cx="828" cy="398" r="13" fill="#2E7D32"/><text x="828" y="403" class="num" text-anchor="middle">4</text>
+  <text x="848" y="404" class="bt">Train</text>
+  <text x="822" y="428" class="m">train</text>
+  <text x="822" y="452" class="b">SelectKBest 500 → RFE 250</text>
+  <text x="822" y="470" class="b">undersample + B-SMOTE</text>
+  <text x="822" y="488" class="b">RobustScaler → PCA 95 %</text>
+  <text x="822" y="506" class="b">5-fold CV: RF vs SVC-RBF</text>
+  <text x="822" y="524" class="b">best mean CV → bundle</text>
+  <text x="822" y="548" class="s">RFE: 258 s on 1 core</text>
+
+  <!-- S5 -->
+  <rect x="1048" y="374" width="218" height="188" rx="7" fill="#E8F5E9" stroke="#43A047" stroke-width="1.6"/>
+  <circle cx="1070" cy="398" r="13" fill="#2E7D32"/><text x="1070" y="403" class="num" text-anchor="middle">5</text>
+  <text x="1090" y="404" class="bt">Predict &amp; evaluate</text>
+  <text x="1064" y="428" class="m">predict --split all</text>
+  <text x="1064" y="452" class="b">reads features + bundle</text>
+  <text x="1064" y="470" class="b">selector → scaler → PCA</text>
+  <text x="1064" y="488" class="b">model + margin rule 0.45</text>
+  <text x="1064" y="506" class="b">metrics/plots if labelled</text>
+  <text x="1064" y="524" class="b">grid c01…c64 per image</text>
+  <text x="1064" y="548" class="s">vectorised margin rule</text>
+
+  <!-- S6 -->
+  <rect x="1290" y="374" width="218" height="188" rx="7" fill="#E8F5E9" stroke="#43A047" stroke-width="1.6"/>
+  <circle cx="1312" cy="398" r="13" fill="#2E7D32"/><text x="1312" y="403" class="num" text-anchor="middle">6</text>
+  <text x="1332" y="404" class="bt">Mark</text>
+  <text x="1306" y="428" class="m">mark</text>
+  <text x="1306" y="452" class="b">reads grid CSV + images</text>
+  <text x="1306" y="470" class="b">overlay predicted cells</text>
+  <text x="1306" y="488" class="b">Ball green · Bat red</text>
+  <text x="1306" y="506" class="b">Stump blue · 8×8 grid</text>
+  <text x="1306" y="524" class="b">one PNG per image</text>
+  <text x="1306" y="548" class="s">default split: test</text>
+
+  <!-- ===== Row D: Persisted state ===== -->
+  <rect x="22" y="594" width="34" height="120" rx="6" fill="#8E24AA"/>
+  <text class="tab" transform="translate(44,654) rotate(-90)" text-anchor="middle">STORAGE</text>
+  <rect x="60" y="594" width="1470" height="120" rx="8" fill="#FCF7FD" stroke="#CE93D8"/>
+
+  <rect x="80" y="610" width="218" height="92" rx="7" fill="#E3F2FD" stroke="#1E88E5" stroke-width="1.6"/>
+  <text x="96" y="633" class="bt">Data manifest</text>
+  <text x="96" y="654" class="m">data/manifest.json</text>
+  <text x="96" y="672" class="b">name · bytes · SHA-256</text>
+  <text x="96" y="690" class="s">committed · no local paths</text>
+
+  <rect x="322" y="610" width="460" height="92" rx="7" fill="#F3E5F5" stroke="#8E24AA" stroke-width="1.6"/>
+  <text x="338" y="633" class="bt">Feature store · CSV, float64 (Sem-1 format)</text>
+  <text x="338" y="654" class="m">data/processed/features_train.csv · features_test.csv</text>
+  <text x="338" y="672" class="m">data/processed/train_labeled.csv   (+ column y)</text>
+  <text x="338" y="690" class="s" id="feature-store-note">1.2 GB text for 20,864 tiles × 3,290 · CSV I/O = 24 % of baseline run</text>
+
+  <rect x="806" y="610" width="218" height="92" rx="7" fill="#F3E5F5" stroke="#8E24AA" stroke-width="1.6"/>
+  <text x="822" y="633" class="bt">Model bundle</text>
+  <text x="822" y="654" class="m">artifacts/model_bundle</text>
+  <text x="822" y="672" class="b">selector·scaler·PCA·model</text>
+  <text x="822" y="690" class="s">+ training_report.json</text>
+
+  <rect x="1048" y="610" width="460" height="92" rx="7" fill="#FFF3E0" stroke="#EF6C00" stroke-width="1.6"/>
+  <text x="1064" y="633" class="bt">Results</text>
+  <text x="1064" y="654" class="m">results/predictions/predictions_{train,test}.csv</text>
+  <text x="1064" y="672" class="m">results/evaluation/{split}/ metrics · ROC · confusion</text>
+  <text x="1064" y="690" class="m">results/group_03_output.csv · results/marked/</text>
+
+  <!-- ===== Row E: Observability ===== -->
+  <rect x="22" y="730" width="34" height="100" rx="6" fill="#00897B"/>
+  <text class="tab" transform="translate(44,780) rotate(-90)" text-anchor="middle">OBSERVE</text>
+  <rect x="60" y="730" width="1470" height="100" rx="8" fill="#F4FBFA" stroke="#80CBC4"/>
+
+  <rect x="80" y="746" width="339" height="72" rx="7" fill="#E0F2F1" stroke="#00897B" stroke-width="1.6"/>
+  <text x="96" y="770" class="bt">Run recorder</text>
+  <text x="96" y="790" class="m">results/runs/&lt;run_id&gt;/run.json</text>
+  <text x="96" y="807" class="b">per stage: wall · CPU · RSS · env · config</text>
+
+  <rect x="443" y="746" width="339" height="72" rx="7" fill="#E0F2F1" stroke="#00897B" stroke-width="1.6"/>
+  <text x="459" y="770" class="bt">HPC toolkit · tools/</text>
+  <text x="459" y="790" class="b">profilers · resource monitor · benchmarks</text>
+  <text x="459" y="807" class="b">stage breakdown · Amdahl · scaling analysis</text>
+
+  <rect x="806" y="746" width="339" height="72" rx="7" fill="#E0F2F1" stroke="#00897B" stroke-width="1.6"/>
+  <text x="822" y="770" class="bt">Structured logging</text>
+  <text x="822" y="790" class="m">console + results/runs/&lt;id&gt;/run.log</text>
+  <text x="822" y="807" class="b">atomic writes · explicit error messages</text>
+
+  <rect x="1169" y="746" width="339" height="72" rx="7" fill="#E0F2F1" stroke="#00897B" stroke-width="1.6"/>
+  <text x="1185" y="770" class="bt">Test suite · pytest</text>
+  <text x="1185" y="790" class="b">unit tests + synthetic end-to-end run</text>
+  <text x="1185" y="807" class="b">feature parity checked vs Sem-1 CSV</text>
+
+  <!-- ===== Arrows ===== -->
+  <!-- interface -> inputs / pipeline -->
+  <path class="flow" d="M673,184 V240" marker-end="url(#arrow)"/>
+  <path class="flow" d="M520,184 V202 H552 V355" marker-end="url(#arrow)"/>
+  <path class="flow" d="M1250,184 V202 H1278 V355" marker-end="url(#arrow)"/>
+  <!-- inputs -> stages -->
+  <path class="read" d="M189,330 V372" marker-end="url(#arrow)"/>
+  <path class="flow" d="M298,400 H310 V300 H320" marker-end="url(#arrow)"/>
+  <path class="read" d="M431,330 V372" marker-end="url(#arrow)"/>
+  <path class="read" d="M673,330 V372" marker-end="url(#arrow)"/>
+  <!-- stage chain -->
+  <path class="flow" d="M298,470 H320" marker-end="url(#arrow)"/>
+  <path class="flow" d="M540,470 H562" marker-end="url(#arrow)"/>
+  <path class="flow" d="M782,470 H804" marker-end="url(#arrow)"/>
+  <path class="flow" d="M1024,470 H1046" marker-end="url(#arrow)"/>
+  <path class="flow" d="M1266,470 H1288" marker-end="url(#arrow)"/>
+  <!-- stages -> persisted state -->
+  <path class="flow" d="M189,562 V608" marker-end="url(#arrow)"/>
+  <path class="flow" d="M431,562 V608" marker-end="url(#arrow)"/>
+  <path class="flow" d="M673,562 V608" marker-end="url(#arrow)"/>
+  <path class="flow" d="M915,562 V608" marker-end="url(#arrow)"/>
+  <path class="flow" d="M1157,562 V608" marker-end="url(#arrow)"/>
+  <path class="flow" d="M1399,562 V608" marker-end="url(#arrow)"/>
+  <!-- persisted state -> stages (reads) -->
+  <path class="read" d="M782,640 H794 V586 H840 V564" marker-end="url(#arrow)"/>
+  <path class="read" d="M1024,640 H1036 V586 H1080 V564" marker-end="url(#arrow)"/>
+  <!-- telemetry -->
+  <path class="tele" d="M80,540 H68 V782 H78" marker-end="url(#arrow-teal)"/>
+  <path class="tele" d="M419,782 H441" marker-end="url(#arrow-teal)"/>
+
+  <!-- arrow labels -->
+  <text x="681" y="220" class="s">writes tags</text>
+  <text x="560" y="350" class="s">invokes</text>
+  <text x="1286" y="350" class="s">parameters</text>
+  <text x="788" y="584" class="s" text-anchor="end">reads train_labeled</text>
+  <text x="1030" y="584" class="s" text-anchor="end">loads bundle</text>
+
+  <!-- ===== Legend ===== -->
+  <rect x="22" y="848" width="1508" height="112" rx="8" fill="#FAFAFA" stroke="#CFD8DC"/>
+  <text x="40" y="872" class="group" fill="#455A64">LEGEND</text>
+
+  <rect x="40"   y="886" width="26" height="16" rx="3" fill="#ECEFF1" stroke="#546E7A"/><text x="74"   y="899" class="leg">Interface</text>
+  <rect x="222"  y="886" width="26" height="16" rx="3" fill="#E3F2FD" stroke="#1E88E5"/><text x="256"  y="899" class="leg">Data input / manifest</text>
+  <rect x="440"  y="886" width="26" height="16" rx="3" fill="#FCE4EC" stroke="#D81B60"/><text x="474"  y="899" class="leg">Domain contract</text>
+  <rect x="622"  y="886" width="26" height="16" rx="3" fill="#E8F5E9" stroke="#43A047"/><text x="656"  y="899" class="leg">Compute stage</text>
+  <rect x="790"  y="886" width="26" height="16" rx="3" fill="#F3E5F5" stroke="#8E24AA"/><text x="824"  y="899" class="leg">Persisted artifact</text>
+  <rect x="980"  y="886" width="26" height="16" rx="3" fill="#FFF3E0" stroke="#EF6C00"/><text x="1014" y="899" class="leg">Result / deliverable</text>
+  <rect x="1180" y="886" width="26" height="16" rx="3" fill="#E0F2F1" stroke="#00897B"/><text x="1214" y="899" class="leg">Observability &amp; QA</text>
+  <rect x="1372" y="886" width="26" height="16" rx="3" fill="#FFFFFF" stroke="#90A4AE" stroke-dasharray="4 3"/><text x="1406" y="899" class="leg">External, read-only</text>
+
+  <path class="flow" d="M40,936 H90" marker-end="url(#arrow)"/><text x="100" y="940" class="leg">data flow / writes</text>
+  <path class="read" d="M262,936 H312" marker-end="url(#arrow)"/><text x="322" y="940" class="leg">reads / loads</text>
+  <path class="tele" d="M450,936 H500" marker-end="url(#arrow-teal)"/><text x="510" y="940" class="leg">telemetry (stage timings)</text>
+  <circle cx="712" cy="936" r="11" fill="#2E7D32"/><text x="712" y="941" class="num" text-anchor="middle">n</text><text x="730" y="940" class="leg">execution order (run-all = 2 → 6)</text>
+  <text x="1010" y="940" class="leg">Baseline is serial by design · HPC target: docs/hpc/HPC_ARCHITECTURE.md</text>
+
+  <text x="22" y="988" class="s">docs/architecture/diagrams/system_architecture.svg · every stage is a CLI command; stage contracts in docs/architecture/ARCHITECTURE.md</text>
+</svg>

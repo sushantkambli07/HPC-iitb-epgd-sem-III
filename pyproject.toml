@@ -1,0 +1,62 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cricket-detector"
+version = "1.0.0"
+description = "Tile-level cricket object detection (ball, bat, stump) with hand-crafted features - HPC capstone baseline (IIT Bombay EPGD Sem III, Group 03)"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Group 03 - IIT Bombay EPGD" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering :: Image Recognition",
+]
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.2",
+    "scipy>=1.13",
+    "scikit-learn>=1.5.2,<1.11",  # SVC(probability=True) is removed in 1.11
+    "scikit-image>=0.24",
+    "opencv-python-headless>=4.10",
+    "imbalanced-learn>=0.12.4",
+    "matplotlib>=3.9",
+    "seaborn>=0.13",
+    "pillow>=10.4",
+    "pyyaml>=6.0",
+    "joblib>=1.4",
+    "psutil>=6.0",
+    "threadpoolctl>=3.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6"]
+hpc = [
+    "py-spy>=0.3.14",      # sampling profiler (flame graphs, sees worker processes)
+    "line_profiler>=4.1",  # line-level instrumentation of hot functions
+    "snakeviz>=2.2",       # browser viewer for cProfile output
+    "mpi4py>=4.0",         # distributed memory (needs MS-MPI or OpenMPI installed)
+]
+
+[project.scripts]
+cricket-detector = "cricket_detector.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+markers = ["slow: end-to-end tests that extract features from images (deselect with -m 'not slow')"]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "tests", "tools"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501"]

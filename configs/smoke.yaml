@@ -1,0 +1,18 @@
+# Fast end-to-end check on a subset of the real data (~2-4 minutes on a laptop).
+# Outputs go to separate folders so they never mix with baseline results.
+#   cricket-detector run-all -c configs/smoke.yaml
+extends: default.yaml
+
+paths:
+  processed: data/processed/smoke
+  artifacts: artifacts/smoke
+  results: results/smoke
+
+data:
+  train_subset: 60
+  test_subset: 6
+
+training:
+  feature_selection:
+    univariate_k: 200
+    n_features: 80

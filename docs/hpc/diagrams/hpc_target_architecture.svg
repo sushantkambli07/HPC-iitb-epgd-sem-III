@@ -1,0 +1,269 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="1110" viewBox="0 0 1560 1110" font-family="Segoe UI, Helvetica Neue, Arial, sans-serif">
+  <title>HPC Target Architecture - planned changes E1-E8</title>
+  <desc>Target state of the pipeline after the HPC changes: execution control plane, parallel feature extraction backends, data layout and storage, training parallelism, inference, and the measurement plane. Colour encodes the HPC technique; dashed borders mark components still to be implemented.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#37474F"/>
+    </marker>
+    <marker id="at" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#00897B"/>
+    </marker>
+    <style>
+      .title{font-size:26px;font-weight:700;fill:#1A2733}
+      .subtitle{font-size:14px;fill:#546E7A}
+      .tab{font-size:12px;font-weight:700;fill:#FFFFFF;letter-spacing:1.5px}
+      .bt{font-size:15px;font-weight:700;fill:#1A2733}
+      .b{font-size:12.5px;fill:#37474F}
+      .m{font-size:11.5px;fill:#263238;font-family:Consolas, Menlo, monospace}
+      .s{font-size:11px;fill:#607D8B;font-style:italic}
+      .badge{font-size:11px;font-weight:700;fill:#FFFFFF}
+      .leg{font-size:12.5px;fill:#37474F}
+      .flow{stroke:#37474F;stroke-width:1.8;fill:none}
+      .tflow{stroke:#00897B;stroke-width:1.8;fill:none}
+      .todo{stroke-dasharray:7 4}
+    </style>
+  </defs>
+
+  <rect width="1560" height="1110" fill="#FFFFFF"/>
+
+  <text x="22" y="44" class="title">HPC Target Architecture — planned changes (E1 – E8)</text>
+  <text x="22" y="70" class="subtitle">What changes relative to the serial baseline · colour = HPC technique · dashed border = to implement · grey = unchanged baseline component</text>
+  <text x="1530" y="44" class="subtitle" text-anchor="end">Group 03 · HPC capstone</text>
+  <text x="1530" y="70" class="subtitle" text-anchor="end">experiment ids → tools/benchmarking/experiments.yaml</text>
+
+  <!-- ============ Row A: control plane ============ -->
+  <rect x="22" y="92" width="34" height="112" rx="6" fill="#546E7A"/>
+  <text class="tab" transform="translate(44,148) rotate(-90)" text-anchor="middle">CONTROL</text>
+  <rect x="60" y="92" width="1470" height="112" rx="8" fill="#F7F9FA" stroke="#B0BEC5"/>
+
+  <rect x="80" y="106" width="350" height="86" rx="7" fill="#E8F5E9" stroke="#43A047" stroke-width="1.6" class="todo"/>
+  <text x="96" y="129" class="bt">Launchers &amp; backend switch</text>
+  <text x="96" y="150" class="m">-o execution.backend=serial|process|mpi</text>
+  <text x="96" y="167" class="m">-o execution.workers=P</text>
+  <text x="96" y="184" class="m">mpiexec -n P python -m cricket_detector</text>
+
+  <rect x="454" y="106" width="350" height="86" rx="7" fill="#FFF3E0" stroke="#EF6C00" stroke-width="1.6" class="todo"/>
+  <text x="470" y="129" class="bt">Thread governor (oversubscription)</text>
+  <text x="470" y="150" class="m">OMP/MKL/OPENBLAS_NUM_THREADS=1 per worker</text>
+  <text x="470" y="167" class="m">threadpoolctl · cv2.setNumThreads(1)</text>
+  <text x="470" y="184" class="b">rule: workers × threads ≤ logical cores</text>
+
+  <rect x="828" y="106" width="300" height="86" rx="7" fill="#FFEBEE" stroke="#C62828" stroke-width="1.6"/>
+  <text x="844" y="129" class="bt">Correctness gate (every change)</text>
+  <text x="844" y="150" class="b">features identical to serial run</text>
+  <text x="844" y="167" class="b">weighted F1 within agreed tolerance</text>
+  <text x="844" y="184" class="b">same seeds · same frozen dataset</text>
+
+  <rect x="1152" y="106" width="356" height="86" rx="7" fill="#ECEFF1" stroke="#546E7A" stroke-width="1.6"/>
+  <text x="1168" y="129" class="bt">Benchmark node</text>
+  <text x="1168" y="150" class="b">Intel i7-1355U · 10 cores (2 P + 8 E) / 12 thr</text>
+  <text x="1168" y="167" class="b">15.7 GB RAM · Iris Xe (no CUDA) → CPU-only</text>
+  <text x="1168" y="184" class="s">optional: multi-node MPI on a Slurm cluster</text>
+
+  <!-- ============ Row B: feature extraction ============ -->
+  <rect x="22" y="220" width="34" height="232" rx="6" fill="#43A047"/>
+  <text class="tab" transform="translate(44,336) rotate(-90)" text-anchor="middle">FEATURE EXTRACTION</text>
+  <rect x="60" y="220" width="1470" height="232" rx="8" fill="#F6FBF6" stroke="#A5D6A7"/>
+
+  <rect x="80" y="238" width="196" height="198" rx="7" fill="#F5F5F5" stroke="#9E9E9E" stroke-width="1.6"/>
+  <text x="96" y="262" class="bt">Work list</text>
+  <text x="96" y="286" class="b">326 train + 64 test</text>
+  <text x="96" y="304" class="b">images, sorted by name</text>
+  <text x="96" y="328" class="b">1 task = 1 image</text>
+  <text x="96" y="346" class="b">= 64 tiles ≈ 1 s</text>
+  <text x="96" y="370" class="b">independent tasks →</text>
+  <text x="96" y="388" class="b">embarrassingly parallel</text>
+  <text x="96" y="420" class="s">unchanged</text>
+
+  <rect x="304" y="238" width="222" height="198" rx="7" fill="#E8F5E9" stroke="#43A047" stroke-width="1.6" class="todo"/>
+  <text x="320" y="262" class="bt">Decompose &amp; schedule</text>
+  <text x="320" y="286" class="b">static block  ⌈N / p⌉</text>
+  <text x="320" y="304" class="b">static cyclic  i mod p</text>
+  <text x="320" y="322" class="b">dynamic chunks 1 / 4 / 16</text>
+  <text x="320" y="346" class="b">2 P-cores + 8 E-cores →</text>
+  <text x="320" y="364" class="b">dynamic should balance</text>
+  <text x="320" y="382" class="b">load (t_max / t_min)</text>
+  <text x="320" y="420" class="s">OpenMP schedule() analogue</text>
+  <rect x="482" y="406" width="36" height="18" rx="4" fill="#43A047"/><text x="500" y="419" class="badge" text-anchor="middle">E2</text>
+
+  <rect x="556" y="238" width="452" height="58" rx="7" fill="#F5F5F5" stroke="#9E9E9E" stroke-width="1.6"/>
+  <text x="572" y="260" class="bt">Serial loop · backend=serial</text>
+  <text x="572" y="282" class="b">baseline today; reference T(1) for speedup and for correctness checks</text>
+
+  <rect x="556" y="308" width="452" height="58" rx="7" fill="#E8F5E9" stroke="#43A047" stroke-width="1.6" class="todo"/>
+  <text x="572" y="330" class="bt">Process pool · backend=process · shared memory</text>
+  <text x="572" y="352" class="m">Pool(P) / joblib loky · imap_unordered · spawn-safe</text>
+  <rect x="964" y="314" width="36" height="18" rx="4" fill="#43A047"/><text x="982" y="327" class="badge" text-anchor="middle">E2</text>
+
+  <rect x="556" y="378" width="452" height="58" rx="7" fill="#EDE7F6" stroke="#5E35B1" stroke-width="1.6" class="todo"/>
+  <text x="572" y="400" class="bt">MPI ranks · backend=mpi · distributed memory</text>
+  <text x="572" y="422" class="m">bcast list → cyclic slice → gather · reduce(MAX)</text>
+  <rect x="964" y="384" width="36" height="18" rx="4" fill="#5E35B1"/><text x="982" y="397" class="badge" text-anchor="middle">E6a</text>
+
+  <rect x="1038" y="238" width="236" height="198" rx="7" fill="#F5F5F5" stroke="#9E9E9E" stroke-width="1.6"/>
+  <text x="1054" y="262" class="bt">Worker kernel</text>
+  <text x="1054" y="284" class="m">extract_image_features</text>
+  <text x="1054" y="301" class="m">(path) → (64, 3290)</text>
+  <text x="1054" y="322" class="b">pure, picklable, unchanged</text>
+  <rect x="1050" y="338" width="212" height="86" rx="6" fill="#E3F2FD" stroke="#1E88E5" stroke-width="1.4" class="todo"/>
+  <text x="1062" y="358" class="b" font-weight="700">Serial fixes inside</text>
+  <text x="1062" y="377" class="b">8 Gabor kernels built once</text>
+  <text x="1062" y="395" class="b">uint8 tile computed once</text>
+  <text x="1062" y="413" class="b">(today: rebuilt per tile)</text>
+  <rect x="1218" y="344" width="36" height="18" rx="4" fill="#1E88E5"/><text x="1236" y="357" class="badge" text-anchor="middle">E1c</text>
+
+  <rect x="1304" y="238" width="204" height="198" rx="7" fill="#E3F2FD" stroke="#1E88E5" stroke-width="1.6" class="todo"/>
+  <text x="1320" y="262" class="bt">Assemble</text>
+  <text x="1320" y="286" class="b">preallocated contiguous</text>
+  <text x="1320" y="304" class="b">float32 buffer</text>
+  <text x="1320" y="324" class="m">X[i*64:(i+1)*64] = f</text>
+  <text x="1320" y="348" class="b">results tagged with the</text>
+  <text x="1320" y="366" class="b">image index → order-</text>
+  <text x="1320" y="384" class="b">independent, deterministic</text>
+  <rect x="1464" y="244" width="36" height="18" rx="4" fill="#1E88E5"/><text x="1482" y="257" class="badge" text-anchor="middle">E1a</text>
+
+  <path class="flow" d="M276,337 H302" marker-end="url(#a)"/>
+  <path class="flow" d="M526,337 H540 V267 H554" marker-end="url(#a)"/>
+  <path class="flow" d="M526,337 H554" marker-end="url(#a)"/>
+  <path class="flow" d="M540,337 V407 H554" marker-end="url(#a)"/>
+  <path class="flow" d="M1008,267 H1022 V337 H1036" marker-end="url(#a)"/>
+  <path class="flow" d="M1008,337 H1036" marker-end="url(#a)"/>
+  <path class="flow" d="M1008,407 H1022 V337" />
+  <path class="flow" d="M1274,337 H1302" marker-end="url(#a)"/>
+
+  <!-- ============ Row C: data layout & storage ============ -->
+  <rect x="22" y="468" width="34" height="126" rx="6" fill="#1E88E5"/>
+  <text class="tab" transform="translate(44,531) rotate(-90)" text-anchor="middle">DATA LAYOUT</text>
+  <rect x="60" y="468" width="1470" height="126" rx="8" fill="#F5FAFF" stroke="#90CAF9"/>
+
+  <rect x="80" y="484" width="470" height="96" rx="7" fill="#F5F5F5" stroke="#9E9E9E" stroke-width="1.6"/>
+  <text x="96" y="507" class="bt">Today: CSV text · float64 · 5 passes</text>
+  <text x="96" y="528" class="b">extract writes → label reads + rewrites → train, predict read</text>
+  <text x="96" y="547" class="b" id="csv-size">features_train.csv = 1.2 GB of text (20,864 × 3,290 values)</text>
+  <text x="96" y="566" class="s" id="csv-cost">write 91 s · parse 13 s ×3 · rewrite 86 s ≈ 24 % of the baseline run</text>
+
+  <rect x="590" y="484" width="500" height="96" rx="7" fill="#E3F2FD" stroke="#1E88E5" stroke-width="1.6" class="todo"/>
+  <text x="606" y="507" class="bt">Target: binary, contiguous, float32</text>
+  <text x="606" y="528" class="m">X_train.npy (20,864 × 3,290 float32 ≈ 275 MB)</text>
+  <text x="606" y="547" class="m">np.load(..., mmap_mode="r") · y / metadata separate</text>
+  <text x="606" y="566" class="b">label joins on the small metadata table only</text>
+  <rect x="1002" y="490" width="80" height="18" rx="4" fill="#1E88E5"/><text x="1042" y="503" class="badge" text-anchor="middle">E1a · E1b</text>
+
+  <rect x="1130" y="484" width="378" height="96" rx="7" fill="#E3F2FD" stroke="#1E88E5" stroke-width="1.6" class="todo"/>
+  <text x="1146" y="507" class="bt">Measure (ablation, one change at a time)</text>
+  <text x="1146" y="528" class="b">write / read seconds per stage · file MB</text>
+  <text x="1146" y="547" class="b">peak RSS (float64 → float32 halves it)</text>
+  <text x="1146" y="566" class="b">F1 unchanged within float32 tolerance</text>
+
+  <path class="flow" d="M550,532 H588" marker-end="url(#a)"/>
+  <path class="flow" d="M1090,532 H1128" marker-end="url(#a)"/>
+  <path class="flow" d="M1406,436 V459 H900 V482" marker-end="url(#a)"/>
+
+  <!-- ============ Row D: training ============ -->
+  <rect x="22" y="610" width="34" height="156" rx="6" fill="#EF6C00"/>
+  <text class="tab" transform="translate(44,688) rotate(-90)" text-anchor="middle">TRAINING</text>
+  <rect x="60" y="610" width="1470" height="156" rx="8" fill="#FFFAF3" stroke="#FFCC80"/>
+
+  <rect x="80" y="626" width="338" height="126" rx="7" fill="#FFF3E0" stroke="#EF6C00" stroke-width="1.6" class="todo"/>
+  <text x="96" y="649" class="bt">RFE feature selection</text>
+  <text x="96" y="670" class="b">~14 RandomForest(50) fits in sequence</text>
+  <text x="96" y="688" class="b">iteration k needs k-1 → loop-carried</text>
+  <text x="96" y="706" class="b">dependency: parallelise INSIDE a fit</text>
+  <text x="96" y="726" class="m">rfe_n_jobs = 1, 2, 4, 8, 12  (trees)</text>
+  <text x="96" y="743" class="s">ready: config knob exists</text>
+  <rect x="374" y="632" width="36" height="18" rx="4" fill="#EF6C00"/><text x="392" y="645" class="badge" text-anchor="middle">E3a</text>
+
+  <rect x="442" y="626" width="338" height="126" rx="7" fill="#FFF3E0" stroke="#EF6C00" stroke-width="1.6" class="todo"/>
+  <text x="458" y="649" class="bt">SVC-RBF</text>
+  <text x="458" y="670" class="m">cache_size 200 → 1000–2000 MB</text>
+  <text x="458" y="688" class="b">kernel rows stay in RAM (memory hierarchy)</text>
+  <text x="458" y="706" class="b">probability=True only for the final refit</text>
+  <text x="458" y="724" class="b">→ no internal 5-fold Platt CV per CV fit</text>
+  <text x="458" y="743" class="s">E3b ready · E3c needs code change</text>
+  <rect x="700" y="632" width="72" height="18" rx="4" fill="#EF6C00"/><text x="736" y="645" class="badge" text-anchor="middle">E3b · E3c</text>
+
+  <rect x="804" y="626" width="370" height="126" rx="7" fill="#FFF3E0" stroke="#EF6C00" stroke-width="1.6" class="todo"/>
+  <text x="820" y="649" class="bt">Cross-validation &amp; HP search</text>
+  <text x="820" y="670" class="b">5 folds = only 5 tasks → flatten</text>
+  <text x="820" y="688" class="b">(params × folds) into one task list</text>
+  <text x="820" y="706" class="b">run on joblib (shared memory) or MPI ranks</text>
+  <text x="820" y="724" class="b">guard: outer jobs × inner threads ≤ 12</text>
+  <text x="820" y="743" class="s">E4 ready (sweep) · E6b needs code</text>
+  <rect x="1088" y="632" width="36" height="18" rx="4" fill="#EF6C00"/><text x="1106" y="645" class="badge" text-anchor="middle">E4</text>
+  <rect x="1128" y="632" width="38" height="18" rx="4" fill="#5E35B1"/><text x="1147" y="645" class="badge" text-anchor="middle">E6b</text>
+
+  <rect x="1198" y="626" width="310" height="126" rx="7" fill="#FFF3E0" stroke="#EF6C00" stroke-width="1.6" class="todo"/>
+  <text x="1214" y="649" class="bt">BLAS / OpenMP threads</text>
+  <text x="1214" y="670" class="b">PCA (SVD), kNN in SMOTE, scaler</text>
+  <text x="1214" y="688" class="m">OMP_NUM_THREADS = 1 … 12</text>
+  <text x="1214" y="706" class="b">threadpoolctl limits per stage</text>
+  <text x="1214" y="724" class="b">small share today → measure first</text>
+  <text x="1214" y="743" class="s">ready: env sweep</text>
+  <rect x="1464" y="632" width="36" height="18" rx="4" fill="#EF6C00"/><text x="1482" y="645" class="badge" text-anchor="middle">E3d</text>
+
+  <path class="flow" d="M418,689 H440" marker-end="url(#a)"/>
+  <path class="flow" d="M780,689 H802" marker-end="url(#a)"/>
+  <path class="flow" d="M1174,689 H1196" marker-end="url(#a)"/>
+  <path class="flow" d="M840,580 V624" marker-end="url(#a)"/>
+  <text x="848" y="604" class="s">X_train.npy (mmap)</text>
+
+  <!-- ============ Row E: inference ============ -->
+  <rect x="22" y="782" width="34" height="76" rx="6" fill="#7CB342"/>
+  <text class="tab" transform="translate(44,820) rotate(-90)" text-anchor="middle">INFER</text>
+  <rect x="60" y="782" width="1470" height="76" rx="8" fill="#F9FBF4" stroke="#C5E1A5"/>
+  <rect x="80" y="794" width="1428" height="52" rx="7" fill="#E8F5E9" stroke="#43A047" stroke-width="1.6" class="todo"/>
+  <text x="96" y="816" class="bt">Inference throughput (optional)</text>
+  <text x="96" y="836" class="b">reuse E2/E6a backends for test-set extraction · batch predict on the whole tile matrix · per-image latency p50 / p99 · images per minute vs the Sem-1 claim (~100 / min)</text>
+  <rect x="1464" y="800" width="36" height="18" rx="4" fill="#43A047"/><text x="1482" y="813" class="badge" text-anchor="middle">E8</text>
+
+  <!-- ============ Row F: measurement plane ============ -->
+  <rect x="22" y="874" width="34" height="112" rx="6" fill="#00897B"/>
+  <text class="tab" transform="translate(44,930) rotate(-90)" text-anchor="middle">MEASURE</text>
+  <rect x="60" y="874" width="1470" height="112" rx="8" fill="#F4FBFA" stroke="#80CBC4"/>
+
+  <rect x="80" y="890" width="262" height="82" rx="7" fill="#E0F2F1" stroke="#00897B" stroke-width="1.6"/>
+  <text x="96" y="913" class="bt">1 · Profile</text>
+  <text x="96" y="934" class="b">cProfile · py-spy · line_profiler</text>
+  <text x="96" y="952" class="b">tracemalloc · descriptor bench</text>
+
+  <rect x="366" y="890" width="262" height="82" rx="7" fill="#E0F2F1" stroke="#00897B" stroke-width="1.6"/>
+  <text x="382" y="913" class="bt">2 · Monitor</text>
+  <text x="382" y="934" class="b">per-core CPU · RSS · threads</text>
+  <text x="382" y="952" class="m">resource_monitor.py</text>
+
+  <rect x="652" y="890" width="262" height="82" rx="7" fill="#E0F2F1" stroke="#00897B" stroke-width="1.6"/>
+  <text x="668" y="913" class="bt">3 · Benchmark</text>
+  <text x="668" y="934" class="b">warm-up + 3 repeats · median</text>
+  <text x="668" y="952" class="m">run_benchmark.py → CSV</text>
+
+  <rect x="938" y="890" width="262" height="82" rx="7" fill="#E0F2F1" stroke="#00897B" stroke-width="1.6"/>
+  <text x="954" y="913" class="bt">4 · Analyse</text>
+  <text x="954" y="934" class="b">speedup · efficiency · Karp–Flatt</text>
+  <text x="954" y="952" class="b">Amdahl fit · stage breakdown</text>
+
+  <rect x="1224" y="890" width="284" height="82" rx="7" fill="#FFF3E0" stroke="#EF6C00" stroke-width="1.6"/>
+  <text x="1240" y="913" class="bt">5 · Report &amp; viva</text>
+  <text x="1240" y="934" class="b">before / after tables and plots</text>
+  <text x="1240" y="952" class="b">incl. honest negative results</text>
+
+  <path class="tflow" d="M342,931 H364" marker-end="url(#at)"/>
+  <path class="tflow" d="M628,931 H650" marker-end="url(#at)"/>
+  <path class="tflow" d="M914,931 H936" marker-end="url(#at)"/>
+  <path class="tflow" d="M1200,931 H1222" marker-end="url(#at)"/>
+
+  <!-- ============ Legend ============ -->
+  <rect x="22" y="1000" width="1508" height="92" rx="8" fill="#FAFAFA" stroke="#CFD8DC"/>
+  <text x="40" y="1022" font-size="12" font-weight="700" fill="#455A64" letter-spacing="1">LEGEND</text>
+  <rect x="40"   y="1034" width="26" height="16" rx="3" fill="#E3F2FD" stroke="#1E88E5"/><text x="74"   y="1047" class="leg">Serial fixes &amp; data layout</text>
+  <rect x="270"  y="1034" width="26" height="16" rx="3" fill="#E8F5E9" stroke="#43A047"/><text x="304"  y="1047" class="leg">Shared-memory parallelism</text>
+  <rect x="500"  y="1034" width="26" height="16" rx="3" fill="#FFF3E0" stroke="#EF6C00"/><text x="534"  y="1047" class="leg">Training parallelism &amp; threads</text>
+  <rect x="760"  y="1034" width="26" height="16" rx="3" fill="#EDE7F6" stroke="#5E35B1"/><text x="794"  y="1047" class="leg">Distributed memory (MPI)</text>
+  <rect x="980"  y="1034" width="26" height="16" rx="3" fill="#E0F2F1" stroke="#00897B"/><text x="1014" y="1047" class="leg">Measurement (exists in tools/)</text>
+  <rect x="1240" y="1034" width="26" height="16" rx="3" fill="#F5F5F5" stroke="#9E9E9E"/><text x="1274" y="1047" class="leg">Unchanged baseline</text>
+
+  <rect x="40" y="1062" width="26" height="16" rx="3" fill="#FFFFFF" stroke="#455A64" stroke-width="1.4"/><text x="74" y="1075" class="leg">solid border = exists today</text>
+  <rect x="270" y="1062" width="26" height="16" rx="3" fill="#FFFFFF" stroke="#455A64" stroke-width="1.4" stroke-dasharray="5 3"/><text x="304" y="1075" class="leg">dashed border = to implement / tune</text>
+  <rect x="560" y="1061" width="36" height="18" rx="4" fill="#455A64"/><text x="578" y="1074" class="badge" text-anchor="middle">E2</text><text x="604" y="1075" class="leg">experiment id (benchmark catalogue)</text>
+  <path class="flow" d="M880,1070 H930" marker-end="url(#a)"/><text x="940" y="1075" class="leg">work / data flow</text>
+  <path class="tflow" d="M1080,1070 H1130" marker-end="url(#at)"/><text x="1140" y="1075" class="leg">measurement workflow</text>
+</svg>

@@ -1,0 +1,240 @@
+"""Pipeline stages. Each public function is one CLI command.
+
+Stage contracts (inputs -> outputs):
+
+=========  ==========================================  ==================================
+stage      reads                                       writes
+=========  ==========================================  ==================================
+extract    data/raw/{train,test}, data/annotations     data/processed/features_{split}.csv
+label      features_train.csv, data/annotations        data/processed/train_labeled.csv
+train      train_labeled.csv                           artifacts/model_bundle.joblib,
+                                                       artifacts/training_report.json
+predict    features_*.csv / train_labeled.csv, bundle  results/predictions/*, evaluation/*,
+                                                       results/group_03_output.csv
+mark       group_03_output.csv, raw images             results/marked/{split}/*.png
+=========  ==========================================  ==================================
+"""
+
+from __future__ import annotations
+
+import logging
+from collections.abc import Sequence
+
+import numpy as np
+
+from cricket_detector.config import AppConfig
+from cricket_detector.constants import LABEL_COLUMN, SPLITS
+from cricket_detector.data import images as image_index
+from cricket_detector.data.annotations import load_annotations
+from cricket_detector.data.io import read_table, write_json, write_table
+from cricket_detector.data.labeling import attach_labels
+from cricket_detector.features.extractor import extract_dataset
+from cricket_detector.inference import evaluation
+from cricket_detector.inference.grid_output import build_grid, combine_grids
+from cricket_detector.inference.marker import draw_prediction_overlay
+from cricket_detector.inference.predictor import Predictor, predictions_table
+from cricket_detector.modeling.artifacts import ModelBundle
+from cricket_detector.modeling.trainer import train_model
+from cricket_detector.observability import RunRecorder
+
+logger = logging.getLogger(__name__)
+
+ALL_STAGES = ("extract", "label", "train", "predict", "mark")
+
+
+def resolve_splits(split: str) -> list[str]:
+    if split == "all":
+        return list(SPLITS)
+    if split not in SPLITS:
+        raise ValueError(f"Unknown split {split!r}; expected one of {[*SPLITS, 'all']}")
+    return [split]
+
+
+# --------------------------------------------------------------------------- extract
+def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") -> None:
+    """Extract features for the requested split(s) (serial baseline backend)."""
+    annotations = None
+    for name in resolve_splits(split):
+        with recorder.stage(f"extract.{name}", backend="serial") as st:
+            if name == "train":
+                annotations = annotations or load_annotations(config.paths.annotations)
+                paths = image_index.train_images(
+                    config.paths.train_images, annotations,
+                    config.data.image_extensions, config.data.train_subset,
+                )
+            else:
+                paths = image_index.test_images(
+                    config.paths.test_images, config.data.image_extensions, config.data.test_subset
+                )
+            table, report = extract_dataset(paths, progress_every=config.runtime.progress_every)
+            st.update(
+                n_images=report.n_images_ok,
+                n_failed=len(report.failed_images),
+                n_tiles=len(table),
+                compute_s=round(report.wall_seconds, 4),
+                images_per_s=round(report.images_per_second, 4),
+            )
+        with recorder.stage(f"extract.{name}.write", format="csv") as st:
+            path = write_table(table, config.features_file(name))
+            st.update(path=str(path), file_mb=round(path.stat().st_size / 1024**2, 1))
+        if report.failed_images:
+            logger.warning("%s: %d image(s) failed: %s", name, len(report.failed_images),
+                           report.failed_images[:5])
+
+
+# --------------------------------------------------------------------------- label
+def run_label(config: AppConfig, recorder: RunRecorder) -> None:
+    """Join annotations onto the training features -> ``train_labeled.csv``."""
+    with recorder.stage("label.read") as st:
+        features = read_table(config.features_file("train"))
+        st["rows"] = len(features)
+    with recorder.stage("label.merge") as st:
+        annotations = load_annotations(config.paths.annotations)
+        labelled = attach_labels(features, annotations)
+        counts = labelled[LABEL_COLUMN].value_counts().sort_index()
+        st["class_counts"] = {int(k): int(v) for k, v in counts.items()}
+        logger.info("Label distribution: %s", st["class_counts"])
+    with recorder.stage("label.write", format="csv") as st:
+        path = write_table(labelled, config.labelled_train_file)
+        st["file_mb"] = round(path.stat().st_size / 1024**2, 1)
+
+
+# --------------------------------------------------------------------------- train
+def run_train(config: AppConfig, recorder: RunRecorder) -> None:
+    """Train candidate models, keep the best, write bundle + training report."""
+    with recorder.stage("train.read") as st:
+        table = read_table(config.labelled_train_file)
+        st["rows"] = len(table)
+    result = train_model(table, config, recorder)
+    with recorder.stage("train.save"):
+        result.bundle.save(config.model_bundle_file)
+        report = {
+            "best_model": result.bundle.model_name,
+            "cv_results": result.cv_results,
+            "holdout_metrics": {k: v for k, v in result.holdout_metrics.items()
+                                if k != "classification_report"},
+            "summary": result.summary,
+            "note": "Hold-out metrics are optimistic: selection/SMOTE/PCA are fitted before "
+                    "the split (Sem-1 behaviour kept for baseline comparability).",
+        }
+        write_json(report, config.training_report_file)
+        (config.paths.artifacts / "classification_report.txt").write_text(
+            result.holdout_metrics["classification_report"], encoding="utf-8"
+        )
+        names = [result.bundle.class_names[k] for k in result.holdout_metrics["labels"]]
+        evaluation.plot_confusion_matrices(
+            np.asarray(result.holdout_metrics["confusion_matrix"]), names, config.paths.artifacts
+        )
+    recorder.metrics["training"] = {
+        "best_model": result.bundle.model_name,
+        "holdout_f1_weighted": result.holdout_metrics["f1_weighted"],
+        "cv": {k: v["mean"] for k, v in result.cv_results.items()},
+    }
+
+
+# --------------------------------------------------------------------------- predict
+def run_predict(config: AppConfig, recorder: RunRecorder, split: str = "all") -> None:
+    """Predict tiles of each split, evaluate labelled splits, rebuild the grid CSV."""
+    with recorder.stage("predict.load_model"):
+        bundle = ModelBundle.load(config.model_bundle_file)
+    predictor = Predictor(bundle, apply_rule=config.inference.apply_margin_rule,
+                          margin=config.inference.min_confidence_margin)
+
+    for name in resolve_splits(split):
+        source = config.labelled_train_file if name == "train" else config.features_file(name)
+        with recorder.stage(f"predict.{name}.read") as st:
+            features = read_table(source)
+            st["rows"] = len(features)
+        with recorder.stage(f"predict.{name}.infer") as st:
+            result = predictor.predict(features)
+            table = predictions_table(features, result)
+            st.update(tiles=len(table), images=int(table["image"].nunique()),
+                      margin_adjusted=result.n_adjusted)
+        with recorder.stage(f"predict.{name}.write"):
+            write_table(table, config.predictions_file(name))
+            write_table(build_grid(table, SPLITS[name]), config.grid_file(name))
+        if LABEL_COLUMN in features.columns:
+            with recorder.stage(f"predict.{name}.evaluate") as st:
+                metrics = _evaluate_split(config, name, table, result, bundle.class_names)
+                st.update(f1_weighted=metrics["f1_weighted"], accuracy=metrics["accuracy"])
+            recorder.metrics[f"{name}_metrics"] = {
+                k: metrics[k] for k in ("accuracy", "f1_weighted", "f1_macro")
+            }
+
+    with recorder.stage("predict.grid") as st:
+        combined = combine_grids(config.grid_file(s) for s in SPLITS)
+        write_table(combined, config.output_grid_file)
+        st["rows"] = len(combined)
+    logger.info("Submission grid written: %s (%d rows)", config.output_grid_file, len(combined))
+
+
+def _evaluate_split(config, split, table, result, class_names) -> dict:
+    out_dir = config.evaluation_dir(split)
+    y_true = table["true_label"].to_numpy(int)
+    y_pred = table["prediction"].to_numpy(int)
+    metrics = evaluation.compute_metrics(y_true, y_pred, class_names, result.proba, result.classes)
+    metrics["misclassifications"] = evaluation.misclassification_pairs(y_true, y_pred)
+    metrics["note"] = ("In-sample: these images were used for training."
+                       if split == "train" else "")
+    write_json({k: v for k, v in metrics.items() if k != "classification_report"},
+               out_dir / "metrics.json")
+    (out_dir / "classification_report.txt").write_text(metrics["classification_report"],
+                                                       encoding="utf-8")
+    write_table(evaluation.per_class_table(metrics), out_dir / "per_class_metrics.csv")
+    names = [class_names[k] for k in metrics["labels"]]
+    evaluation.plot_confusion_matrices(np.asarray(metrics["confusion_matrix"]), names, out_dir)
+    evaluation.plot_distributions(y_true, y_pred, class_names, out_dir / "distribution.png")
+    evaluation.plot_per_class(metrics, out_dir / "per_class_metrics.png")
+    if result.proba is not None:
+        evaluation.plot_roc_curves(y_true, result.proba, result.classes, class_names,
+                                   out_dir / "roc_curves.png")
+    return metrics
+
+
+# --------------------------------------------------------------------------- mark
+def run_mark(config: AppConfig, recorder: RunRecorder, splits: Sequence[str] | None = None) -> None:
+    """Draw prediction overlays for the configured splits."""
+    grid = read_table(config.output_grid_file)
+    wanted = list(splits) if splits else list(config.marker.splits)
+    for name in wanted:
+        label = SPLITS[name]
+        rows = grid[grid["TrainOrTest"].str.lower() == label.lower()]
+        with recorder.stage(f"mark.{name}") as st:
+            written = missing = 0
+            for _, row in rows.iterrows():
+                image_path = config.image_dir(name) / row["ImageFileName"]
+                if not image_path.is_file():
+                    missing += 1
+                    logger.warning("Image not found for overlay: %s", image_path)
+                    continue
+                cells = row[[f"c{i:02d}" for i in range(1, 65)]].astype(int).tolist()
+                draw_prediction_overlay(
+                    image_path, config.marked_dir(name) / f"marked_{row['ImageFileName']}", cells,
+                    alpha=config.marker.alpha, font_size=config.marker.font_size,
+                    draw_numbers=config.marker.draw_cell_numbers,
+                )
+                written += 1
+            st.update(images=written, missing=missing)
+        logger.info("%s: %d overlay(s) written to %s", name, written, config.marked_dir(name))
+
+
+# --------------------------------------------------------------------------- run-all
+def run_all(config: AppConfig, recorder: RunRecorder, stages: Sequence[str] = ALL_STAGES) -> None:
+    """Run the requested stages in pipeline order."""
+    unknown = [s for s in stages if s not in ALL_STAGES]
+    if unknown:
+        raise ValueError(f"Unknown stage(s) {unknown}; valid: {list(ALL_STAGES)}")
+    for stage in ALL_STAGES:
+        if stage not in stages:
+            continue
+        logger.info("==== %s ====", stage.upper())
+        if stage == "extract":
+            run_extract(config, recorder, "all")
+        elif stage == "label":
+            run_label(config, recorder)
+        elif stage == "train":
+            run_train(config, recorder)
+        elif stage == "predict":
+            run_predict(config, recorder, "all")
+        elif stage == "mark":
+            run_mark(config, recorder)

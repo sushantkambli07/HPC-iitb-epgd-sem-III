@@ -1,0 +1,47 @@
+from pathlib import Path
+
+import pytest
+
+from cricket_detector.config import ConfigError, load_config
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def test_default_config_loads_with_sem1_values():
+    cfg = load_config(REPO / "configs/default.yaml")
+    fs = cfg.training.feature_selection
+    assert (fs.method, fs.n_features, fs.univariate_k, fs.rfe_step) == ("hybrid", 250, 500, 20)
+    assert fs.rfe_n_jobs is None
+    assert cfg.training.models.svc.C == 10.0 and cfg.training.models.svc.gamma == "scale"
+    assert cfg.inference.min_confidence_margin == 0.45
+    assert cfg.paths.root == REPO
+    assert cfg.paths.train_images == REPO / "data/raw/train"
+
+
+def test_extends_and_overrides():
+    cfg = load_config(REPO / "configs/smoke.yaml",
+                      ["training.cv_n_jobs=2", "training.models.svc.gamma=0.01"])
+    assert cfg.data.train_subset == 60
+    assert cfg.training.feature_selection.n_features == 80
+    assert cfg.training.feature_selection.rfe_step == 20  # inherited
+    assert cfg.training.cv_n_jobs == 2
+    assert cfg.training.models.svc.gamma == 0.01
+    assert cfg.overrides == ("training.cv_n_jobs=2", "training.models.svc.gamma=0.01")
+
+
+@pytest.mark.parametrize("override, message", [
+    ("training.unknown=1", "Unknown key"),
+    ("training.cv_folds=abc", "expected int"),
+    ("training.cv_n_jobs=0", "must not be 0"),
+    ("training.test_size=1.5", "test_size"),
+    ("no_equals_sign", "key.path=value"),
+])
+def test_invalid_overrides_are_rejected(override, message):
+    with pytest.raises(ConfigError, match=message):
+        load_config(REPO / "configs/default.yaml", [override])
+
+
+def test_to_dict_is_json_friendly():
+    import json
+
+    json.dumps(load_config(REPO / "configs/default.yaml").to_dict())

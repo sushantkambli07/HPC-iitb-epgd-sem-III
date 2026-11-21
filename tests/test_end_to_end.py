@@ -1,0 +1,47 @@
+"""Full pipeline on synthetic images through the public CLI."""
+
+import json
+
+import pandas as pd
+import pytest
+
+from cricket_detector.cli import main
+
+
+@pytest.mark.slow
+def test_run_all_produces_every_artifact(synthetic_project):
+    cfg = str(synthetic_project / "configs/test.yaml")
+    assert main(["run-all", "-c", cfg]) == 0
+
+    processed = synthetic_project / "data/processed"
+    labelled = pd.read_csv(processed / "train_labeled.csv")
+    assert labelled["image"].nunique() == 12          # unlabelled.png ignored
+    assert set(labelled["y"].unique()) == {0, 1, 2, 3}
+    assert (synthetic_project / "artifacts/model_bundle.joblib").is_file()
+
+    grid = pd.read_csv(synthetic_project / "results/group_03_output.csv")
+    assert grid["TrainOrTest"].value_counts().to_dict() == {"Train": 12, "Test": 3}
+    assert grid.filter(like="c").isin([0, 1, 2, 3]).all().all()
+
+    marked = list((synthetic_project / "results/marked/test").glob("marked_*.png"))
+    assert len(marked) == 3
+
+    runs = sorted((synthetic_project / "results/runs").glob("*/run.json"))
+    record = json.loads(runs[-1].read_text())
+    assert record["status"] == "success"
+    names = [s["name"] for s in record["stages"]]
+    assert {"extract.train", "label.merge", "train.selection", "predict.test.infer"} <= set(names)
+    assert all(s["wall_s"] >= 0 for s in record["stages"])
+
+
+@pytest.mark.slow
+def test_failure_is_recorded_and_returns_1(synthetic_project):
+    cfg = str(synthetic_project / "configs/test.yaml")
+    assert main(["train", "-c", cfg]) == 1  # no features yet
+    record = json.loads(next((synthetic_project / "results/runs").glob("*/run.json")).read_text())
+    assert record["status"] == "failed" and "FileNotFoundError" in record["error"]
+
+
+def test_bad_override_returns_2(synthetic_project):
+    cfg = str(synthetic_project / "configs/test.yaml")
+    assert main(["info", "-c", cfg, "-o", "training.nope=1"]) == 2
