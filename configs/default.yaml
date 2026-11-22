@@ -69,6 +69,10 @@ marker:
   font_size: 40
   draw_cell_numbers: true
 
+features:
+  backend: python                   # python = Sem-1 baseline | cpp = C++/OpenMP library in cpp/
+  n_threads: 0                      # cpp only: OpenMP threads per image (0 = all cores)
+
 runtime:
   log_level: INFO
   record_runs: true                 # write results/runs/<run_id>/run.json

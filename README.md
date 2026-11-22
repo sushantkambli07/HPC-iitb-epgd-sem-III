@@ -18,7 +18,9 @@ keeping model quality the same.
 * **Data freeze:** `data/manifest.json` stores a SHA-256 hash for every image, and `verify-data` detects drift.
 * **Observability built in:** every command writes `results/runs/<id>/run.json` with per-stage wall time, CPU time, peak RSS, environment and config.
 * **HPC toolkit** in [`tools/`](tools/README.md): profilers, resource monitor, benchmark runner, scaling analysis, MPI checks.
-* **Tests:** 30 pytest tests, including a synthetic end-to-end run.
+* **C++/OpenMP feature backend** in [`cpp/`](cpp/README.md): same features as Python (verified), 2-3x faster
+  extraction; switch with `-o features.backend=cpp` or `run.bat smoke-cpp`.
+* **Tests:** 30 pytest tests, including a synthetic end-to-end run (+6 for the C++ backend).
 
 ## Quick start (Windows PowerShell)
 

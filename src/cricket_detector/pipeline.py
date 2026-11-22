@@ -52,10 +52,25 @@ def resolve_splits(split: str) -> list[str]:
 
 # --------------------------------------------------------------------------- extract
 def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") -> None:
-    """Extract features for the requested split(s) (serial baseline backend)."""
+    """Extract features for the requested split(s) (``features.backend``: python | cpp)."""
     annotations = None
+    backend = config.features.backend
+    extractor_kwargs = {}
+    stage_backend = "serial"
+    if backend == "cpp":
+        from functools import partial
+
+        from cricket_detector.features import cpp_backend
+
+        info = cpp_backend.library_info()
+        n_threads = config.features.n_threads or info["max_threads"]
+        extractor_kwargs["extractor"] = partial(
+            cpp_backend.extract_image_features_cpp, n_threads=config.features.n_threads
+        )
+        stage_backend = f"cpp-openmp-{n_threads}t"
+        logger.info("C++ feature backend: %s, %s OpenMP thread(s)", info["version"], n_threads)
     for name in resolve_splits(split):
-        with recorder.stage(f"extract.{name}", backend="serial") as st:
+        with recorder.stage(f"extract.{name}", backend=stage_backend) as st:
             if name == "train":
                 annotations = annotations or load_annotations(config.paths.annotations)
                 paths = image_index.train_images(
@@ -66,7 +81,9 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
                 paths = image_index.test_images(
                     config.paths.test_images, config.data.image_extensions, config.data.test_subset
                 )
-            table, report = extract_dataset(paths, progress_every=config.runtime.progress_every)
+            table, report = extract_dataset(
+                paths, progress_every=config.runtime.progress_every, **extractor_kwargs
+            )
             st.update(
                 n_images=report.n_images_ok,
                 n_failed=len(report.failed_images),

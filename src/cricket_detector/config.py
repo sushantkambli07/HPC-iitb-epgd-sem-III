@@ -134,6 +134,12 @@ class MarkerConfig:
 
 
 @dataclass
+class FeaturesConfig:
+    backend: str = "python"  # python (Sem-1 baseline) | cpp (cpp/ library, OpenMP over tiles)
+    n_threads: int = 0       # cpp backend: OpenMP threads per image (0 = all cores)
+
+
+@dataclass
 class RuntimeConfig:
     log_level: str = "INFO"
     record_runs: bool = True
@@ -145,6 +151,7 @@ class AppConfig:
     random_state: int = 42
     paths: PathsConfig = field(default_factory=PathsConfig)
     data: DataConfig = field(default_factory=DataConfig)
+    features: FeaturesConfig = field(default_factory=FeaturesConfig)
     training: TrainingConfig = field(default_factory=TrainingConfig)
     inference: InferenceConfig = field(default_factory=InferenceConfig)
     marker: MarkerConfig = field(default_factory=MarkerConfig)
@@ -212,6 +219,8 @@ class AppConfig:
              "inference.min_confidence_margin must be in [0, 1]"),
             (all(s in SPLITS for s in self.marker.splits), f"marker.splits must be in {list(SPLITS)}"),
             (0 <= self.marker.alpha <= 255, "marker.alpha must be in [0, 255]"),
+            (self.features.backend in {"python", "cpp"}, "features.backend must be python|cpp"),
+            (self.features.n_threads >= 0, "features.n_threads must be >= 0 (0 = all cores)"),
         ]
         for n_jobs_name, n_jobs in (
             ("training.cv_n_jobs", t.cv_n_jobs),

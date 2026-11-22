@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -48,9 +48,15 @@ class ExtractionReport:
 
 
 def extract_dataset(
-    image_paths: Sequence[Path], *, progress_every: int = 10
+    image_paths: Sequence[Path],
+    *,
+    progress_every: int = 10,
+    extractor: Callable[[Path], np.ndarray] = extract_image_features,
 ) -> tuple[pd.DataFrame, ExtractionReport]:
-    """Extract features of all images **serially** (baseline backend).
+    """Extract features of all images, one image after the other.
+
+    ``extractor`` is the per-image function: the Python baseline by default, or
+    the C++/OpenMP backend (``cpp_backend.extract_image_features_cpp``).
 
     Returns a table with columns ``image, tile_i, tile_j, x_hog_0, ...``.
     Unreadable images are skipped and listed in the report (Sem-1 behaviour:
@@ -63,7 +69,7 @@ def extract_dataset(
 
     for index, path in enumerate(image_paths, start=1):
         try:
-            blocks.append(extract_image_features(path))
+            blocks.append(extractor(path))
             names.append(path.name)
         except ImageReadError as exc:
             logger.warning("Skipping image: %s", exc)
