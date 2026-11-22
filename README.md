@@ -91,6 +91,7 @@ docs/               architecture, user guide, HPC docs, submission guide
 
 | Topic | Document |
 |---|---|
+| **Runbook: rerun, profile and measure, step by step** | [runbook/README.md](runbook/README.md) |
 | Architecture (+ diagram, stage contracts) | [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) |
 | Running the project, troubleshooting | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) |
 | Every configuration key | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) |
