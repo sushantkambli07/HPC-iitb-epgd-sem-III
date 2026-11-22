@@ -135,7 +135,7 @@
   <text x="580" y="488" class="b">untagged tile → 0</text>
   <text x="580" y="506" class="b">unlabelled images dropped</text>
   <text x="580" y="524" class="b">adds column y</text>
-  <text x="580" y="548" class="s">I/O-bound: 86 s CSV rewrite</text>
+  <text x="580" y="548" class="s">Serialization: 86 s CSV rewrite</text>
 
   <!-- S4 -->
   <rect x="806" y="374" width="218" height="188" rx="7" fill="#E8F5E9" stroke="#43A047" stroke-width="1.6"/>

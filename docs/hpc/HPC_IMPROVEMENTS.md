@@ -23,11 +23,11 @@ Full table: [BASELINE_RESULTS.md](BASELINE_RESULTS.md).
 | Stage | Wall (s) | What it does | Bound (first evidence) |
 |---|---:|---|---|
 | `extract.train` | 317.6 | 326 images × 64 tiles × 7 descriptors, **serial** | compute, 1 core |
-| `extract.train.write` | 91.0 | write 1.20 GB CSV (20,864 × 3,293) | I/O + text formatting |
+| `extract.train.write` | 91.0 | write 1.20 GB CSV (20,864 × 3,293) | CPU-bound text formatting (not disk) |
 | `extract.test` | 85.8 | 64 images, serial | compute, 1 core |
-| `extract.test.write` | 16.0 | 0.24 GB CSV | I/O |
-| `label.read` + `label.write` | 13.2 + 85.8 | parse the 1.2 GB CSV, rewrite it with `y` | I/O |
-| `train.read` | 12.6 | parse the 1.2 GB CSV again | I/O |
+| `extract.test.write` | 16.0 | 0.24 GB CSV | CPU-bound text formatting |
+| `label.read` + `label.write` | 13.2 + 85.8 | parse the 1.2 GB CSV, rewrite it with `y` | CPU-bound parse / format |
+| `train.read` | 12.6 | parse the 1.2 GB CSV again | parse + some I/O wait |
 | `train.selection` | 257.6 | SelectKBest + RFE (~14 RandomForest(50) fits, **1 core**) | compute, 1 core |
 | `train.cv.SVC-RBF` + fit | 44.3 + 12.9 | 5-fold CV (5 processes) + refit, `probability=True` | compute, ≤ 5 cores |
 | `train.cv.RandomForest` + fit | 14.0 + 2.5 | 5-fold CV × RF(200, all cores) | compute, multi-core |
@@ -35,12 +35,34 @@ Full table: [BASELINE_RESULTS.md](BASELINE_RESULTS.md).
 | predict (read + infer + evaluate), mark | 51.2 + 5.0 | 25k tiles, overlays | mixed, small |
 | **Total** | **1,010** | **16.8 min** | |
 
+### Bound classification (evidence)
+
+Evidence: `cpu_s / wall_s` per stage in `run.json` (≈ 1 = one busy core, < 1 = waiting), a disk
+micro-benchmark on the same laptop, and peak RSS.
+
+| Class | Stages | Wall (s) | Share | Evidence | What it means for the HPC work |
+|---|---|---:|---:|---|---|
+| **CPU-bound, serial** | extraction, RFE, SVC refit, inference, overlays | 706 | ≈ 70 % | CPU/wall 0.96–1.24: 1 of 12 logical CPUs busy | Parallelise. Use processes for extraction (Python tile loop, GIL) and `n_jobs` for RFE (E2, E6a, E3a) |
+| **CPU-bound serialization** (looks like I/O) | CSV writes, `label.read` | 206 | ≈ 20 % | CPU/wall 0.95–1.07. CSV write ≈ 13–16 MB/s, while the same disk takes ≈ 400 MB/s (raw 1 GB write with fsync). `.npy` writes ≈ 340 MB/s | Remove it rather than parallelise it: binary format (E1b) |
+| **I/O wait** | `train.read`, `predict.*.read` | 33 | ≈ 3 % | CPU/wall 0.64–0.68 | Goes away with E1b / memory mapping |
+| **CPU-bound, already parallel** | RF/SVC 5-fold CV, RF fit | 61 | ≈ 6 % | RF fit CPU/wall 9.0. CV runs in worker processes (see `resource_monitor.py`) | Tune the thread budget, avoid oversubscription (E3b, E4) |
+| **Memory** | none limiting today | – | – | Peak RSS 3.2 GB of 15.7 GB, set by CSV parsing. One tile is 60–180 KB, so it fits in L2 | Not a bottleneck now. It becomes a **capacity** limit when each worker process holds its own copy of the 550 MB matrix (E1a float32, memmap) |
+
+Two qualifiers:
+
+* **Power and thermal limits.** On a 15 W CPU, sustained throughput is limited by the power budget
+  (1.63 → 0.95 img/s). More busy cores means lower clocks per core, so expect sub-linear scaling.
+* **Memory bandwidth is not proven either way for extraction.** The E2 scaling curve will settle it.
+  Near-linear scaling until the power limit means compute-bound. An early plateau while every core shows
+  ≈ 100 % busy points to memory bandwidth.
+
 ### Key observations
 
 1. **Feature extraction is the largest block** (≈ 400 s for 390 images) and runs on **one core** of twelve.
    Every image is independent, so this is embarrassingly parallel. It is the biggest lever (E2, E6a).
 2. **CSV text I/O costs ≈ 239 s (24 %)**: the feature matrix is written once, parsed three times and rewritten once. It
-   carries no computation at all, and it is serial time that caps every parallel speedup (Amdahl). → E1a/E1b.
+   does no useful work, and most of it is single-core float↔text conversion, not disk time (CPU/wall ≈ 0.95).
+   It is serial time that caps every parallel speedup (Amdahl). → E1a/E1b.
 3. **RFE feature selection takes 258 s on one core.** The RFE forest has no `n_jobs` (Sem-1 setting), so
    11 logical CPUs sit idle. → E3a (a one-line config change).
 4. **Throughput drifts under sustained load.** Extraction ran at ≈ 1.63 img/s for the first 60 images and
@@ -71,7 +93,7 @@ described. **Effort:** S < ½ day, M ≈ 1 day, L ≈ 2 days. Priority follows t
 | ID | Improvement | Concept (course week) | Status | Effort | Priority |
 |---|---|---|---|---|---|
 | E1a | Contiguous float32 feature matrix | memory hierarchy, data layout (Wk 1–2) | code | S | 1 |
-| E1b | Binary storage (`.npy` / Parquet) instead of CSV | I/O-bound, bandwidth (Wk 1) | code | M | 1 |
+| E1b | Binary storage (`.npy` / Parquet) instead of CSV | Serialization overhead, data layout (Wk 1) | code | M | 1 |
 | E1c | Remove repeated work in descriptors | loop-invariant hoisting, measure → optimise (Wk 3) | code | S | 2 |
 | E2 | Process-pool parallel extraction + scheduling study | shared-memory data parallelism, OpenMP `schedule` (Wk 3–4) | code | M | 1 |
 | E3a | Parallel trees inside RFE | loop-carried dependency, task granularity (Wk 3) | **ready** | S | 1 |
@@ -102,7 +124,8 @@ described. **Effort:** S < ½ day, M ≈ 1 day, L ≈ 2 days. Priority follows t
 
 ### E1b: binary feature storage instead of CSV
 
-* **Evidence:** 1.20 GB CSV; write 91 s, parse 13 s, rewrite 86 s, parse 13 s, which is **≈ 200 s of pure I/O** in the training path.
+* **Evidence:** 1.20 GB CSV; write 91 s, parse 13 s, rewrite 86 s, parse 13 s, which is **≈ 200 s of serialization** in the training path. CPU/wall ≈ 0.95 and ≈ 13 MB/s against a disk that
+  takes ≈ 400 MB/s show the limit is text conversion on one core, not the disk.
 * **Concept:** text formatting and parsing are CPU-bound conversions of 68.6 M numbers; binary I/O is bandwidth-bound
   and can be memory-mapped (the OS page cache does the work).
 * **Where:** `data/io.py` (new `write_matrix` / `read_matrix`), `config.py` (`storage.format: csv|npy|parquet`),
