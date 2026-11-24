@@ -7,6 +7,15 @@
 // Python baseline to ~1e-12 (verified by cpp/tests/test_parity.py).
 //
 // Parallelism: OpenMP over the 64 tiles of an image (tiles are independent).
+//
+// v1.1 single-thread optimisations (see cpp/README.md, "Optimisations"):
+//   lbp   - interpolation positions/weights precomputed per row and column,
+//           zero-padded tile instead of bounds checks (bit-identical, ~2.8x)
+//   stats - nth_element for the 8 order statistics instead of a full sort
+//           (bit-identical, ~2.9x)
+//   gabor - SIMD-friendly FFT passes over whole rows with a transpose in
+//           between, inverse restricted to the columns read, per-thread
+//           buffers (results within ~1e-14 relative of v1.0, ~1.8x)
 
 #include "cricket_features.h"
 
@@ -177,18 +186,46 @@ void hog(const Tile& t, double* out) {
 }
 
 // ---- LBP: skimage local_binary_pattern(method="uniform") + density histogram --
+//
+// Optimisation (bit-identical to the direct version): the sample position
+// r + rp[i] depends only on (row, point) and c + cp[i] only on (column, point),
+// so floor/ceil/fractions are precomputed once per tile in small tables instead
+// of per pixel. They are computed with exactly the same expressions, so every
+// interpolated value is the same double. Out-of-image samples (mode 'C',
+// cval 0) read from a zero border, so the inner loop has no bounds checks.
 void lbp_scale(const Tile& t, int P, double R, double* out) {
     const int H = t.h, W = t.w;
+    constexpr int kPad = 3;  // > max radius (2) rounded up by ceil
+    const int PW = W + 2 * kPad;
+    std::vector<double> img(static_cast<std::size_t>(H + 2 * kPad) * PW, 0.0);
+    for (int r = 0; r < H; ++r)
+        for (int c = 0; c < W; ++c) img[(r + kPad) * PW + c + kPad] = t.u8[r * W + c];
+
     std::vector<double> rp(P), cp(P);
     for (int i = 0; i < P; ++i) {
         const double ang = (2.0 * kPi * i) / P;
         rp[i] = std::nearbyint((-R * std::sin(ang)) * 1e5) / 1e5;  // np.round(., 5)
         cp[i] = std::nearbyint((R * std::cos(ang)) * 1e5) / 1e5;
     }
-    auto px = [&](long r, long c) -> double {
-        if (r < 0 || r >= H || c < 0 || c >= W) return 0.0;  // mode 'C', cval 0
-        return static_cast<double>(t.u8[r * W + c]);
-    };
+    // [point][row] / [point][col] tables: offsets into the padded image + fractions
+    std::vector<int> row0(P * H), row1(P * H), col0(P * W), col1(P * W);
+    std::vector<double> frac_r(P * H), frac_c(P * W);
+    for (int i = 0; i < P; ++i) {
+        for (int r = 0; r < H; ++r) {
+            const double rr = r + rp[i];
+            const long minr = static_cast<long>(std::floor(rr)), maxr = static_cast<long>(std::ceil(rr));
+            frac_r[i * H + r] = rr - minr;
+            row0[i * H + r] = static_cast<int>(minr + kPad) * PW;
+            row1[i * H + r] = static_cast<int>(maxr + kPad) * PW;
+        }
+        for (int c = 0; c < W; ++c) {
+            const double cc = c + cp[i];
+            const long minc = static_cast<long>(std::floor(cc)), maxc = static_cast<long>(std::ceil(cc));
+            frac_c[i * W + c] = cc - minc;
+            col0[i * W + c] = static_cast<int>(minc) + kPad;
+            col1[i * W + c] = static_cast<int>(maxc) + kPad;
+        }
+    }
     const int nb = P + 2;
     std::vector<long long> counts(nb, 0);
     std::vector<int> st(P);
@@ -196,12 +233,12 @@ void lbp_scale(const Tile& t, int P, double R, double* out) {
         for (int c = 0; c < W; ++c) {
             const double center = t.u8[r * W + c];
             for (int i = 0; i < P; ++i) {
-                const double rr = r + rp[i], cc = c + cp[i];
-                const long minr = static_cast<long>(std::floor(rr)), minc = static_cast<long>(std::floor(cc));
-                const long maxr = static_cast<long>(std::ceil(rr)), maxc = static_cast<long>(std::ceil(cc));
-                const double dr = rr - minr, dc = cc - minc;
-                const double top = (1 - dc) * px(minr, minc) + dc * px(minr, maxc);
-                const double bot = (1 - dc) * px(maxr, minc) + dc * px(maxr, maxc);
+                const double dr = frac_r[i * H + r], dc = frac_c[i * W + c];
+                const double* top_row = &img[row0[i * H + r]];
+                const double* bot_row = &img[row1[i * H + r]];
+                const int c0 = col0[i * W + c], c1 = col1[i * W + c];
+                const double top = (1 - dc) * top_row[c0] + dc * top_row[c1];
+                const double bot = (1 - dc) * bot_row[c0] + dc * bot_row[c1];
                 const double v = (1 - dr) * top + dr * bot;
                 st[i] = (v - center >= 0) ? 1 : 0;
             }
@@ -275,10 +312,30 @@ void hsv_color(const Tile& t, double* out) {
 void stats(const Tile& t, double* out) {
     std::vector<double> scratch;
     std::vector<double> s(t.gray);
-    std::sort(s.begin(), s.end());
     const std::size_t n = s.size();
     out[0] = np_mean(t.gray);
     out[1] = np_std(t.gray, scratch);
+
+    // Only 8 order statistics are needed (min, max, and the two neighbours used
+    // by the median and each percentile), so instead of a full sort (O(n log n))
+    // place exactly those ranks with successive nth_element calls on the
+    // still-unordered tail (O(n) overall). Each s[k] then holds the k-th
+    // smallest value, i.e. the same element a full sort would put there, so the
+    // results are bit-identical.
+    auto lower_rank = [n](double q) {
+        return static_cast<std::size_t>(std::floor((q / 100.0) * static_cast<double>(n - 1)));
+    };
+    std::size_t ranks[8] = {0, n - 1, (n - 1) / 2, n / 2, lower_rank(25.0), lower_rank(75.0), 0, 0};
+    ranks[6] = std::min(ranks[4] + 1, n - 1);
+    ranks[7] = std::min(ranks[5] + 1, n - 1);
+    std::sort(std::begin(ranks), std::end(ranks));
+    std::size_t lo = 0;
+    for (std::size_t k : ranks) {
+        if (k < lo) continue;  // duplicate rank, already in place
+        std::nth_element(s.begin() + lo, s.begin() + k, s.end());
+        lo = k + 1;
+    }
+    // np_percentile_sorted / the median only read the ranks placed above.
     out[2] = (n % 2) ? s[n / 2] : (s[n / 2 - 1] + s[n / 2]) / 2.0;
     out[3] = np_percentile_sorted(s, 25.0);
     out[4] = np_percentile_sorted(s, 75.0);
@@ -310,11 +367,19 @@ struct FFT {
             rev[i] = r;
         }
     }
-    // re/im: contiguous arrays of length n. inverse -> conjugate twiddles (no 1/n scaling)
-    void run(double* re, double* im, bool inverse) const {
+    // inverse -> conjugate twiddles (no 1/n scaling).
+    // FFT along the row index of an n x n row-major image, for columns
+    // [0, width) at once: the same butterflies as run(), but each one updates
+    // `width` contiguous values of two rows. Memory is read in order and the
+    // inner loop vectorises (SIMD), instead of one scalar FFT per column with
+    // stride-n gathers.
+    void run_cols(double* re, double* im, bool inverse, int width) const {
         for (int i = 0; i < n; ++i) {
             const int j = rev[i];
-            if (i < j) { std::swap(re[i], re[j]); std::swap(im[i], im[j]); }
+            if (i < j) {
+                std::swap_ranges(re + i * n, re + i * n + width, re + j * n);
+                std::swap_ranges(im + i * n, im + i * n + width, im + j * n);
+            }
         }
         const double sgn = inverse ? -1.0 : 1.0;
         for (int len = 2; len <= n; len <<= 1) {
@@ -322,11 +387,16 @@ struct FFT {
             for (int i = 0; i < n; i += len) {
                 for (int k = 0; k < half; ++k) {
                     const double cr = wr[k * step], ci = sgn * wi[k * step];
-                    const int a = i + k, b = a + half;
-                    const double tr = re[b] * cr - im[b] * ci;
-                    const double ti = re[b] * ci + im[b] * cr;
-                    re[b] = re[a] - tr; im[b] = im[a] - ti;
-                    re[a] += tr;        im[a] += ti;
+                    double* ar = re + (i + k) * n;
+                    double* ai = im + (i + k) * n;
+                    double* br = ar + half * n;
+                    double* bi = ai + half * n;
+                    for (int c = 0; c < width; ++c) {
+                        const double tr = br[c] * cr - bi[c] * ci;
+                        const double ti = br[c] * ci + bi[c] * cr;
+                        br[c] = ar[c] - tr; bi[c] = ai[c] - ti;
+                        ar[c] += tr;        ai[c] += ti;
+                    }
                 }
             }
         }
@@ -335,17 +405,47 @@ struct FFT {
 
 constexpr int kFftN = 128;  // >= tile + 2*radius (100+20 rows, 75+20 cols): no wrap-around in the valid region
 
-// 2-D FFT of a kFftN x kFftN complex image (row-major re/im planes).
-void fft2d(const FFT& f, std::vector<double>& re, std::vector<double>& im, bool inverse,
-           int nonzero_rows = kFftN) {
-    const int N = kFftN;
-    for (int r = 0; r < nonzero_rows; ++r) f.run(&re[r * N], &im[r * N], inverse);  // zero rows stay zero
-    double cr[kFftN], ci[kFftN];
-    for (int c = 0; c < N; ++c) {
-        for (int r = 0; r < N; ++r) { cr[r] = re[r * N + c]; ci[r] = im[r * N + c]; }
-        f.run(cr, ci, inverse);
-        for (int r = 0; r < N; ++r) { re[r * N + c] = cr[r]; im[r * N + c] = ci[r]; }
+// dst[c][r] = src[r][c] for r < kFftN, c < cols (row stride kFftN for both).
+void transpose_cols(const double* src, double* dst, int cols) {
+    constexpr int N = kFftN, B = 16;  // 16x16 blocks keep both sides in L1
+    for (int r0 = 0; r0 < N; r0 += B)
+        for (int c0 = 0; c0 < cols; c0 += B) {
+            const int c1 = std::min(c0 + B, cols);
+            for (int r = r0; r < r0 + B; ++r)
+                for (int c = c0; c < c1; ++c) dst[c * N + r] = src[r * N + c];
+        }
+}
+
+// 2-D FFTs on kFftN x kFftN complex planes (re/im, row-major). Both passes use
+// the vectorised FFT::run_cols with a transpose in between, so the spectrum is
+// kept TRANSPOSED: spec[v][u] (v = frequency along x, u = along y). Kernel and
+// image spectra use the same layout, so the element-wise products are unchanged.
+//
+// forward_t: input img[y][x], non-zero only for y < rows, x < cols. Zero
+//            columns stay zero through the first pass, so it runs on `cols` only.
+//            `re`/`im` are overwritten; result in `tre`/`tim` (transposed).
+void fft2d_forward_t(const FFT& f, double* re, double* im, double* tre, double* tim, int cols) {
+    f.run_cols(re, im, false, cols);            // along y  -> [u][x]
+    transpose_cols(re, tre, cols);              //          -> [x][u] (rows x >= cols are zero)
+    transpose_cols(im, tim, cols);
+    for (int x = cols; x < kFftN; ++x) {
+        std::fill_n(tre + x * kFftN, kFftN, 0.0);
+        std::fill_n(tim + x * kFftN, kFftN, 0.0);
     }
+    f.run_cols(tre, tim, false, kFftN);         // along x  -> [v][u]
+}
+
+// inverse_t: input spectrum spec[v][u] (overwritten); writes img[y][x] for
+// x < out_cols into `ore`/`oim` (no 1/N^2 scaling). Only the out_cols columns
+// that are read are transposed and transformed in the second pass.
+void fft2d_inverse_t(const FFT& f, double* re, double* im, double* ore, double* oim, int out_cols) {
+    f.run_cols(re, im, true, kFftN);            // along v  -> [x][u]
+    for (int x = 0; x < out_cols; ++x)          // rows x < out_cols -> [u][x]
+        for (int u = 0; u < kFftN; ++u) {
+            ore[u * kFftN + x] = re[x * kFftN + u];
+            oim[u * kFftN + x] = im[x * kFftN + u];
+        }
+    f.run_cols(ore, oim, true, out_cols);       // along u  -> [y][x]
 }
 
 struct GaborBank {
@@ -373,9 +473,12 @@ struct GaborBank {
                         k[(R - y) * K + (R - x)] = v;
                     }
                 std::vector<double> re(kFftN * kFftN, 0.0), im(kFftN * kFftN, 0.0);
+                std::vector<double> tre(kFftN * kFftN), tim(kFftN * kFftN);
                 for (int i = 0; i < K; ++i)
                     for (int j = 0; j < K; ++j) re[i * kFftN + j] = k[i * K + j];
-                fft2d(fft, re, im, false, K);
+                fft2d_forward_t(fft, re.data(), im.data(), tre.data(), tim.data(), K);
+                re.swap(tre);
+                im.swap(tim);
                 for (auto& v : im) v = -v;  // conjugate -> correlation
                 kernels.push_back(std::move(k));
                 spec_re.push_back(std::move(re));
@@ -394,14 +497,20 @@ inline int reflect101(int p, int n) {
 void gabor(const Tile& t, const GaborBank& bank, double* out) {
     const int H = t.h, W = t.w, R = GaborBank::R, N = kFftN;
     const int PH = H + 2 * R, PW = W + 2 * R;
-    // forward FFT of the reflect-101 padded uint8 tile
-    std::vector<double> are(N * N, 0.0), aim(N * N, 0.0);
+    // Per-thread work planes (128 KB each), reused across tiles instead of
+    // allocating ~1 MB per tile.
+    thread_local std::vector<double> bre(N * N), bim(N * N), are(N * N), aim(N * N), pre(N * N),
+        pim(N * N), ore(N * N), oim(N * N);
+
+    // forward FFT of the reflect-101 padded uint8 tile (spectrum ends up in are/aim, transposed)
+    std::fill(bre.begin(), bre.end(), 0.0);
+    std::fill(bim.begin(), bim.end(), 0.0);
     for (int y = 0; y < PH; ++y)
         for (int x = 0; x < PW; ++x)
-            are[y * N + x] = t.u8[reflect101(y - R, H) * W + reflect101(x - R, W)];
-    fft2d(bank.fft, are, aim, false, PH);
+            bre[y * N + x] = t.u8[reflect101(y - R, H) * W + reflect101(x - R, W)];
+    fft2d_forward_t(bank.fft, bre.data(), bim.data(), are.data(), aim.data(), PW);
 
-    std::vector<double> pre(N * N), pim(N * N), r1(H * W), r2(H * W), scratch;
+    std::vector<double> r1(H * W), r2(H * W), scratch;
     const double scale = 1.0 / (static_cast<double>(N) * N);
     int k = 0;
     for (std::size_t kk = 0; kk < bank.kernels.size(); kk += 2) {
@@ -416,11 +525,11 @@ void gabor(const Tile& t, const GaborBank& bank, double* out) {
             pre[i] = p1r - p2i;
             pim[i] = p1i + p2r;
         }
-        fft2d(bank.fft, pre, pim, true);
+        fft2d_inverse_t(bank.fft, pre.data(), pim.data(), ore.data(), oim.data(), W);
         for (int y = 0; y < H; ++y)
             for (int x = 0; x < W; ++x) {
-                r1[y * W + x] = pre[y * N + x] * scale;
-                r2[y * W + x] = pim[y * N + x] * scale;
+                r1[y * W + x] = ore[y * N + x] * scale;
+                r2[y * W + x] = oim[y * N + x] * scale;
             }
         out[k++] = np_mean(r1);
         out[k++] = np_std(r1, scratch);
@@ -440,7 +549,7 @@ extern "C" {
 
 CF_API int cf_core_width(void) { return kCoreWidth; }
 
-CF_API const char* cf_version(void) { return "cricket_features 1.0.0"; }
+CF_API const char* cf_version(void) { return "cricket_features 1.1.0"; }
 
 CF_API int cf_max_threads(void) {
 #ifdef _OPENMP

@@ -58,6 +58,31 @@ round-off. The C++ result agrees with an exact direct convolution to 3e-14, so i
 the two. The C++ code also uses an FFT: kernel spectra computed once, one forward FFT per tile, and two
 real responses packed into each inverse FFT (22.6 → 2.5 ms per tile vs a direct 21×21 convolution).
 
+## Optimisations (v1.1)
+
+Profiling v1.0 per descriptor (1 thread) showed LBP and Gabor at ~75 % of the C++ time. v1.1 reduces
+the work per tile; OpenMP over tiles is unchanged, so the gain applies at every thread count.
+
+| Descriptor | Change | Result vs v1.0 |
+|---|---|---|
+| lbp | `r + rp[i]` depends only on (row, point) and `c + cp[i]` only on (column, point): floor/ceil and interpolation fractions are precomputed once per tile in small tables (same expressions → same doubles). Samples read from a zero-padded copy of the tile, so the inner loop has no bounds checks. | bit-identical, ~2.8× |
+| stats | Median, p25, p75, min, max need only 8 ranks: successive `std::nth_element` calls (O(n)) instead of `std::sort` (O(n log n)). Each placed rank holds the same element a full sort would. | bit-identical, ~2.9× |
+| gabor | Every FFT pass now transforms along the row index with whole contiguous rows per butterfly (vectorised, no strided column gathers), with a blocked transpose between passes; spectra are kept transposed. Forward pass skips the all-zero columns, inverse pass only transforms the W output columns that are read. Work planes are per-thread (`thread_local`) instead of ~1 MB allocated per tile. | ≤ 1e-14 relative vs v1.0, ~1.8× |
+
+Measured on a Ryzen 5 3500U laptop (4 cores / 8 threads, MSVC 19.52 `/O2 /openmp /fp:precise`), 6 train
+images, C++ part only (`cf_extract_image`), v1.0 and v1.1 interleaved, median of 5:
+
+| Threads | v1.0 ms / image | v1.1 ms / image | Speed-up |
+|---:|---:|---:|---:|
+| 1 | 858 | 468 | 1.84× |
+| 2 | 568 | 345 | 1.65× |
+| 4 | 448 | 261 | 1.72× |
+| 8 | 376 | 202 | 1.86× |
+
+`test_parity.py` (train and test split) and the full pytest suite (36 tests) pass with v1.1. The serial
+Python parts are now the larger share per image (resize + gray ~250 ms, edge + shape ~160 ms), so they are
+the next target (Amdahl).
+
 ## Profiling the C++ code
 
 py-spy only follows Python threads and the compiler inlines the descriptors, so for the C++ internals use a
