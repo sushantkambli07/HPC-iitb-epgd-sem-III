@@ -20,7 +20,9 @@ keeping model quality the same.
 * **HPC toolkit** in [`tools/`](tools/README.md): profilers, resource monitor, benchmark runner, scaling analysis, MPI checks.
 * **C++/OpenMP feature backend** in [`cpp/`](cpp/README.md): same features as Python (verified), 2-3x faster
   extraction; switch with `-o features.backend=cpp` or `run.bat smoke-cpp`.
-* **Tests:** 30 pytest tests, including a synthetic end-to-end run (+6 for the C++ backend).
+* **Binary feature storage (E1b):** `-o features.storage=npz` stores the feature tables as `.npz` instead of CSV
+  (~18x faster write, ~9x faster read, half the size, bit-exact). The submission grid stays CSV.
+* **Tests:** 30 pytest tests, including a synthetic end-to-end run (+6 for the C++ backend, +9 for storage).
 
 ## Quick start (Windows PowerShell)
 

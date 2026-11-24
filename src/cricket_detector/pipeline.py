@@ -13,6 +13,10 @@ predict    features_*.csv / train_labeled.csv, bundle  results/predictions/*, ev
                                                        results/group_03_output.csv
 mark       group_03_output.csv, raw images             results/marked/{split}/*.png
 =========  ==========================================  ==================================
+
+The features / labelled tables are ``.csv`` by default; with
+``features.storage=npz`` they are ``.npz`` binary files instead (E1b). Predictions,
+grids and ``group_03_output.csv`` are always CSV.
 """
 
 from __future__ import annotations
@@ -91,7 +95,7 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
                 compute_s=round(report.wall_seconds, 4),
                 images_per_s=round(report.images_per_second, 4),
             )
-        with recorder.stage(f"extract.{name}.write", format="csv") as st:
+        with recorder.stage(f"extract.{name}.write", format=config.features.storage) as st:
             path = write_table(table, config.features_file(name))
             st.update(path=str(path), file_mb=round(path.stat().st_size / 1024**2, 1))
         if report.failed_images:
@@ -102,7 +106,7 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
 # --------------------------------------------------------------------------- label
 def run_label(config: AppConfig, recorder: RunRecorder) -> None:
     """Join annotations onto the training features -> ``train_labeled.csv``."""
-    with recorder.stage("label.read") as st:
+    with recorder.stage("label.read", format=config.features.storage) as st:
         features = read_table(config.features_file("train"))
         st["rows"] = len(features)
     with recorder.stage("label.merge") as st:
@@ -111,7 +115,7 @@ def run_label(config: AppConfig, recorder: RunRecorder) -> None:
         counts = labelled[LABEL_COLUMN].value_counts().sort_index()
         st["class_counts"] = {int(k): int(v) for k, v in counts.items()}
         logger.info("Label distribution: %s", st["class_counts"])
-    with recorder.stage("label.write", format="csv") as st:
+    with recorder.stage("label.write", format=config.features.storage) as st:
         path = write_table(labelled, config.labelled_train_file)
         st["file_mb"] = round(path.stat().st_size / 1024**2, 1)
 
@@ -119,7 +123,7 @@ def run_label(config: AppConfig, recorder: RunRecorder) -> None:
 # --------------------------------------------------------------------------- train
 def run_train(config: AppConfig, recorder: RunRecorder) -> None:
     """Train candidate models, keep the best, write bundle + training report."""
-    with recorder.stage("train.read") as st:
+    with recorder.stage("train.read", format=config.features.storage) as st:
         table = read_table(config.labelled_train_file)
         st["rows"] = len(table)
     result = train_model(table, config, recorder)
@@ -159,7 +163,7 @@ def run_predict(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
 
     for name in resolve_splits(split):
         source = config.labelled_train_file if name == "train" else config.features_file(name)
-        with recorder.stage(f"predict.{name}.read") as st:
+        with recorder.stage(f"predict.{name}.read", format=config.features.storage) as st:
             features = read_table(source)
             st["rows"] = len(features)
         with recorder.stage(f"predict.{name}.infer") as st:

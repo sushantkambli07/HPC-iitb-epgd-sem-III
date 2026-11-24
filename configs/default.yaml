@@ -72,6 +72,7 @@ marker:
 features:
   backend: python                   # python = Sem-1 baseline | cpp = C++/OpenMP library in cpp/
   n_threads: 0                      # cpp only: OpenMP threads per image (0 = all cores)
+  storage: csv                      # feature tables: csv = Sem-1 baseline | npz = binary (E1b, much faster I/O)
 
 runtime:
   log_level: INFO

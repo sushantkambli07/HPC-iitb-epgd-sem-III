@@ -24,7 +24,7 @@ from typing import Any
 
 import yaml
 
-from cricket_detector.constants import DEFAULT_IMAGE_EXTENSIONS, SPLITS
+from cricket_detector.constants import DEFAULT_IMAGE_EXTENSIONS, SPLITS, TABLE_SUFFIXES
 
 
 class ConfigError(ValueError):
@@ -137,6 +137,7 @@ class MarkerConfig:
 class FeaturesConfig:
     backend: str = "python"  # python (Sem-1 baseline) | cpp (cpp/ library, OpenMP over tiles)
     n_threads: int = 0       # cpp backend: OpenMP threads per image (0 = all cores)
+    storage: str = "csv"     # feature tables: csv (Sem-1 baseline) | npz (binary, E1b)
 
 
 @dataclass
@@ -161,12 +162,16 @@ class AppConfig:
     overrides: tuple[str, ...] = field(default=(), init=False)
 
     # ------------------------------------------------------------ derived paths
+    @property
+    def _table_suffix(self) -> str:
+        return TABLE_SUFFIXES[self.features.storage]
+
     def features_file(self, split: str) -> Path:
-        return self.paths.processed / f"features_{split}.csv"
+        return self.paths.processed / f"features_{split}{self._table_suffix}"
 
     @property
     def labelled_train_file(self) -> Path:
-        return self.paths.processed / "train_labeled.csv"
+        return self.paths.processed / f"train_labeled{self._table_suffix}"
 
     @property
     def model_bundle_file(self) -> Path:
@@ -221,6 +226,8 @@ class AppConfig:
             (0 <= self.marker.alpha <= 255, "marker.alpha must be in [0, 255]"),
             (self.features.backend in {"python", "cpp"}, "features.backend must be python|cpp"),
             (self.features.n_threads >= 0, "features.n_threads must be >= 0 (0 = all cores)"),
+            (self.features.storage in TABLE_SUFFIXES,
+             f"features.storage must be {'|'.join(TABLE_SUFFIXES)}"),
         ]
         for n_jobs_name, n_jobs in (
             ("training.cv_n_jobs", t.cv_n_jobs),

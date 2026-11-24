@@ -34,6 +34,7 @@ def test_extends_and_overrides():
     ("training.cv_folds=abc", "expected int"),
     ("training.cv_n_jobs=0", "must not be 0"),
     ("training.test_size=1.5", "test_size"),
+    ("features.storage=parquet", "features.storage must be csv|npz"),
     ("no_equals_sign", "key.path=value"),
 ])
 def test_invalid_overrides_are_rejected(override, message):
@@ -45,3 +46,12 @@ def test_to_dict_is_json_friendly():
     import json
 
     json.dumps(load_config(REPO / "configs/default.yaml").to_dict())
+
+
+def test_storage_format_selects_table_suffix():
+    csv = load_config(REPO / "configs/default.yaml")
+    npz = load_config(REPO / "configs/default.yaml", ["features.storage=npz"])
+    assert csv.features.storage == "csv"  # Sem-1 baseline stays the default
+    assert csv.features_file("train").name == "features_train.csv"
+    assert npz.features_file("test").name == "features_test.npz"
+    assert npz.labelled_train_file.name == "train_labeled.npz"

@@ -120,6 +120,26 @@ described. **Effort:** S < ½ day, M ≈ 1 day, L ≈ 2 days. Priority follows t
 * **Measure:** `run_benchmark.py --experiment E1b --command run-all --sweep storage.format=csv,npy` (after the knob exists); compare `*.write`/`*.read` stages and file MB.
 * **Expected:** I/O stages drop from minutes to seconds; file 4.4× smaller (1,202 MB → 275 MB).
 * **Risk:** keep CSV export for the submission/humans (`--format csv`); the grid CSV is unaffected.
+* **Status: implemented** as `features.storage: csv | npz` (default `csv` = baseline). One uncompressed `.npz`
+  per table: all float64 columns as a single contiguous block + metadata columns, no pickle, no new dependency;
+  float64 kept so results are bit-exact (float32 is E1a). `data/io.py` picks the codec from the file suffix, so
+  `label` / `train` / `predict` read either format unchanged. Measured on the Ryzen 5 3500U laptop
+  (`data/io.py` only, real feature rows):
+
+  | Table | Format | Write (s) | Read (s) | File (MB) |
+  |---|---|---:|---:|---:|
+  | smoke train, 3,840 × 3,293 | csv | 44.2 | 3.3 | 210 |
+  | smoke train, 3,840 × 3,293 | npz | 1.2 | 0.3 | 97 |
+  | full size, 20,864 × 3,293 | csv | 227.3 | 21.9 | 1,138 |
+  | full size, 20,864 × 3,293 | npz | 12.3 | 2.4 | 525 |
+
+  End-to-end smoke `run-all` (60 train / 6 test images, `features.backend=cpp`): table I/O stages
+  92.1 s → 2.2 s, whole run 213.7 s → 110.5 s (**1.9×**). CV F1, hold-out F1, train-split metrics and
+  `group_03_output.csv` (byte-for-byte) are identical to the CSV run.
+
+  ```powershell
+  cricket-detector run-all -c configs/smoke.yaml -o features.backend=cpp -o features.storage=npz
+  ```
 
 ### E1c: remove repeated work in descriptors
 
