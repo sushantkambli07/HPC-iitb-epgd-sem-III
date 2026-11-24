@@ -22,7 +22,11 @@ keeping model quality the same.
   extraction; switch with `-o features.backend=cpp` or `run.bat smoke-cpp`.
 * **Binary feature storage (E1b):** `-o features.storage=npz` stores the feature tables as `.npz` instead of CSV
   (~18x faster write, ~9x faster read, half the size, bit-exact). The submission grid stays CSV.
-* **Tests:** 30 pytest tests, including a synthetic end-to-end run (+6 for the C++ backend, +9 for storage).
+* **Prefetch + feature cache (E1d):** `-o features.prefetch=2` decodes/resizes the next images in background
+  threads while the current one is computed (1.2-1.4x with the C++ backend); `-o features.cache=true` reuses
+  per-image features across runs (keyed by image content + backend/versions, `data/cache/`). Both off by default.
+* **Tests:** 30 pytest tests, including a synthetic end-to-end run (+6 for the C++ backend, +9 for storage,
+  +12 for prefetch/cache).
 
 ## Quick start (Windows PowerShell)
 

@@ -42,6 +42,7 @@ class PathsConfig:
     processed: Path = Path("data/processed")
     artifacts: Path = Path("artifacts")
     results: Path = Path("results")
+    cache: Path = Path("data/cache")  # features.cache: per-image feature matrices
 
     def resolved(self, base: Path) -> PathsConfig:
         root = self.root if self.root.is_absolute() else (base / self.root)
@@ -138,6 +139,8 @@ class FeaturesConfig:
     backend: str = "python"  # python (Sem-1 baseline) | cpp (cpp/ library, OpenMP over tiles)
     n_threads: int = 0       # cpp backend: OpenMP threads per image (0 = all cores)
     storage: str = "csv"     # feature tables: csv (Sem-1 baseline) | npz (binary, E1b)
+    prefetch: int = 0        # images decoded + resized ahead in background threads (0 = off)
+    cache: bool = False      # reuse per-image features from paths.cache across runs
 
 
 @dataclass
@@ -226,6 +229,7 @@ class AppConfig:
             (0 <= self.marker.alpha <= 255, "marker.alpha must be in [0, 255]"),
             (self.features.backend in {"python", "cpp"}, "features.backend must be python|cpp"),
             (self.features.n_threads >= 0, "features.n_threads must be >= 0 (0 = all cores)"),
+            (self.features.prefetch >= 0, "features.prefetch must be >= 0 (0 = off)"),
             (self.features.storage in TABLE_SUFFIXES,
              f"features.storage must be {'|'.join(TABLE_SUFFIXES)}"),
         ]

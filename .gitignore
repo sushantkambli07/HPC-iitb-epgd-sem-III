@@ -21,6 +21,7 @@ Thumbs.db
 # --- Data (never commit images: copyright + size) ---------------------------
 data/raw/
 data/processed/
+data/cache/
 # data/annotations/ and data/manifest.json ARE committed (small, our own labels)
 
 # --- Generated outputs --------------------------------------------------------

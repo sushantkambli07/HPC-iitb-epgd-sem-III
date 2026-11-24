@@ -59,8 +59,9 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
     """Extract features for the requested split(s) (``features.backend``: python | cpp)."""
     annotations = None
     backend = config.features.backend
-    extractor_kwargs = {}
+    extractor_kwargs: dict = {"prefetch": config.features.prefetch}
     stage_backend = "serial"
+    library_version = None
     if backend == "cpp":
         from functools import partial
 
@@ -68,11 +69,21 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
 
         info = cpp_backend.library_info()
         n_threads = config.features.n_threads or info["max_threads"]
-        extractor_kwargs["extractor"] = partial(
-            cpp_backend.extract_image_features_cpp, n_threads=config.features.n_threads
+        extractor_kwargs["compute"] = partial(
+            cpp_backend.features_from_arrays, n_threads=config.features.n_threads
         )
         stage_backend = f"cpp-openmp-{n_threads}t"
+        library_version = info["version"]
         logger.info("C++ feature backend: %s, %s OpenMP thread(s)", info["version"], n_threads)
+    if config.features.cache:
+        from cricket_detector.features.cache import FeatureCache, cache_tag_info
+
+        extractor_kwargs["cache"] = FeatureCache(
+            config.paths.cache, cache_tag_info(backend, library_version)
+        )
+        logger.info("Feature cache: %s", extractor_kwargs["cache"].directory)
+    if config.features.prefetch:
+        logger.info("Prefetching %d image(s) ahead", config.features.prefetch)
     for name in resolve_splits(split):
         with recorder.stage(f"extract.{name}", backend=stage_backend) as st:
             if name == "train":
@@ -94,7 +105,14 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
                 n_tiles=len(table),
                 compute_s=round(report.wall_seconds, 4),
                 images_per_s=round(report.images_per_second, 4),
+                prefetch=config.features.prefetch,
+                load_wait_s=round(report.load_wait_seconds, 4),
+                descriptor_s=round(report.compute_seconds, 4),
             )
+            if config.features.cache:
+                st.update(cache_hits=report.cache_hits, cache_misses=report.cache_misses)
+                logger.info("Feature cache: %d hit(s), %d miss(es)",
+                            report.cache_hits, report.cache_misses)
         with recorder.stage(f"extract.{name}.write", format=config.features.storage) as st:
             path = write_table(table, config.features_file(name))
             st.update(path=str(path), file_mb=round(path.stat().st_size / 1024**2, 1))

@@ -73,6 +73,7 @@ described. **Effort:** S < ½ day, M ≈ 1 day, L ≈ 2 days. Priority follows t
 | E1a | Contiguous float32 feature matrix | memory hierarchy, data layout (Wk 1–2) | code | S | 1 |
 | E1b | Binary storage (`.npy` / Parquet) instead of CSV | I/O-bound, bandwidth (Wk 1) | code | M | 1 |
 | E1c | Remove repeated work in descriptors | loop-invariant hoisting, measure → optimise (Wk 3) | code | S | 2 |
+| E1d | Prefetching + per-image feature cache | latency hiding / pipelining, memoisation (Wk 1–3) | **done** | S | 2 |
 | E2 | Process-pool parallel extraction + scheduling study | shared-memory data parallelism, OpenMP `schedule` (Wk 3–4) | code | M | 1 |
 | E3a | Parallel trees inside RFE | loop-carried dependency, task granularity (Wk 3) | **ready** | S | 1 |
 | E3b | SVC kernel cache size | memory hierarchy (Wk 1) | **ready** | S | 3 |
@@ -140,6 +141,45 @@ described. **Effort:** S < ½ day, M ≈ 1 day, L ≈ 2 days. Priority follows t
   ```powershell
   cricket-detector run-all -c configs/smoke.yaml -o features.backend=cpp -o features.storage=npz
   ```
+
+### E1d: prefetching and the per-image feature cache
+
+* **Evidence:** with the C++ backend, the main thread spent ~300 ms / image (≈ 40 %) in *load* (file read, PNG
+  decode, resize + gray), all serial and not overlapped with the descriptor *compute*. Every run also recomputed
+  every image, even when nothing that affects the features had changed.
+* **Concepts:** latency hiding / software pipelining (overlap producer and consumer, bounded buffer), and
+  memoisation of a pure function with content-addressed keys.
+* **Where:** `features/extractor.py` (`extract_dataset` = load → compute per image, `_loads_in_order`),
+  `features/cache.py` (`FeatureCache`), knobs `features.prefetch` (int, 0 = off) and `features.cache`
+  (bool, off), folder `paths.cache` (default `data/cache`, git-ignored). Both are **off by default**, so the
+  baseline and every benchmark keep measuring real compute.
+* **Prefetch:** N loader threads run *load* for the next N images while the main thread computes the current one;
+  output order is unchanged and unreadable images are still skipped. It works because ctypes (C++ backend),
+  PIL and OpenCV release the GIL. `run.json` records `load_wait_s` (load time *not* hidden) and `descriptor_s`.
+* **Cache:** key = SHA-256 of the image bytes, folder tag = hash of feature spec, backend (+ C++ library version),
+  grid/resize and NumPy / scikit-image / OpenCV / Pillow versions. A hit skips decode, resize and compute; any
+  change that could alter the numbers lands in a new folder. Entries are written atomically; a damaged entry is
+  recomputed. `run.json` records `cache_hits` / `cache_misses`. Delete `data/cache/` to clear it.
+* **Measured** (Ryzen 5 3500U laptop, 24 train images, C++ backend v1.1, configurations interleaved):
+
+  | Configuration | ms / image | load wait (ms / img) | Speed-up |
+  |---|---:|---:|---:|
+  | no prefetch (baseline) | 705 | 298 | 1.00× |
+  | prefetch 1 | 590 | 103 | 1.20× |
+  | prefetch 2 | 590 | 26 | 1.20× |
+  | prefetch 3 | 554 | 25 | 1.27× |
+  | prefetch 2 + OpenMP 6 threads | 507 | 18 | **1.39×** |
+  | cache cold (prefetch 2, 24 writes) | 533 | – | 1.32× |
+  | cache warm, no prefetch (24 hits) | 5 | – | **~140×** |
+
+  Python backend (holds the GIL in compute): prefetch 1 gives only 1.09×.
+* **Interpretation:** prefetch hides almost all load latency (wait 298 → 26 ms), but on 4 physical cores with a
+  15 W power limit the loader threads take CPU time from OpenMP, so wall time improves less than the hidden
+  latency; leaving cores for the loaders (OpenMP 6 t) is best. On a machine with spare cores the gain approaches
+  (load + compute) / max(load, compute). The cache costs nothing measurable when cold (hash ≈ 2 ms, write
+  1.7 MB per image) and removes extraction almost entirely on re-runs.
+* **Recommended:** `-o features.backend=cpp -o features.prefetch=2 -o features.n_threads=6` for timing runs;
+  add `-o features.cache=true` for development re-runs (never for benchmarks).
 
 ### E1c: remove repeated work in descriptors
 

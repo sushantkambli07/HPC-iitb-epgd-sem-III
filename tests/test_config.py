@@ -35,6 +35,7 @@ def test_extends_and_overrides():
     ("training.cv_n_jobs=0", "must not be 0"),
     ("training.test_size=1.5", "test_size"),
     ("features.storage=parquet", "features.storage must be csv|npz"),
+    ("features.prefetch=-1", "features.prefetch must be >= 0"),
     ("no_equals_sign", "key.path=value"),
 ])
 def test_invalid_overrides_are_rejected(override, message):
@@ -55,3 +56,9 @@ def test_storage_format_selects_table_suffix():
     assert csv.features_file("train").name == "features_train.csv"
     assert npz.features_file("test").name == "features_test.npz"
     assert npz.labelled_train_file.name == "train_labeled.npz"
+
+
+def test_prefetch_and_cache_are_off_by_default():
+    cfg = load_config(REPO / "configs/default.yaml")
+    assert cfg.features.prefetch == 0 and cfg.features.cache is False
+    assert cfg.paths.cache == REPO / "data/cache"

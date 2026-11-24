@@ -34,7 +34,7 @@ STEPS: list[tuple[str, str]] = [
     ("Py stats", r"^statistical_features "),
     ("Py gabor", r"^gabor_features "),
     ("Resize + gray (skimage)", r"^preprocess "),
-    ("Image decode (PIL)", r"^load_rgb "),
+    ("Image decode (PIL)", r"^(load_rgb|decode_rgb) "),
     ("Feature table / CSV write", r"^(write_table|_to_table|to_csv) "),
     ("Imports / start-up", r"_find_and_load|^<module> \(cricket_detector/cli"),
 ]

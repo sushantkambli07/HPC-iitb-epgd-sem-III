@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import io
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -29,6 +30,19 @@ def load_rgb(path: Path) -> np.ndarray:
             return np.asarray(img.convert("RGB"))
     except Exception as exc:  # noqa: BLE001 - re-raised with context
         raise ImageReadError(f"Cannot read image {path}: {exc}") from exc
+
+
+def decode_rgb(data: bytes, source: Path | str = "<bytes>") -> np.ndarray:
+    """Same as :func:`load_rgb` for an already-read file (identical pixels).
+
+    Used by the feature cache, which reads each file once to hash it and then
+    decodes the same bytes instead of opening the file a second time.
+    """
+    try:
+        with Image.open(io.BytesIO(data)) as img:
+            return np.asarray(img.convert("RGB"))
+    except Exception as exc:  # noqa: BLE001 - re-raised with context
+        raise ImageReadError(f"Cannot read image {source}: {exc}") from exc
 
 
 def preprocess(image_rgb: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
