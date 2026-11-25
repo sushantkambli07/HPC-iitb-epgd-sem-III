@@ -62,3 +62,15 @@ def test_prefetch_and_cache_are_off_by_default():
     cfg = load_config(REPO / "configs/default.yaml")
     assert cfg.features.prefetch == 0 and cfg.features.cache is False
     assert cfg.paths.cache == REPO / "data/cache"
+
+
+@pytest.mark.parametrize("name, train_subset", [("optimised", None), ("smoke_optimised", 60)])
+def test_optimised_presets_load(name, train_subset):
+    cfg = load_config(REPO / f"configs/experiments/{name}.yaml")
+    assert cfg.paths.root == REPO and cfg.paths.train_images == REPO / "data/raw/train"
+    assert (cfg.features.backend, cfg.features.storage, cfg.features.prefetch) == ("cpp", "npz", 2)
+    assert cfg.features.cache is False  # benchmarks must measure real compute
+    assert cfg.training.feature_selection.rfe_n_jobs == -1
+    assert cfg.data.train_subset == train_subset
+    # model settings are inherited unchanged from the baseline files
+    assert cfg.training.feature_selection.n_features == (80 if train_subset else 250)

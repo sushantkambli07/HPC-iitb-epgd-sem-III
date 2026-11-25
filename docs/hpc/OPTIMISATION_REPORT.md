@@ -21,6 +21,7 @@ the feature cache, with **byte-identical predictions**.
 | Re-run with warm feature cache | 364.2 s → 48.6 s, **7.5×** |
 | Feature extraction | 203.0 s → 23.6 s, **8.6×** |
 | Feature table I/O | 104.1 s → 2.0 s, **52×** |
+| Feature selection (parallel RFE, M9) | 11.4 s → 3.8 s, **3.0×**, identical selected features |
 | Changed predictions | **none**: same F1 in all 9 runs, `group_03_output.csv` byte-identical |
 
 ## Contents
@@ -44,9 +45,9 @@ the feature cache, with **byte-identical predictions**.
 The Sem-1 pipeline spent 81 % of a smoke run in two places: computing hand-crafted tile descriptors in Python
 (192 s) and writing and re-reading 200 MB CSV feature tables (100 s). We attacked both.
 
-Eight methods were tried. Six were adopted: three algorithmic fixes inside the existing C++/OpenMP descriptor
-library (LBP, Gabor FFT, statistics), binary `.npz` storage, background prefetching of images, and a
-content-addressed feature cache. Image-level process/thread pools were measured and dropped in favour of
+Nine methods were tried. Seven were adopted: three algorithmic fixes inside the existing C++/OpenMP descriptor
+library (LBP, Gabor FFT, statistics), binary `.npz` storage, background prefetching of images, a
+content-addressed feature cache, and parallel trees inside RFE feature selection. Image-level process/thread pools were measured and dropped in favour of
 prefetching, because the laptop's 15 W power limit made extra processes compete with OpenMP. Native profiling with
 `py-spy --native` was also abandoned on Windows.
 
@@ -251,6 +252,42 @@ The gain holds at every thread count because the work per tile shrank; OpenMP ov
 * **Result:** smoke extract of 60 train images: 39.0 s cold, 1.4 s warm (about 29×). Cold-cache overhead is not
   measurable.
 
+### M9. Parallel trees inside RFE feature selection (E3a) — adopted, 3.0× on feature selection
+
+* **Problem:** feature selection (SelectKBest, then RFE with a 50-tree random forest) ran on one core
+  (`rfe_n_jobs: null`, the Sem-1 setting). It was 20 % of the optimised run.
+* **Why only the trees:** RFE rounds depend on each other (round k ranks the features left after round k−1), so
+  they must stay sequential. The 50 trees inside each round's forest are independent and can be trained in
+  parallel. scikit-learn trains them in threads, so there is no worker start-up cost.
+* **Change:** `training.feature_selection.rfe_n_jobs: -1` (all cores) in the new presets
+  `configs/experiments/optimised.yaml` and `configs/experiments/smoke_optimised.yaml`. The default stays `null`.
+* **Accuracy:** a random forest with a fixed `random_state` builds the same trees for any `n_jobs`. Measured:
+  identical SelectKBest support, RFE support and RFE ranking at 1, 2, 4 and 8 threads, and identical F1 and
+  `group_03_output.csv` end to end.
+
+| `rfe_n_jobs` | Smoke settings, k=200 → 80 (s) | Speed-up | Full settings, k=500 → 250 (s) | Speed-up |
+|---:|---:|---:|---:|---:|
+| 1 (Sem-1) | 12.07 | 1.00× | 44.01 | 1.00× |
+| 2 | 7.44 | 1.62× | 25.34 | 1.74× |
+| 4 | 4.61 | 2.62× | 15.82 | 2.78× |
+| 8 | 3.55 | 3.40× | 12.09 | 3.64× |
+
+`select_features` alone on the 3,840 × 3,290 smoke training matrix, thread counts interleaved, median. 8 threads
+beats 4 on 4 physical cores because tree building waits on memory, which hyper-threading hides.
+
+**In the pipeline** (separate session, L4 and L7 alternated twice):
+
+| Run | Feature selection (s) | Feature selection CPU/wall | Total (s) | Hold-out F1 | Output grid vs baseline |
+|---|---:|---:|---:|---:|---|
+| L4 (a) | 11.3 | 1.00 | 45.8 | 0.8652 | identical |
+| L7 = L4 + parallel RFE (a) | 3.8 | 4.39 | 33.4 | 0.8652 | identical |
+| L4 (b) | 11.6 | 0.99 | 45.8 | 0.8652 | identical |
+| L7 = L4 + parallel RFE (b) | 3.8 | 4.92 | 41.0 | 0.8652 | identical |
+
+Feature selection is 3.0× faster and saves about 7.6 s per smoke run; the total goes from 45.8 s to 37.2 s on
+average (1.23×). The total varies more than the saving because cross-validation time is noisy (10.9–14.7 s).
+On the full data, where the Sem-1 baseline measured 258 s for this stage, the same 3–3.6× applies.
+
 ## 5. Improvement after each method
 
 The smoke pipeline was run once per step, each step adding one method on top of the previous one, back to back on
@@ -279,6 +316,11 @@ Training = feature selection + cross-validation + final fit.
 | L4 | Extraction 40.7 → 23.6 s (1.72×); total 1.23× | Loading the next images while the current one is computed hides decode and resize. |
 | L5 | Total 77.9 s, within noise of L4 | Filling the cache (hashing plus writing 66 × 1.7 MB) costs no measurable time. |
 | L6 | Extraction 27.5 → 1.7 s; total 7.5× vs L0 | All 66 images come from the cache. About 75 % of what remains is training. |
+
+**L7: + parallel RFE (M9).** Measured later, in a session where the laptop ran faster (L4 took 45.8 s instead of
+74.5 s), so L7 is compared only with L4 runs from that session: 45.8 s → 37.2 s on average (1.23×), with feature
+selection 11.4 s → 3.8 s. Assuming the same ratio holds in the ladder session, L7 would land near 61 s, about 6×
+the baseline; that figure is an estimate, not a measurement.
 
 > **Session-to-session variance.** L4 uses the same configuration as the "optimised" run in sections 6 and 7, but
 > took 74.5 s here and 112.2 s there (extraction 23.6 vs 37.8 s, cross-validation 22.5 vs 35.7 s). Within one
@@ -459,8 +501,9 @@ from training:
 
 1. **Cross-validation workers.** Try `training.cv_n_jobs` = 2 or 4, or a thread backend, so fewer processes
    re-import scikit-learn (experiment E4). The profile suggests most of the ~30 s of CV is start-up.
-2. **Feature selection.** RFE fits its random forests on one core; `rfe_n_jobs` (E3a) is a one-line change for the
-   ~20 s spent there.
+2. **Feature selection.** Done (M9): parallel RFE trees made this stage 3.0× faster with identical features. The
+   remaining option is a modelling change, such as replacing RFE with SelectKBest + PCA, which needs an accuracy
+   comparison (ablation) because it changes the selected features.
 3. **Resize in C++.** The scikit-image resize (about 250 ms per image) is the largest remaining serial part of
    extraction; prefetching hides it today, but it still uses a core.
 4. **Full dataset and cluster runs.** Repeat the ladder on all 390 images, and with MPI on more cores, for
@@ -475,14 +518,16 @@ from training:
 | `1fdba3c` | Binary `.npz` storage for feature tables (M6) |
 | `e960e54` | Image prefetching and per-image feature cache (M7, M8) |
 | `c317bc8` | Profiling charts and results (`docs/hpc/profile/`) |
+| `3b9496c` | This report |
+| follow-up | Parallel RFE trees (M9), optimised presets, `features` keys in CONFIGURATION.md |
 
 ```powershell
 # baseline (Sem-1 behaviour)
 cricket-detector run-all -c configs/smoke.yaml
 
-# optimised, for timing runs
-cricket-detector run-all -c configs/smoke.yaml -o features.backend=cpp -o features.n_threads=6 `
-    -o features.prefetch=2 -o features.storage=npz
+# optimised, for timing runs: every adopted method in one preset
+cricket-detector run-all -c configs/experiments/smoke_optimised.yaml   # smoke subset
+cricket-detector run-all -c configs/experiments/optimised.yaml         # full data
 
 # everyday development re-runs: add the cache
 cricket-detector run-all -c configs/smoke.yaml -o features.backend=cpp -o features.prefetch=2 `

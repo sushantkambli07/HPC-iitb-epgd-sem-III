@@ -265,6 +265,19 @@ described. **Effort:** S < ½ day, M ≈ 1 day, L ≈ 2 days. Priority follows t
 * **Run:** `python tools/benchmarking/run_benchmark.py --catalog E3a` (sweeps `rfe_n_jobs` = 1, 2, 4, 8, 12)
 * **Expected:** large reduction of `train.selection`; flattening as p approaches the tree count per worker and the E-cores.
 * **Gate:** RandomForest results are deterministic for a fixed `random_state` regardless of `n_jobs`, so the selected features must be identical.
+* **Status: done.** Measured on the Ryzen 5 3500U laptop (`select_features` on the 3,840 × 3,290 smoke training
+  matrix, core counts interleaved, median). Selected features, RFE support and ranking were **identical** in every run:
+
+  | `rfe_n_jobs` | smoke settings, k=200 → 80 (s) | speed-up | full settings, k=500 → 250 (s) | speed-up |
+  |---:|---:|---:|---:|---:|
+  | 1 (Sem-1) | 12.07 | 1.00× | 44.01 | 1.00× |
+  | 2 | 7.44 | 1.62× | 25.34 | 1.74× |
+  | 4 | 4.61 | 2.62× | 15.82 | 2.78× |
+  | 8 | 3.55 | 3.40× | 12.09 | 3.64× |
+
+  8 threads beats 4 on 4 physical cores: tree building is memory-bound, so SMT helps. Trees run in threads (the
+  forest's GIL-free Cython code), so there is none of the worker start-up cost seen in cross-validation.
+  `configs/experiments/optimised.yaml` and `smoke_optimised.yaml` set `rfe_n_jobs: -1`; the default stays `null`.
 
 ### E3b: SVC kernel cache *(ready now)*
 
