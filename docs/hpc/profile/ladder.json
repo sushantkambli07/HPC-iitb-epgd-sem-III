@@ -1,0 +1,128 @@
+[
+ {
+  "step": "L0",
+  "label": "L0 Baseline (Sem-1)",
+  "what": "Python descriptors, CSV tables, serial loading",
+  "parts": [
+   203.0,
+   104.1,
+   19.6,
+   26.6,
+   6.4,
+   4.5
+  ],
+  "total": 364.2,
+  "extract": 203.0,
+  "io": 104.1,
+  "training": 46.2,
+  "rss": 684.8
+ },
+ {
+  "step": "L1",
+  "label": "L1 + C++ v1.0",
+  "what": "C++/OpenMP descriptors v1.0, 8 threads (starting point)",
+  "parts": [
+   50.1,
+   84.3,
+   18.6,
+   24.5,
+   6.4,
+   3.8
+  ],
+  "total": 187.7,
+  "extract": 50.1,
+  "io": 84.3,
+  "training": 43.1,
+  "rss": 840.1
+ },
+ {
+  "step": "L2",
+  "label": "L2 + C++ v1.1",
+  "what": "LBP tables, vectorised Gabor FFT, nth_element stats (M2\u2013M5)",
+  "parts": [
+   42.1,
+   83.7,
+   21.4,
+   29.5,
+   8.0,
+   4.2
+  ],
+  "total": 188.9,
+  "extract": 42.1,
+  "io": 83.7,
+  "training": 50.9,
+  "rss": 851.6
+ },
+ {
+  "step": "L3",
+  "label": "L3 + .npz storage",
+  "what": "Binary feature tables instead of CSV (M6)",
+  "parts": [
+   40.7,
+   3.0,
+   17.2,
+   19.7,
+   7.9,
+   3.5
+  ],
+  "total": 92.0,
+  "extract": 40.7,
+  "io": 3.0,
+  "training": 36.9,
+  "rss": 592.2
+ },
+ {
+  "step": "L4",
+  "label": "L4 + prefetch",
+  "what": "Prefetch 2 images, 6 OpenMP threads (M7)",
+  "parts": [
+   23.6,
+   2.0,
+   17.4,
+   22.5,
+   5.5,
+   3.5
+  ],
+  "total": 74.5,
+  "extract": 23.6,
+  "io": 2.0,
+  "training": 39.9,
+  "rss": 590.3
+ },
+ {
+  "step": "L5",
+  "label": "L5 + cache (cold)",
+  "what": "Feature cache enabled, first run fills it (M8)",
+  "parts": [
+   27.5,
+   2.4,
+   18.2,
+   20.8,
+   5.6,
+   3.4
+  ],
+  "total": 77.9,
+  "extract": 27.5,
+  "io": 2.4,
+  "training": 39.0,
+  "rss": 589.8
+ },
+ {
+  "step": "L6",
+  "label": "L6 + cache (warm)",
+  "what": "Second run, all 66 images served from the cache (M8)",
+  "parts": [
+   1.7,
+   2.0,
+   17.6,
+   18.8,
+   5.3,
+   3.2
+  ],
+  "total": 48.6,
+  "extract": 1.7,
+  "io": 2.0,
+  "training": 36.4,
+  "rss": 575.9
+ }
+]

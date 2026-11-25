@@ -25,6 +25,8 @@ keeping model quality the same.
 * **Prefetch + feature cache (E1d):** `-o features.prefetch=2` decodes/resizes the next images in background
   threads while the current one is computed (1.2-1.4x with the C++ backend); `-o features.cache=true` reuses
   per-image features across runs (keyed by image content + backend/versions, `data/cache/`). Both off by default.
+* **Optimisation report:** [docs/hpc/OPTIMISATION_REPORT.md](docs/hpc/OPTIMISATION_REPORT.md): every method tried,
+  the improvement after each (smoke run-all 364 s -> 75 s, 4.9x; 49 s with a warm cache), profiler output and checks.
 * **Tests:** 30 pytest tests, including a synthetic end-to-end run (+6 for the C++ backend, +9 for storage,
   +12 for prefetch/cache).
 
