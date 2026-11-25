@@ -81,7 +81,7 @@ Feature extraction backend and its HPC options. Every default is the Sem-1 basel
 | Key | Default | Meaning |
 |---|---|---|
 | `backend` | `python` | `python` (Sem-1 descriptors) or `cpp` (C++/OpenMP library in `cpp/`, same features) |
-| `n_threads` | `0` | `cpp` only: OpenMP threads per image; `0` = all cores. 6 of 8 worked best with prefetch on a 4-core laptop |
+| `n_threads` | `0` | `cpp` only: OpenMP threads per image. `N` = exactly N, `0` = all logical CPUs, `-k` = all but k. The presets use `-2` (leave two for the prefetch loaders), which suits any machine |
 | `storage` | `csv` | Feature tables: `csv` or `npz` (binary, bit-exact, ~18× faster write). **E1b knob** |
 | `prefetch` | `0` | Images decoded and resized ahead in background threads; `0` = off, 2 is enough. **E1d knob** |
 | `cache` | `false` | Reuse per-image features from `paths.cache` across runs. Keep off for benchmarks. **E1d knob** |

@@ -127,7 +127,7 @@ def hbars(ax, names, py_vals, cpp_vals, title, annotate=True) -> None:
     style(ax)
     if annotate:
         xmax = max(max(py_vals), max(cpp_vals))
-        for i, (a, b) in enumerate(zip(py_vals, cpp_vals)):
+        for i, (a, b) in enumerate(zip(py_vals, cpp_vals, strict=True)):
             if max(a, b) >= 0.02 * xmax:
                 ax.text(max(a, b) + 0.01 * xmax, i, speedup(a, b), va="center", fontsize=8, color=INK_2)
 

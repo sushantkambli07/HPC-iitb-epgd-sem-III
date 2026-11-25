@@ -66,3 +66,19 @@ def test_drop_in_replacement_shape(image):
     got = cpp_backend.extract_image_features_cpp(image)
     assert got.shape == extract_image_features(image).shape == (64, N_FEATURES)
     assert np.isfinite(got).all()
+
+
+def test_thread_count_resolves_for_any_machine():
+    available = cpp_backend.load_library().cf_max_threads()
+    assert cpp_backend.resolve_threads(3) == 3
+    assert cpp_backend.resolve_threads(0) == available
+    assert cpp_backend.resolve_threads(-2) == max(1, available - 2)
+    assert cpp_backend.resolve_threads(-1000) == 1  # never below one thread
+
+
+def test_library_version_is_parsed_and_current():
+    assert cpp_backend._parse_version("cricket_features 1.1.0") == (1, 1, 0)
+    assert cpp_backend._parse_version("cricket_features 1.0.0") < cpp_backend.MIN_LIBRARY_VERSION
+    assert cpp_backend._parse_version("garbage") == (0, 0, 0)
+    built = cpp_backend._parse_version(cpp_backend.library_info()["version"])
+    assert built >= cpp_backend.MIN_LIBRARY_VERSION, "rebuild with cpp/build.bat"

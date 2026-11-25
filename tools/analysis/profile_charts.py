@@ -71,7 +71,7 @@ def stacked_chart(before: dict, after: dict, out: Path, title: str) -> None:
     total_max = max(sum(before.values()), sum(after.values()))
     for y, (_, data) in enumerate(rows):
         left = 0.0
-        for (label, _), color in zip(GROUPS, SERIES):
+        for (label, _), color in zip(GROUPS, SERIES, strict=True):
             width = data[label]
             ax.barh(y, width, left=left, height=0.56, color=color,
                     edgecolor=SURFACE, linewidth=1.5)
@@ -104,7 +104,10 @@ def _ratio_tag(b: float, a: float) -> str:
     return f"{1 / ratio:.1f}x slower"
 
 
-def speedup_chart(before: dict, after: dict, out: Path) -> None:
+DEFAULT_AFTER_LABEL = "Optimised (C++ v1.1 6 threads, prefetch 2, .npz)"
+
+
+def speedup_chart(before: dict, after: dict, out: Path, after_label: str = DEFAULT_AFTER_LABEL) -> None:
     labels = [g for g, _ in GROUPS]
     fig, ax = plt.subplots(figsize=(11, 4.8), dpi=200, facecolor=SURFACE)
     h = 0.36
@@ -123,8 +126,7 @@ def speedup_chart(before: dict, after: dict, out: Path) -> None:
     ax.set_xlim(0, xmax * 1.12)
     handles = [plt.Rectangle((0, 0), 1, 1, color=SERIES[0]),
                plt.Rectangle((0, 0), 1, 1, color=SERIES[1])]
-    ax.legend(handles, ["Baseline (Python features, CSV, serial load)",
-                        "Optimised (C++ v1.1 6 threads, prefetch 2, .npz)"],
+    ax.legend(handles, ["Baseline (Python features, CSV, serial load)", after_label],
               frameon=False, fontsize=9, labelcolor=INK2, loc="lower right")
     fig.suptitle("Per-stage wall time, baseline vs optimised", x=0.01, ha="left",
                  fontsize=13, color=INK)
@@ -181,7 +183,7 @@ def hotspot_chart(steps: Counter, total: int, rate: int, out: Path) -> None:
     items = steps.most_common()
     fig, ax = plt.subplots(figsize=(11, 0.42 * len(items) + 1.3), dpi=200, facecolor=SURFACE)
     xmax = items[0][1] / rate
-    for k, (label, n) in enumerate(items):
+    for k, (_label, n) in enumerate(items):
         y = len(items) - 1 - k
         ax.barh(y, n / rate, height=0.62, color=SERIES[0], edgecolor=SURFACE)
         ax.text(n / rate + xmax * 0.01, y, f"{n / rate:.0f} s  ({n / total:.0%})", va="center",
@@ -204,14 +206,16 @@ def main() -> int:
     ap.add_argument("--pyspy", type=Path, help="py-spy --format raw profile of the after run")
     ap.add_argument("--rate", type=int, default=100, help="py-spy sampling rate (Hz)")
     ap.add_argument("--out", type=Path, default=Path("results/analysis"))
+    ap.add_argument("--title", default="run-all", help="chart title prefix, e.g. \"Full data run-all\"")
+    ap.add_argument("--after-label", default=DEFAULT_AFTER_LABEL, help="legend text of the optimised run")
     args = ap.parse_args()
     args.out.mkdir(parents=True, exist_ok=True)
 
     before, after = load(args.before), load(args.after)
     tb, ta = sum(before.values()), sum(after.values())
     stacked_chart(before, after, args.out / "profile_stages.png",
-                  f"Smoke run-all: {tb:.0f} s -> {ta:.0f} s ({tb / ta:.2f}x faster)")
-    speedup_chart(before, after, args.out / "profile_speedup.png")
+                  f"{args.title}: {tb:.0f} s -> {ta:.0f} s ({tb / ta:.2f}x faster)")
+    speedup_chart(before, after, args.out / "profile_speedup.png", args.after_label)
 
     md = ["# Profile: baseline vs optimised", "",
           f"* before: `{args.before}`", f"* after: `{args.after}`", "",

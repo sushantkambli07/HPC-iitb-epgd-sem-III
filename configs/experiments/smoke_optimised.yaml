@@ -11,7 +11,8 @@ paths:
 
 features:
   backend: cpp
-  n_threads: 6
+  n_threads: -2                     # all logical CPUs but 2 (left for the prefetch loaders):
+                                    # 6 of 8 on the Ryzen 5 3500U, 10 of 12 on the i7-1355U
   prefetch: 2
   storage: npz
 

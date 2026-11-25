@@ -37,7 +37,12 @@ from typing import Any
 
 import numpy as np
 
-from cricket_detector.constants import FEATURE_SPEC_VERSION, GRID_SIZE, RESIZE_SHAPE, TILES_PER_IMAGE
+from cricket_detector.constants import (
+    FEATURE_SPEC_VERSION,
+    GRID_SIZE,
+    RESIZE_SHAPE,
+    TILES_PER_IMAGE,
+)
 from cricket_detector.features.descriptors import N_FEATURES
 
 logger = logging.getLogger(__name__)

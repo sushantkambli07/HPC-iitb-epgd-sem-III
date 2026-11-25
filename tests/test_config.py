@@ -69,6 +69,7 @@ def test_optimised_presets_load(name, train_subset):
     cfg = load_config(REPO / f"configs/experiments/{name}.yaml")
     assert cfg.paths.root == REPO and cfg.paths.train_images == REPO / "data/raw/train"
     assert (cfg.features.backend, cfg.features.storage, cfg.features.prefetch) == ("cpp", "npz", 2)
+    assert cfg.features.n_threads == -2  # all logical CPUs but 2, portable across laptops
     assert cfg.features.cache is False  # benchmarks must measure real compute
     assert cfg.training.feature_selection.rfe_n_jobs == -1
     assert cfg.data.train_subset == train_subset

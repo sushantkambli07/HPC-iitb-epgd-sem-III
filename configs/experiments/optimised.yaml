@@ -9,7 +9,8 @@ paths:
 
 features:
   backend: cpp                      # C++/OpenMP descriptors v1.1 (build with cpp/build.bat)
-  n_threads: 6                      # leave 2 hardware threads for the prefetch loaders
+  n_threads: -2                     # all logical CPUs but 2 (left for the prefetch loaders):
+                                    # 6 of 8 on the Ryzen 5 3500U, 10 of 12 on the i7-1355U
   prefetch: 2                       # E1d: decode + resize the next images in the background
   storage: npz                      # E1b: binary feature tables
 

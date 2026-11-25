@@ -27,6 +27,9 @@ keeping model quality the same.
   per-image features across runs (keyed by image content + backend/versions, `data/cache/`). Both off by default.
 * **Optimised presets:** `configs/experiments/optimised.yaml` and `smoke_optimised.yaml` turn on every adopted
   optimisation (C++ backend, .npz, prefetch, parallel RFE trees) with identical results.
+* **Full benchmark on any laptop (AMD or Intel):** `.	oolsenchmarkingull_comparison.ps1 -Label <machine>`
+  builds the C++ library if needed, records the hardware, runs the Sem-1 baseline and the optimised preset on all
+  390 images, writes per-stage tables and charts to `results/full/<machine>/`, and checks the results are identical.
 * **Optimisation report:** [docs/hpc/OPTIMISATION_REPORT.md](docs/hpc/OPTIMISATION_REPORT.md): every method tried,
   the improvement after each (smoke run-all 364 s -> 75 s, 4.9x; 49 s with a warm cache), profiler output and checks.
 * **Tests:** 30 pytest tests, including a synthetic end-to-end run (+6 for the C++ backend, +9 for storage,

@@ -14,7 +14,9 @@ Build it with ``cpp/build.bat`` (Windows) or ``cpp/build.sh`` (Linux/macOS).
 from __future__ import annotations
 
 import ctypes
+import logging
 import os
+import re
 import sys
 from functools import lru_cache
 from pathlib import Path
@@ -29,6 +31,8 @@ from cricket_detector.features.descriptors import (
     shape_features,
 )
 from cricket_detector.features.tiling import iter_tiles, load_rgb, preprocess
+
+logger = logging.getLogger(__name__)
 
 #: Descriptors computed in C++, in the order the library writes them.
 CPP_DESCRIPTORS: tuple[str, ...] = ("hog", "lbp", "hsv_color", "stats", "gabor")
@@ -76,7 +80,40 @@ def load_library() -> ctypes.CDLL:
     lib.cf_version.restype = ctypes.c_char_p
     if lib.cf_core_width() != CORE_WIDTH:
         raise CppBackendError(f"library core width {lib.cf_core_width()} != expected {CORE_WIDTH}")
+    version = _parse_version(lib.cf_version().decode())
+    if version < MIN_LIBRARY_VERSION:
+        # Same features, only slower: v1.0 lacks the LBP / Gabor / stats optimisations.
+        logger.warning(
+            "C++ feature library %s is older than %s; rebuild it with cpp/build.bat (or cpp/build.sh) "
+            "for the optimised descriptors", ".".join(map(str, version)),
+            ".".join(map(str, MIN_LIBRARY_VERSION)),
+        )
     return lib
+
+
+#: Oldest library version with the v1.1 descriptor optimisations.
+MIN_LIBRARY_VERSION: tuple[int, int, int] = (1, 1, 0)
+
+
+def _parse_version(text: str) -> tuple[int, ...]:
+    """``"cricket_features 1.1.0"`` -> ``(1, 1, 0)``; unknown formats sort as oldest."""
+    match = re.search(r"(\d+)\.(\d+)\.(\d+)", text)
+    return tuple(int(g) for g in match.groups()) if match else (0, 0, 0)
+
+
+def resolve_threads(n_threads: int) -> int:
+    """Turn ``features.n_threads`` into a concrete OpenMP thread count for this machine.
+
+    * ``> 0``: exactly that many threads
+    * ``0``: every logical CPU (OpenMP default)
+    * ``< 0``: every logical CPU minus ``|n_threads|`` (at least 1); e.g. ``-2`` leaves two
+      hardware threads for the prefetch loaders on any machine: 6 of 8 on a 4-core/8-thread
+      Ryzen 5 3500U, 10 of 12 on a 10-core/12-thread i7-1355U.
+    """
+    available = load_library().cf_max_threads() or os.cpu_count() or 1
+    if n_threads > 0:
+        return n_threads
+    return max(1, available + n_threads)
 
 
 def library_info() -> dict[str, object]:
@@ -115,7 +152,7 @@ def features_from_arrays(image_rgb: np.ndarray, image_gray: np.ndarray, n_thread
     features = np.empty((TILES_PER_IMAGE, N_FEATURES), dtype=np.float64)
     for name in CPP_DESCRIPTORS:
         features[:, _FULL[name]] = core[:, _CORE[name]]
-    for i, j, tile_gray, tile_rgb in iter_tiles(image_rgb, image_gray):
+    for i, j, tile_gray, _tile_rgb in iter_tiles(image_rgb, image_gray):
         row = i * GRID_SIZE + j
         features[row, _FULL["edge"]] = edge_density_features(tile_gray)
         features[row, _FULL["shape"]] = shape_features(tile_gray)

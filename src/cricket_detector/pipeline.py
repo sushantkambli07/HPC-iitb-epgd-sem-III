@@ -68,10 +68,8 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
         from cricket_detector.features import cpp_backend
 
         info = cpp_backend.library_info()
-        n_threads = config.features.n_threads or info["max_threads"]
-        extractor_kwargs["compute"] = partial(
-            cpp_backend.features_from_arrays, n_threads=config.features.n_threads
-        )
+        n_threads = cpp_backend.resolve_threads(config.features.n_threads)
+        extractor_kwargs["compute"] = partial(cpp_backend.features_from_arrays, n_threads=n_threads)
         stage_backend = f"cpp-openmp-{n_threads}t"
         library_version = info["version"]
         logger.info("C++ feature backend: %s, %s OpenMP thread(s)", info["version"], n_threads)
