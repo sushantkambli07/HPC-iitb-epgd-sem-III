@@ -1,0 +1,14 @@
+# Sem-1 baseline on the augmented data: 2,282 train (326 x 7) + 576 test (64 x 9), 80 : 20.
+# Create the data first:  python tools/data/augment_dataset.py
+#   cricket-detector run-all -c configs/experiments/augmented_baseline.yaml
+# Test images have no labels, so they add prediction work only.
+extends: ../default.yaml
+
+paths:
+  root: ../..
+  train_images: data/augmented/train
+  annotations: data/augmented/annotations
+  test_images: data/augmented/test
+  processed: data/processed/augmented_baseline
+  artifacts: artifacts/augmented_baseline
+  results: results/augmented_baseline

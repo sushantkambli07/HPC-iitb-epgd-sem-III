@@ -1,0 +1,12 @@
+# Every adopted HPC optimisation (configs/experiments/optimised.yaml) on the augmented training
+# data (2,282 train + 576 test images). Create the data first:  python tools/data/augment_dataset.py
+#   cricket-detector run-all -c configs/experiments/augmented_optimised.yaml
+extends: optimised.yaml
+
+paths:
+  train_images: data/augmented/train
+  annotations: data/augmented/annotations
+  test_images: data/augmented/test
+  processed: data/processed/augmented_optimised
+  artifacts: artifacts/augmented_optimised
+  results: results/augmented_optimised

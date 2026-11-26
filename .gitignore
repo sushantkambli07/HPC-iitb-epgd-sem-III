@@ -22,6 +22,7 @@ Thumbs.db
 data/raw/
 data/processed/
 data/cache/
+data/augmented/
 # data/annotations/ and data/manifest.json ARE committed (small, our own labels)
 
 # --- Generated outputs --------------------------------------------------------
