@@ -1,0 +1,2033 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<base href="file:///C:/Personal/IITB%20ePGD/Sem-3/capstone-project/HPC-Project/HPC-cpp-opt/docs/submission/">
+<title>HPC Capstone Report – Group 03</title>
+<style>@page {
+  size: A4;
+  margin: 18mm 16mm 18mm 16mm;
+  @bottom-center { content: "Page " counter(page) " of " counter(pages); font: 8pt "Segoe UI", Arial, sans-serif; color: #666; }
+  @bottom-left { content: "HPC Capstone · Group 03"; font: 8pt "Segoe UI", Arial, sans-serif; color: #666; }
+}
+@page :first { @bottom-center { content: none; } @bottom-left { content: none; } }
+html { font-family: "Segoe UI", Calibri, Arial, sans-serif; font-size: 9.6pt; line-height: 1.45; color: #1d1d1f; }
+body { margin: 0; }
+h1, h2, h3, h4 { color: #12355b; line-height: 1.25; break-after: avoid; }
+h2 { font-size: 15pt; border-bottom: 2px solid #12355b; padding-bottom: 3pt; margin: 0 0 10pt 0; break-before: page; }
+h3 { font-size: 11.5pt; margin: 14pt 0 5pt 0; }
+h4 { font-size: 10pt; margin: 11pt 0 4pt 0; }
+p, li { orphans: 3; widows: 3; }
+p { margin: 0 0 6pt 0; }
+ul, ol { margin: 0 0 6pt 0; padding-left: 16pt; }
+li { margin-bottom: 2pt; }
+code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 8.6pt; background: #f1f3f6; padding: 0 2pt; border-radius: 2pt; }
+pre { background: #f1f3f6; border: 1px solid #dde1e7; border-radius: 3pt; padding: 6pt 8pt; font-size: 8pt;
+      line-height: 1.35; white-space: pre-wrap; break-inside: avoid; }
+th code { background: none; color: inherit; padding: 0; }
+pre code { background: none; padding: 0; font-size: 8pt; }
+table { border-collapse: collapse; width: 100%; margin: 4pt 0 9pt 0; font-size: 8.3pt; break-inside: auto; }
+thead { display: table-header-group; }
+tr { break-inside: avoid; }
+th { background: #12355b; color: #fff; font-weight: 600; text-align: left; padding: 3pt 5pt; }
+td { padding: 2.5pt 5pt; border-bottom: 1px solid #dde1e7; vertical-align: top; }
+tbody tr:nth-child(even) td { background: #f6f8fb; }
+img { display: block; max-width: 100%; max-height: 105mm; margin: 6pt auto 8pt auto; break-inside: avoid; }
+blockquote { margin: 6pt 0 9pt 0; padding: 5pt 9pt; border-left: 3pt solid #d98e04; background: #fff8ea; break-inside: avoid; }
+blockquote p { margin: 0; }
+hr { display: none; }
+
+.title-page { break-after: page; padding-top: 38mm; }
+.kicker { text-transform: uppercase; letter-spacing: 0.08em; color: #5a6b7d; font-size: 9pt; margin-bottom: 10pt; }
+.doc-title { font-size: 25pt; color: #12355b; margin: 0 0 8pt 0; line-height: 1.15; }
+.subtitle { font-size: 13pt; color: #333; margin-bottom: 22pt; }
+.abstract { font-size: 10.2pt; line-height: 1.55; border-left: 3pt solid #12355b; padding-left: 10pt; margin-bottom: 20pt; }
+.title-page table { font-size: 8.8pt; }
+.date { color: #5a6b7d; margin-top: 18pt; }
+.toc { break-after: page; }
+.toc h2 { break-before: auto; }
+.toc ul { list-style: none; padding-left: 0; }
+.toc ul ul { padding-left: 14pt; }
+.toc li { margin: 2pt 0; }
+.toc a { color: #1d1d1f; text-decoration: none; }
+a { color: #12355b; }
+</style></head>
+<body>
+<div class="title-page">
+<p class="kicker">HPC Capstone Project &middot; IIT Bombay ePGD &middot; Semester III</p>
+<h1 class="doc-title">Accelerating a hand-crafted-feature cricket object detector with HPC techniques</h1>
+<p class="subtitle">Project report &middot; Group 03</p>
+
+<p class="abstract">The Sem-1 cricket object detector spent most of its time computing hand-crafted tile
+descriptors in Python and writing and re-reading very large CSV feature tables. We profiled the pipeline, then
+rebuilt feature extraction and data handling with an optimised C++/OpenMP descriptor library, binary feature
+storage, background prefetching, a content-addressed feature cache and parallel trees inside feature selection.
+On the full dataset (390 images) one end-to-end run went from <b>1,673 s to 668 s (2.5&times;)</b>; on the
+smoke subset the pipeline runs <b>4.9&times;</b> faster, and <b>7.5&times;</b> on a re-run with a warm cache.
+Model quality is unchanged: the same hold-out F1 in every run.</p>
+
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Machine</td>
+<td>AMD Ryzen 5 3500U, 4 cores / 8 threads, 15 W, 5.9 GB RAM</td>
+</tr>
+<tr>
+<td>Software</td>
+<td>Windows 11, MSVC 19.52, Python 3.13, NumPy 2.5, scikit-learn 1.9, scikit-image 0.26, OpenCV 5.1</td>
+</tr>
+<tr>
+<td>Workload</td>
+<td><code>configs/smoke.yaml</code>: 60 train + 6 test images, 64 tiles × 3,290 features per image</td>
+</tr>
+<tr>
+<td>Branch</td>
+<td><code>feature/swapnil-changes</code> (commits listed in Appendix A)</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th>Result</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>End-to-end pipeline, full dataset (390 images)</td>
+<td>1,673.4 s → 668.0 s, <strong>2.51×</strong></td>
+</tr>
+<tr>
+<td>End-to-end pipeline (ladder, L0 → L4)</td>
+<td>364.2 s → 74.5 s, <strong>4.9×</strong></td>
+</tr>
+<tr>
+<td>End-to-end pipeline (profiling session)</td>
+<td>359.2 s → 112.2 s, <strong>3.2×</strong></td>
+</tr>
+<tr>
+<td>Re-run with warm feature cache</td>
+<td>364.2 s → 48.6 s, <strong>7.5×</strong></td>
+</tr>
+<tr>
+<td>Feature extraction</td>
+<td>203.0 s → 23.6 s, <strong>8.6×</strong></td>
+</tr>
+<tr>
+<td>Feature table I/O</td>
+<td>104.1 s → 2.0 s, <strong>52×</strong></td>
+</tr>
+<tr>
+<td>Feature selection (parallel RFE, M9)</td>
+<td>11.4 s → 3.8 s, <strong>3.0×</strong>, identical selected features</td>
+</tr>
+<tr>
+<td>Changed predictions</td>
+<td><strong>none</strong> on the smoke subset (same F1 in all 9 runs, byte-identical output); 1 of 24,960 grid cells on the full dataset, same F1</td>
+</tr>
+</tbody>
+</table>
+
+<p class="date">Report date: 27 November 2026</p>
+</div>
+
+<div class="toc"><h2>Contents</h2><ul>
+<li><a href="#executive-summary">Executive summary</a></li>
+<li><a href="#1-project-objective">1. Project objective</a></li>
+<li><a href="#2-hardware-and-software-specifications">2. Hardware and software specifications</a></li>
+<li><a href="#3-starting-point-and-baseline">3. Starting point and baseline</a></li>
+<li><a href="#4-approaches-attempted">4. Approaches attempted</a><ul>
+<li><a href="#m1-image-level-parallelism-thread-and-process-pools-measured-replaced-by-m7">M1. Image-level parallelism (thread and process pools) — measured, replaced by M7</a></li>
+<li><a href="#m2-lbp-precompute-interpolation-tables-adopted-28">M2. LBP: precompute interpolation tables — adopted, 2.8×</a></li>
+<li><a href="#m3-gabor-vectorised-fft-passes-adopted-18">M3. Gabor: vectorised FFT passes — adopted, 1.8×</a></li>
+<li><a href="#m4-statistics-partial-selection-instead-of-a-full-sort-adopted-29">M4. Statistics: partial selection instead of a full sort — adopted, 2.9×</a></li>
+<li><a href="#m5-combined-result-c-library-v11-adopted-165186">M5. Combined result: C++ library v1.1 — adopted, 1.65–1.86×</a></li>
+<li><a href="#m6-binary-feature-storage-npz-instead-of-csv-adopted-18-write-9-read">M6. Binary feature storage (.npz instead of CSV) — adopted, 18× write, 9× read</a></li>
+<li><a href="#m7-prefetching-images-in-background-threads-adopted-139">M7. Prefetching images in background threads — adopted, 1.39×</a></li>
+<li><a href="#m8-per-image-feature-cache-adopted-29-on-re-runs">M8. Per-image feature cache — adopted, ~29× on re-runs</a></li>
+<li><a href="#m9-parallel-trees-inside-rfe-feature-selection-e3a-adopted-30-on-feature-selection">M9. Parallel trees inside RFE feature selection (E3a) — adopted, 3.0× on feature selection</a></li>
+</ul>
+</li>
+<li><a href="#5-performance-analysis">5. Performance analysis</a><ul>
+<li><a href="#51-methodology-how-we-measured">5.1 Methodology: how we measured</a></li>
+<li><a href="#52-improvement-after-each-method-smoke-subset">5.2 Improvement after each method (smoke subset)</a></li>
+<li><a href="#53-before-and-after-stage-by-stage-smoke-subset">5.3 Before and after, stage by stage (smoke subset)</a></li>
+<li><a href="#54-full-dataset-all-390-images">5.4 Full dataset: all 390 images</a></li>
+<li><a href="#55-profiler-output">5.5 Profiler output</a></li>
+</ul>
+</li>
+<li><a href="#6-results-and-observations">6. Results and observations</a><ul>
+<li><a href="#61-results">6.1 Results</a></li>
+<li><a href="#62-correctness-checks">6.2 Correctness checks</a></li>
+<li><a href="#63-what-did-not-work-and-lessons">6.3 What did not work, and lessons</a></li>
+</ul>
+</li>
+<li><a href="#7-conclusion">7. Conclusion</a><ul>
+<li><a href="#71-outcome">7.1 Outcome</a></li>
+<li><a href="#72-what-we-learned">7.2 What we learned</a></li>
+<li><a href="#73-next-bottleneck-and-future-work">7.3 Next bottleneck and future work</a></li>
+</ul>
+</li>
+<li><a href="#appendix-a-commits-and-commands">Appendix A. Commits and commands</a></li>
+</ul>
+</div>
+<h2 id="executive-summary">Executive summary</h2>
+<p>The Sem-1 pipeline spent 81 % of a smoke run in two places: computing hand-crafted tile descriptors in Python
+(192 s) and writing and re-reading 200 MB CSV feature tables (100 s). We attacked both.</p>
+<p>Nine methods were tried. Seven were adopted: three algorithmic fixes inside the existing C++/OpenMP descriptor
+library (LBP, Gabor FFT, statistics), binary <code>.npz</code> storage, background prefetching of images, a
+content-addressed feature cache, and parallel trees inside RFE feature selection. Image-level process/thread pools were measured and dropped in favour of
+prefetching, because the laptop's 15 W power limit made extra processes compete with OpenMP. Native profiling with
+<code>py-spy --native</code> was also abandoned on Windows.</p>
+<p>Run one after another in a single session (section 5.2), the methods took the smoke pipeline from 364 s to 75 s
+(4.9×), and to 49 s (7.5×) when the feature cache already holds the images. An earlier profiling session of the
+same optimised configuration measured 112 s (3.2×); the gap is this laptop's clock speed varying between sessions
+(section 5.1). sections 5.3 and 5.5 use the profiling session because its py-spy samples belong to it.</p>
+<p>Every step was checked for correctness: the C++ features match the Python reference (bit-identical for HOG, LBP,
+HSV and statistics; Gabor within 1.2e-4 absolute, the same as before), the full test suite passes, and the trained model,
+its scores and the submission grid are identical to the baseline.</p>
+<p><img alt="Baseline vs optimised, profiling session" src="../hpc/profile/profile_stages.png" /></p>
+<blockquote>
+<p><strong>The bottleneck has moved.</strong> Model training (feature selection, cross-validation and fitting) is now about half
+of the run, and the profiler shows most of that is worker processes starting up, not model maths.</p>
+</blockquote>
+<h2 id="1-project-objective">1. Project objective</h2>
+<p><strong>Problem.</strong> The Sem-1 project detects the ball, bat and stumps in cricket images. Each image is divided into
+an 8 &times; 8 grid of tiles; for every tile the pipeline computes 3,290 hand-crafted features (HOG, LBP, HSV
+colour, Gabor, intensity statistics, edge and shape descriptors), selects the most useful ones (SelectKBest and
+recursive feature elimination), and classifies each tile with a random forest or an RBF SVM. The dataset has 326
+labelled and 64 test images, giving 20,864 training tiles &times; 3,290 features.</p>
+<p>One run of the pipeline, from raw images to a trained model and the submission grid, took <strong>about 28 minutes
+(1,673 s)</strong> on our laptop, and almost every experiment with features or models needs a full re-run.</p>
+<p><strong>Objective.</strong> Reduce the <em>time-to-solution</em> of the whole pipeline (raw images &rarr; features &rarr; trained
+model &rarr; predictions) with HPC techniques, <strong>without changing model quality</strong>. The quality gate for every
+change was: hold-out weighted F1 within &plusmn;0.01 of the baseline and at most 0.1 % of grid cells changed;
+in practice we aimed for identical results.</p>
+<p><strong>Questions we set out to answer</strong></p>
+<ol>
+<li>Which stages dominate the run time, and are they bound by compute, memory or I/O?</li>
+<li>How much do algorithmic changes, data layout, shared-memory parallelism (OpenMP, threads, processes) and
+   overlap of I/O with compute give on a 4-core, 15 W laptop?</li>
+<li>Where and why does scaling stop (Amdahl's law, the Python GIL, process start-up, the power limit)?</li>
+</ol>
+<p><strong>Scope.</strong> Single-node, shared-memory techniques on the laptop described in section 2. Distributed-memory
+parallelism (MPI) was designed but left as future work (section 7.3).</p>
+<h2 id="2-hardware-and-software-specifications">2. Hardware and software specifications</h2>
+<p>All measurements in this report were taken on one machine, plugged in, on the Windows <em>Balanced</em> power plan.
+Values are from <code>tools/system/collect_system_info.py</code>
+(<code>results/full/ryzen-3500u/system/system_info.md</code>); clock and TDP are from AMD's specification.</p>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CPU</td>
+<td>AMD Ryzen 5 3500U (Zen+, 12 nm), 4 cores / 8 threads (SMT)</td>
+</tr>
+<tr>
+<td>Clock</td>
+<td>2.1 GHz base, up to 3.7 GHz boost</td>
+</tr>
+<tr>
+<td>Power limit (TDP)</td>
+<td>15 W</td>
+</tr>
+<tr>
+<td>Cache</td>
+<td>L2 2 MB (512 KB per core), L3 4 MB shared</td>
+</tr>
+<tr>
+<td>Memory</td>
+<td>5.9 GB usable RAM</td>
+</tr>
+<tr>
+<td>GPU</td>
+<td>AMD Radeon Vega 8 (integrated; not used, no CUDA)</td>
+</tr>
+<tr>
+<td>Operating system</td>
+<td>Windows 11 (build 26300), Balanced power plan, on mains power</td>
+</tr>
+<tr>
+<td>Compiler</td>
+<td>MSVC 19.52: <code>/O2 /openmp /fp:precise</code></td>
+</tr>
+<tr>
+<td>Python</td>
+<td>3.13.18</td>
+</tr>
+<tr>
+<td>Key packages</td>
+<td>NumPy 2.5.5, pandas 3.1.1, SciPy 1.18.1, scikit-learn 1.9.1, scikit-image 0.26.0, OpenCV 5.1.0, imbalanced-learn 0.14.2, joblib 1.6.0</td>
+</tr>
+<tr>
+<td>BLAS</td>
+<td>OpenBLAS 0.3.34, 8 threads</td>
+</tr>
+<tr>
+<td>Profilers</td>
+<td>py-spy 0.4.4, line_profiler 5.1.0, built-in run recorder, C++ <code>std::chrono</code> harness</td>
+</tr>
+<tr>
+<td>MPI</td>
+<td>no MPI launcher installed (mpi4py 4.1.2 present)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why the hardware matters for the results</strong></p>
+<ul>
+<li><strong>15 W power limit.</strong> Under sustained all-core load the clock drops well below boost, so 8 busy threads do
+  not give 8&times; the work of one, and timings drift by 10&ndash;30 % between sessions as the laptop heats up.
+  Section 5.1 explains how we measured around this.</li>
+<li><strong>4 physical cores.</strong> OpenMP threads, prefetch loader threads and worker processes all compete for the same
+  four cores, so adding more workers can make a run slower (section 4, M1 and M7).</li>
+<li><strong>5.9 GB RAM.</strong> On the full dataset the feature matrix and model training use 2&ndash;2.6 GB; memory
+  pressure slowed some training stages on the full run (section 5.4).</li>
+<li><strong>Windows.</strong> Python worker processes are <em>spawned</em>, not forked, so each one starts a new interpreter and
+  re-imports scikit-learn. This turned out to be the largest remaining cost (section 5.5).</li>
+<li><strong>No CUDA GPU and no MPI launcher</strong>, so GPU offload and multi-node runs were out of scope.</li>
+</ul>
+<h2 id="3-starting-point-and-baseline">3. Starting point and baseline</h2>
+<p>A teammate's commit (<code>978c5f3</code>) had already ported HOG, LBP, HSV, statistics and Gabor to a C++ library with OpenMP
+over the 64 tiles of an image. Edge and shape descriptors stayed in Python/OpenCV. Measured on this laptop, it was
+2.1× faster than Python on one thread but scaled poorly: 8 threads gave only 4.1×, a parallel efficiency of 24 %.</p>
+<p><strong>Descriptor time per image, C++ v1.0</strong> (<code>bench_extract.py</code>, 4 images × 3 repeats, median; includes Python edge + shape)</p>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th style="text-align: right;">Threads</th>
+<th style="text-align: right;">ms / image</th>
+<th style="text-align: right;">Speed-up vs Python</th>
+<th style="text-align: right;">Efficiency</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Python baseline</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2,607.6</td>
+<td style="text-align: right;">1.0×</td>
+<td style="text-align: right;">–</td>
+</tr>
+<tr>
+<td>C++ v1.0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1,236.0</td>
+<td style="text-align: right;">2.1×</td>
+<td style="text-align: right;">100 %</td>
+</tr>
+<tr>
+<td>C++ v1.0</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">901.6</td>
+<td style="text-align: right;">2.9×</td>
+<td style="text-align: right;">69 %</td>
+</tr>
+<tr>
+<td>C++ v1.0</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">744.7</td>
+<td style="text-align: right;">3.5×</td>
+<td style="text-align: right;">41 %</td>
+</tr>
+<tr>
+<td>C++ v1.0</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">637.3</td>
+<td style="text-align: right;">4.1×</td>
+<td style="text-align: right;">24 %</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Where one image's time goes (C++ v1.0, 1 thread)</strong></p>
+<table>
+<thead>
+<tr>
+<th>Part</th>
+<th style="text-align: right;">ms / image</th>
+<th>Runs on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C++ descriptors</td>
+<td style="text-align: right;">930</td>
+<td>OpenMP threads</td>
+</tr>
+<tr>
+<td>Resize + gray (scikit-image)</td>
+<td style="text-align: right;">250</td>
+<td>serial Python</td>
+</tr>
+<tr>
+<td>Edge + shape (OpenCV)</td>
+<td style="text-align: right;">186</td>
+<td>serial Python</td>
+</tr>
+<tr>
+<td>PNG decode (PIL)</td>
+<td style="text-align: right;">30</td>
+<td>serial Python</td>
+</tr>
+</tbody>
+</table>
+<p>About 466 ms per image is serial Python, so Amdahl's law caps the gain from adding OpenMP threads. Inside the C++
+part, the per-descriptor timing harness showed LBP and Gabor took about 75 % of the time:</p>
+<table>
+<thead>
+<tr>
+<th>Descriptor (C++ v1.0, 1 thread)</th>
+<th style="text-align: right;">ms / image</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>gabor</td>
+<td style="text-align: right;">469.9</td>
+</tr>
+<tr>
+<td>lbp</td>
+<td style="text-align: right;">463.0</td>
+</tr>
+<tr>
+<td>hog</td>
+<td style="text-align: right;">137.4</td>
+</tr>
+<tr>
+<td>hsv_color</td>
+<td style="text-align: right;">114.6</td>
+</tr>
+<tr>
+<td>stats</td>
+<td style="text-align: right;">74.2</td>
+</tr>
+</tbody>
+</table>
+<h2 id="4-approaches-attempted">4. Approaches attempted</h2>
+<p>Each method below states the problem the profile showed, the change, the measured result and whether it was adopted. Methods that did not help are kept, as they explain the final design.</p>
+<h3 id="m1-image-level-parallelism-thread-and-process-pools-measured-replaced-by-m7">M1. Image-level parallelism (thread and process pools) — measured, replaced by M7</h3>
+<ul>
+<li><strong>Idea:</strong> process several images at once, splitting the 8 hardware threads between image workers and OpenMP
+  threads per image.</li>
+<li><strong>Why:</strong> the serial Python steps (decode, resize, edge, shape) cannot use OpenMP; running images side by side
+  would overlap them.</li>
+<li><strong>Result:</strong> best case 1.36× (941 → 696 ms/image). Eight thread-pool workers with 1 OpenMP thread each were
+  <em>slower</em> (1,103 ms), because Python holds the GIL during edge/shape work.</li>
+<li><strong>Verdict:</strong> limited by the 15 W power budget, since all-core load lowers the clock. The useful part (overlap
+  loading with compute) was kept in a lighter form as prefetching (M7).</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Configuration (C++ v1.0, 16 images)</th>
+<th style="text-align: right;">ms / image</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Serial images, OpenMP 8 threads</td>
+<td style="text-align: right;">941</td>
+</tr>
+<tr>
+<td>Thread pool 2 × OpenMP 4</td>
+<td style="text-align: right;">708</td>
+</tr>
+<tr>
+<td>Thread pool 4 × OpenMP 2</td>
+<td style="text-align: right;">706</td>
+</tr>
+<tr>
+<td>Thread pool 8 × OpenMP 1</td>
+<td style="text-align: right;">1,103</td>
+</tr>
+<tr>
+<td>Process pool 4 × OpenMP 2</td>
+<td style="text-align: right;">770</td>
+</tr>
+<tr>
+<td>Process pool 8 × OpenMP 1</td>
+<td style="text-align: right;">696</td>
+</tr>
+</tbody>
+</table>
+<h3 id="m2-lbp-precompute-interpolation-tables-adopted-28">M2. LBP: precompute interpolation tables — adopted, 2.8×</h3>
+<ul>
+<li><strong>Problem:</strong> for every pixel and each of 24 sample points (8 at radius 1, 16 at radius 2) the code recomputed
+  <code>floor</code>, <code>ceil</code> and interpolation fractions and bounds-checked four neighbours: about 40 ns per sample.</li>
+<li><strong>Change:</strong> the sample row depends only on (row, point) and the column only on (column, point), so both are
+  computed once per tile into small tables with exactly the same expressions. Out-of-image samples read from a zero
+  border, removing all bounds checks.</li>
+<li><strong>Result:</strong> prototype 5.01 → 2.26 ms/tile (2.2×); final 284.7 → 101.6 ms/image (2.8×). Bit-identical output on
+  60 test tiles and on real images.</li>
+</ul>
+<h3 id="m3-gabor-vectorised-fft-passes-adopted-18">M3. Gabor: vectorised FFT passes — adopted, 1.8×</h3>
+<ul>
+<li><strong>Problem:</strong> each tile needs 1 forward and 4 inverse 128 × 128 2-D FFTs. Column FFTs gathered every column into a
+  temporary with stride-128 loads, and every tile allocated about 1 MB of buffers.</li>
+<li><strong>Iteration 1:</strong> column FFTs processed all columns at once (each butterfly updates whole contiguous rows), and the
+  inverse transform skipped the 53 output rows never read: 1.32×.</li>
+<li><strong>Iteration 2:</strong> both passes use the vectorised row-wise butterfly with a blocked transpose in between, spectra
+  kept transposed, zero columns skipped in the forward pass, only the 100 needed columns transformed in the
+  inverse, and per-thread reusable buffers: 276.9 → 155.2 ms/image (1.78×).</li>
+<li><strong>Accuracy:</strong> within 6.8e-15 relative of v1.0. Versus the Python/OpenCV reference the Gabor check (1e-8 relative)
+  still passes with the same 1.2e-4 absolute difference v1.0 had; OpenCV's own DFT carries that round-off.</li>
+</ul>
+<h3 id="m4-statistics-partial-selection-instead-of-a-full-sort-adopted-29">M4. Statistics: partial selection instead of a full sort — adopted, 2.9×</h3>
+<ul>
+<li><strong>Problem:</strong> median, 25th/75th percentiles, minimum and maximum were computed by sorting all 7,500 pixels of every
+  tile (O(n log n)).</li>
+<li><strong>Change:</strong> only 8 ranks are needed, so successive <code>std::nth_element</code> calls place exactly those ranks (O(n)
+  overall). Each placed rank holds the same value a full sort would put there.</li>
+<li><strong>Result:</strong> 44.5 → 15.1 ms/image (2.95×), bit-identical.</li>
+</ul>
+<h3 id="m5-combined-result-c-library-v11-adopted-165186">M5. Combined result: C++ library v1.1 — adopted, 1.65–1.86×</h3>
+<p><strong>Per-descriptor time</strong> (1 thread, best of 5, old and new code compiled into one benchmark)</p>
+<table>
+<thead>
+<tr>
+<th>Descriptor</th>
+<th style="text-align: right;">v1.0 (ms/image)</th>
+<th style="text-align: right;">v1.1 (ms/image)</th>
+<th style="text-align: right;">Speed-up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>gabor</td>
+<td style="text-align: right;">276.9</td>
+<td style="text-align: right;">155.2</td>
+<td style="text-align: right;">1.78×</td>
+</tr>
+<tr>
+<td>lbp</td>
+<td style="text-align: right;">284.7</td>
+<td style="text-align: right;">101.6</td>
+<td style="text-align: right;">2.80×</td>
+</tr>
+<tr>
+<td>hsv_color</td>
+<td style="text-align: right;">80.0</td>
+<td style="text-align: right;">78.6</td>
+<td style="text-align: right;">1.02× (unchanged code)</td>
+</tr>
+<tr>
+<td>hog</td>
+<td style="text-align: right;">44.6</td>
+<td style="text-align: right;">52.4</td>
+<td style="text-align: right;">0.85× (unchanged code, noise)</td>
+</tr>
+<tr>
+<td>stats</td>
+<td style="text-align: right;">44.5</td>
+<td style="text-align: right;">15.1</td>
+<td style="text-align: right;">2.95×</td>
+</tr>
+<tr>
+<td><strong>total</strong></td>
+<td style="text-align: right;"><strong>730.7</strong></td>
+<td style="text-align: right;"><strong>402.9</strong></td>
+<td style="text-align: right;"><strong>1.81×</strong></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Thread scaling</strong> (C++ part only, 6 real images, v1.0 and v1.1 interleaved, median of 5)</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">OpenMP threads</th>
+<th style="text-align: right;">v1.0 (ms/image)</th>
+<th style="text-align: right;">v1.1 (ms/image)</th>
+<th style="text-align: right;">Speed-up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">858</td>
+<td style="text-align: right;">468</td>
+<td style="text-align: right;">1.84×</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">568</td>
+<td style="text-align: right;">345</td>
+<td style="text-align: right;">1.65×</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">448</td>
+<td style="text-align: right;">261</td>
+<td style="text-align: right;">1.72×</td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">376</td>
+<td style="text-align: right;">202</td>
+<td style="text-align: right;">1.86×</td>
+</tr>
+</tbody>
+</table>
+<p>The gain holds at every thread count because the work per tile shrank; OpenMP over tiles is unchanged.</p>
+<h3 id="m6-binary-feature-storage-npz-instead-of-csv-adopted-18-write-9-read">M6. Binary feature storage (<code>.npz</code> instead of CSV) — adopted, 18× write, 9× read</h3>
+<ul>
+<li><strong>Problem:</strong> each feature table is 3,290 float columns. CSV formats 13 million numbers as text on write and parses
+  them on every read; the table was written, read, rewritten (labels) and read twice more.</li>
+<li><strong>Change:</strong> option <code>features.storage: csv | npz</code>. One uncompressed NumPy zip per table: all float columns as one
+  contiguous block plus metadata columns. No pickle, no new dependency, bit-exact round trip. Predictions and the
+  submission grid stay CSV.</li>
+<li><strong>Result:</strong> in the smoke pipeline table I/O fell from 92.1 s to 2.2 s and the run from 213.7 s to 110.5 s
+  (1.93×), with identical metrics.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Format</th>
+<th style="text-align: right;">Write (s)</th>
+<th style="text-align: right;">Read (s)</th>
+<th style="text-align: right;">File (MB)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>smoke, 3,840 × 3,293</td>
+<td>CSV</td>
+<td style="text-align: right;">44.19</td>
+<td style="text-align: right;">3.26</td>
+<td style="text-align: right;">210</td>
+</tr>
+<tr>
+<td>smoke, 3,840 × 3,293</td>
+<td>npz</td>
+<td style="text-align: right;">1.23</td>
+<td style="text-align: right;">0.30</td>
+<td style="text-align: right;">97</td>
+</tr>
+<tr>
+<td>full size, 20,864 × 3,293</td>
+<td>CSV</td>
+<td style="text-align: right;">227.31</td>
+<td style="text-align: right;">21.93</td>
+<td style="text-align: right;">1,138</td>
+</tr>
+<tr>
+<td>full size, 20,864 × 3,293</td>
+<td>npz</td>
+<td style="text-align: right;">12.32</td>
+<td style="text-align: right;">2.43</td>
+<td style="text-align: right;">525</td>
+</tr>
+</tbody>
+</table>
+<h3 id="m7-prefetching-images-in-background-threads-adopted-139">M7. Prefetching images in background threads — adopted, 1.39×</h3>
+<ul>
+<li><strong>Problem:</strong> the main thread spent about 300 ms per image reading, decoding and resizing before compute could
+  start, and nothing overlapped.</li>
+<li><strong>Change:</strong> option <code>features.prefetch: N</code>. N loader threads prepare the next N images while the main thread
+  computes the current one; output order and failed-image handling are unchanged. It works because the C++ call,
+  PIL and OpenCV release the GIL.</li>
+<li><strong>Result:</strong> load wait fell from 298 to 26 ms per image. Wall time improved less (1.20–1.39×) because the loader
+  threads take CPU from OpenMP on 4 physical cores; leaving cores free (6 OpenMP threads) worked best. With the
+  Python backend, prefetch gives only 1.09× because the descriptors hold the GIL.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Configuration (C++ v1.1, 24 images)</th>
+<th style="text-align: right;">ms / image</th>
+<th style="text-align: right;">Load wait (ms/image)</th>
+<th style="text-align: right;">Speed-up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No prefetch</td>
+<td style="text-align: right;">705</td>
+<td style="text-align: right;">298</td>
+<td style="text-align: right;">1.00×</td>
+</tr>
+<tr>
+<td>Prefetch 1</td>
+<td style="text-align: right;">590</td>
+<td style="text-align: right;">103</td>
+<td style="text-align: right;">1.20×</td>
+</tr>
+<tr>
+<td>Prefetch 2</td>
+<td style="text-align: right;">590</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">1.20×</td>
+</tr>
+<tr>
+<td>Prefetch 3</td>
+<td style="text-align: right;">554</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">1.27×</td>
+</tr>
+<tr>
+<td>Prefetch 2 + 6 OpenMP threads</td>
+<td style="text-align: right;">507</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;"><strong>1.39×</strong></td>
+</tr>
+<tr>
+<td>Prefetch 2 + cache, cold</td>
+<td style="text-align: right;">533</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">1.32×</td>
+</tr>
+<tr>
+<td>Prefetch 2 + cache, warm</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">50×</td>
+</tr>
+<tr>
+<td>Cache warm, no prefetch</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">139×</td>
+</tr>
+</tbody>
+</table>
+<h3 id="m8-per-image-feature-cache-adopted-29-on-re-runs">M8. Per-image feature cache — adopted, ~29× on re-runs</h3>
+<ul>
+<li><strong>Problem:</strong> every run recomputed every image, even when nothing affecting the features had changed.</li>
+<li><strong>Change:</strong> option <code>features.cache: true</code>. Features of each image are stored under <code>data/cache/</code>, keyed by
+  SHA-256 of the image bytes. The folder name hashes the feature spec, backend, C++ library version and
+  NumPy/scikit-image/OpenCV/Pillow versions, so a stale entry cannot be reused. Atomic writes; damaged entries are
+  recomputed. Off by default so benchmarks measure real work.</li>
+<li><strong>Result:</strong> smoke extract of 60 train images: 39.0 s cold, 1.4 s warm (about 29×). Cold-cache overhead is not
+  measurable.</li>
+</ul>
+<h3 id="m9-parallel-trees-inside-rfe-feature-selection-e3a-adopted-30-on-feature-selection">M9. Parallel trees inside RFE feature selection (E3a) — adopted, 3.0× on feature selection</h3>
+<ul>
+<li><strong>Problem:</strong> feature selection (SelectKBest, then RFE with a 50-tree random forest) ran on one core
+  (<code>rfe_n_jobs: null</code>, the Sem-1 setting). It was 20 % of the optimised run.</li>
+<li><strong>Why only the trees:</strong> RFE rounds depend on each other (round k ranks the features left after round k−1), so
+  they must stay sequential. The 50 trees inside each round's forest are independent and can be trained in
+  parallel. scikit-learn trains them in threads, so there is no worker start-up cost.</li>
+<li><strong>Change:</strong> <code>training.feature_selection.rfe_n_jobs: -1</code> (all cores) in the new presets
+  <code>configs/experiments/optimised.yaml</code> and <code>configs/experiments/smoke_optimised.yaml</code>. The default stays <code>null</code>.</li>
+<li><strong>Accuracy:</strong> a random forest with a fixed <code>random_state</code> builds the same trees for any <code>n_jobs</code>. Measured:
+  identical SelectKBest support, RFE support and RFE ranking at 1, 2, 4 and 8 threads, and identical F1 and
+  <code>group_03_output.csv</code> end to end.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;"><code>rfe_n_jobs</code></th>
+<th style="text-align: right;">Smoke settings, k=200 → 80 (s)</th>
+<th style="text-align: right;">Speed-up</th>
+<th style="text-align: right;">Full settings, k=500 → 250 (s)</th>
+<th style="text-align: right;">Speed-up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1 (Sem-1)</td>
+<td style="text-align: right;">12.07</td>
+<td style="text-align: right;">1.00×</td>
+<td style="text-align: right;">44.01</td>
+<td style="text-align: right;">1.00×</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">7.44</td>
+<td style="text-align: right;">1.62×</td>
+<td style="text-align: right;">25.34</td>
+<td style="text-align: right;">1.74×</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">4.61</td>
+<td style="text-align: right;">2.62×</td>
+<td style="text-align: right;">15.82</td>
+<td style="text-align: right;">2.78×</td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">3.55</td>
+<td style="text-align: right;">3.40×</td>
+<td style="text-align: right;">12.09</td>
+<td style="text-align: right;">3.64×</td>
+</tr>
+</tbody>
+</table>
+<p><code>select_features</code> alone on the 3,840 × 3,290 smoke training matrix, thread counts interleaved, median. 8 threads
+beats 4 on 4 physical cores because tree building waits on memory, which hyper-threading hides.</p>
+<p><strong>In the pipeline</strong> (separate session, L4 and L7 alternated twice):</p>
+<table>
+<thead>
+<tr>
+<th>Run</th>
+<th style="text-align: right;">Feature selection (s)</th>
+<th style="text-align: right;">Feature selection CPU/wall</th>
+<th style="text-align: right;">Total (s)</th>
+<th style="text-align: right;">Hold-out F1</th>
+<th>Output grid vs baseline</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L4 (a)</td>
+<td style="text-align: right;">11.3</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">45.8</td>
+<td style="text-align: right;">0.8652</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>L7 = L4 + parallel RFE (a)</td>
+<td style="text-align: right;">3.8</td>
+<td style="text-align: right;">4.39</td>
+<td style="text-align: right;">33.4</td>
+<td style="text-align: right;">0.8652</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>L4 (b)</td>
+<td style="text-align: right;">11.6</td>
+<td style="text-align: right;">0.99</td>
+<td style="text-align: right;">45.8</td>
+<td style="text-align: right;">0.8652</td>
+<td>identical</td>
+</tr>
+<tr>
+<td>L7 = L4 + parallel RFE (b)</td>
+<td style="text-align: right;">3.8</td>
+<td style="text-align: right;">4.92</td>
+<td style="text-align: right;">41.0</td>
+<td style="text-align: right;">0.8652</td>
+<td>identical</td>
+</tr>
+</tbody>
+</table>
+<p>Feature selection is 3.0× faster and saves about 7.6 s per smoke run; the total goes from 45.8 s to 37.2 s on
+average (1.23×). The total varies more than the saving because cross-validation time is noisy (10.9–14.7 s).
+On the full data, where the Sem-1 baseline measured 258 s for this stage, the same 3–3.6× applies.</p>
+<h2 id="5-performance-analysis">5. Performance analysis</h2>
+<h3 id="51-methodology-how-we-measured">5.1 Methodology: how we measured</h3>
+<p>All numbers come from the same laptop. Its clock speed drops under sustained all-core load (15 W budget), so
+timings drift by 10–30 % between runs. To keep comparisons fair:</p>
+<ul>
+<li><strong>Interleave before and after.</strong> Micro-benchmarks alternate old and new code in one process (A, B, A, B…) and
+  report the median or best of several repeats.</li>
+<li><strong>Run pipelines back to back.</strong> End-to-end comparisons ran consecutively in one session with the same smoke
+  configuration and separate output folders.</li>
+<li><strong>Check results, not just speed.</strong> Every change was checked for parity with the Python reference and the full
+  test suite was re-run.</li>
+<li><strong>Keep the cache off</strong> in every benchmark except the one that measures the cache.</li>
+</ul>
+<h4 id="profilers-and-measurement-tools-used">Profilers and measurement tools used</h4>
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>What it measures</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>RunRecorder</code> → <code>run.json</code></td>
+<td>Wall time, CPU time, RSS and peak RSS per pipeline stage, plus stage metrics (images/s, cache hits, load wait)</td>
+<td>All end-to-end comparisons; built into every command</td>
+</tr>
+<tr>
+<td><code>tools/analysis/stage_breakdown.py</code></td>
+<td>Before/after table of two <code>run.json</code> files</td>
+<td>Per-stage speed-ups</td>
+</tr>
+<tr>
+<td><code>py-spy 0.4.4</code> (sampling, 100 Hz, <code>--subprocesses</code>)</td>
+<td>Call stacks of all Python threads and worker processes</td>
+<td>Hotspots of the optimised run</td>
+</tr>
+<tr>
+<td>C++ timing harness (<code>std::chrono</code>)</td>
+<td>Per-descriptor time per tile, old and new code compiled side by side, with a bit-identity check</td>
+<td>Finding and fixing C++ hotspots</td>
+</tr>
+<tr>
+<td>Interleaved A/B DLL benchmark (ctypes)</td>
+<td>v1.0 vs v1.1 library at 1/2/4/8 OpenMP threads</td>
+<td>Thread scaling</td>
+</tr>
+<tr>
+<td><code>cpp/tests/bench_extract.py</code>, <code>cpp/tests/test_parity.py</code></td>
+<td>Python vs C++ per-image time; feature parity on real images</td>
+<td>Starting point; correctness</td>
+</tr>
+<tr>
+<td>Storage and prefetch benchmarks</td>
+<td>Table write/read time and size; per-image time and load wait per prefetch depth</td>
+<td>Methods M6–M8</td>
+</tr>
+<tr>
+<td><code>tools/analysis/profile_charts.py</code></td>
+<td>Groups stages and py-spy samples into charts and tables</td>
+<td>sections 5.3 and 5.5</td>
+</tr>
+</tbody>
+</table>
+<h3 id="52-improvement-after-each-method-smoke-subset">5.2 Improvement after each method (smoke subset)</h3>
+<p>The smoke pipeline was run once per step, each step adding one method on top of the previous one, back to back on
+25 Nov 2026 between 02:47 and 03:13. Every step produced the same hold-out F1 (0.8652) and a byte-identical
+<code>group_03_output.csv</code>. Raw numbers: <code>docs/hpc/profile/ladder.json</code>.</p>
+<p><img alt="Ladder" src="../hpc/profile/profile_ladder.png" /></p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Adds</th>
+<th style="text-align: right;">Total (s)</th>
+<th style="text-align: right;">Extraction (s)</th>
+<th style="text-align: right;">Table I/O (s)</th>
+<th style="text-align: right;">Training (s)</th>
+<th style="text-align: right;">vs previous</th>
+<th style="text-align: right;">vs baseline</th>
+<th style="text-align: right;">Peak RSS (MB)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L0</td>
+<td>Sem-1 baseline: Python descriptors, CSV, serial loading</td>
+<td style="text-align: right;">364.2</td>
+<td style="text-align: right;">203.0</td>
+<td style="text-align: right;">104.1</td>
+<td style="text-align: right;">46.2</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">1.00×</td>
+<td style="text-align: right;">685</td>
+</tr>
+<tr>
+<td>L1</td>
+<td>C++/OpenMP v1.0, 8 threads</td>
+<td style="text-align: right;">187.7</td>
+<td style="text-align: right;">50.1</td>
+<td style="text-align: right;">84.3</td>
+<td style="text-align: right;">43.1</td>
+<td style="text-align: right;">1.94×</td>
+<td style="text-align: right;">1.94×</td>
+<td style="text-align: right;">840</td>
+</tr>
+<tr>
+<td>L2</td>
+<td>C++ v1.1 (M2–M5)</td>
+<td style="text-align: right;">188.9</td>
+<td style="text-align: right;">42.1</td>
+<td style="text-align: right;">83.7</td>
+<td style="text-align: right;">50.9</td>
+<td style="text-align: right;">0.99×</td>
+<td style="text-align: right;">1.93×</td>
+<td style="text-align: right;">852</td>
+</tr>
+<tr>
+<td>L3</td>
+<td><code>.npz</code> storage (M6)</td>
+<td style="text-align: right;">92.0</td>
+<td style="text-align: right;">40.7</td>
+<td style="text-align: right;">3.0</td>
+<td style="text-align: right;">36.9</td>
+<td style="text-align: right;">2.05×</td>
+<td style="text-align: right;">3.96×</td>
+<td style="text-align: right;">592</td>
+</tr>
+<tr>
+<td>L4</td>
+<td>Prefetch 2, 6 OpenMP threads (M7)</td>
+<td style="text-align: right;">74.5</td>
+<td style="text-align: right;">23.6</td>
+<td style="text-align: right;">2.0</td>
+<td style="text-align: right;">39.9</td>
+<td style="text-align: right;">1.23×</td>
+<td style="text-align: right;"><strong>4.89×</strong></td>
+<td style="text-align: right;">590</td>
+</tr>
+<tr>
+<td>L5</td>
+<td>Feature cache, cold (M8)</td>
+<td style="text-align: right;">77.9</td>
+<td style="text-align: right;">27.5</td>
+<td style="text-align: right;">2.4</td>
+<td style="text-align: right;">39.0</td>
+<td style="text-align: right;">0.96×</td>
+<td style="text-align: right;">4.68×</td>
+<td style="text-align: right;">590</td>
+</tr>
+<tr>
+<td>L6</td>
+<td>Feature cache, warm (M8)</td>
+<td style="text-align: right;">48.6</td>
+<td style="text-align: right;">1.7</td>
+<td style="text-align: right;">2.0</td>
+<td style="text-align: right;">36.4</td>
+<td style="text-align: right;">1.60×</td>
+<td style="text-align: right;"><strong>7.49×</strong></td>
+<td style="text-align: right;">576</td>
+</tr>
+</tbody>
+</table>
+<p>Training = feature selection + cross-validation + final fit.</p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Effect</th>
+<th>Reading</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>L1</td>
+<td>Extraction 203.0 → 50.1 s (4.1×); total 1.94×</td>
+<td>The C++/OpenMP library removes most descriptor time. Table I/O (84 s) becomes the largest stage.</td>
+</tr>
+<tr>
+<td>L2</td>
+<td>Extraction 50.1 → 42.1 s (1.19×); total unchanged</td>
+<td>The v1.1 kernels are 1.8× faster, but at 8 threads they were already a small part of extraction; resize and edge/shape in Python remain. Training ran 6 s slower in this run (noise), hiding the gain in the total.</td>
+</tr>
+<tr>
+<td>L3</td>
+<td>Table I/O 83.7 → 3.0 s; total 2.05×; peak memory 852 → 592 MB</td>
+<td>The largest single gain: no text formatting or parsing of 13 million numbers.</td>
+</tr>
+<tr>
+<td>L4</td>
+<td>Extraction 40.7 → 23.6 s (1.72×); total 1.23×</td>
+<td>Loading the next images while the current one is computed hides decode and resize.</td>
+</tr>
+<tr>
+<td>L5</td>
+<td>Total 77.9 s, within noise of L4</td>
+<td>Filling the cache (hashing plus writing 66 × 1.7 MB) costs no measurable time.</td>
+</tr>
+<tr>
+<td>L6</td>
+<td>Extraction 27.5 → 1.7 s; total 7.5× vs L0</td>
+<td>All 66 images come from the cache. About 75 % of what remains is training.</td>
+</tr>
+</tbody>
+</table>
+<p><strong>L7: + parallel RFE (M9).</strong> Measured later, in a session where the laptop ran faster (L4 took 45.8 s instead of
+74.5 s), so L7 is compared only with L4 runs from that session: 45.8 s → 37.2 s on average (1.23×), with feature
+selection 11.4 s → 3.8 s. Assuming the same ratio holds in the ladder session, L7 would land near 61 s, about 6×
+the baseline; that figure is an estimate, not a measurement.</p>
+<blockquote>
+<p><strong>Session-to-session variance.</strong> L4 uses the same configuration as the "optimised" run in sections 5.3 and 5.5, but
+took 74.5 s here and 112.2 s there (extraction 23.6 vs 37.8 s, cross-validation 22.5 vs 35.7 s). Within one
+session comparisons are reliable; across sessions the laptop's thermal and power state dominates. Both results
+are reported rather than picking the better one.</p>
+</blockquote>
+<h3 id="53-before-and-after-stage-by-stage-smoke-subset">5.3 Before and after, stage by stage (smoke subset)</h3>
+<p>Profiling session: baseline run <code>20261125-021127-run-all-ea45fa</code>, optimised run <code>20261125-021742-run-all-5e0215</code>
+(<code>-o features.backend=cpp -o features.n_threads=6 -o features.prefetch=2 -o features.storage=npz</code>, cache off).</p>
+<p><img alt="Per-stage before/after" src="../hpc/profile/profile_speedup.png" /></p>
+<table>
+<thead>
+<tr>
+<th>Stage group</th>
+<th style="text-align: right;">Baseline (s)</th>
+<th style="text-align: right;">Optimised (s)</th>
+<th style="text-align: right;">Speed-up</th>
+<th style="text-align: right;">Share of optimised run</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Feature extraction</td>
+<td style="text-align: right;">192.0</td>
+<td style="text-align: right;">37.8</td>
+<td style="text-align: right;">5.08×</td>
+<td style="text-align: right;">34 %</td>
+</tr>
+<tr>
+<td>Table I/O (write + read)</td>
+<td style="text-align: right;">99.9</td>
+<td style="text-align: right;">2.9</td>
+<td style="text-align: right;">34.6×</td>
+<td style="text-align: right;">3 %</td>
+</tr>
+<tr>
+<td>Feature selection (RFE)</td>
+<td style="text-align: right;">22.0</td>
+<td style="text-align: right;">22.3</td>
+<td style="text-align: right;">0.99×</td>
+<td style="text-align: right;">20 %</td>
+</tr>
+<tr>
+<td>Model CV + fit</td>
+<td style="text-align: right;">33.6</td>
+<td style="text-align: right;">35.7</td>
+<td style="text-align: right;">0.94×</td>
+<td style="text-align: right;">32 %</td>
+</tr>
+<tr>
+<td>Predict + evaluate</td>
+<td style="text-align: right;">7.1</td>
+<td style="text-align: right;">7.5</td>
+<td style="text-align: right;">0.95×</td>
+<td style="text-align: right;">7 %</td>
+</tr>
+<tr>
+<td>Other (label, mark, save)</td>
+<td style="text-align: right;">4.5</td>
+<td style="text-align: right;">6.0</td>
+<td style="text-align: right;">0.75×</td>
+<td style="text-align: right;">5 %</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td style="text-align: right;"><strong>359.2</strong></td>
+<td style="text-align: right;"><strong>112.2</strong></td>
+<td style="text-align: right;"><strong>3.20×</strong></td>
+<td style="text-align: right;">100 %</td>
+</tr>
+</tbody>
+</table>
+<p>All 30 recorded stages, including main-process CPU time. CPU/wall above 1 means several cores were busy; near 0
+means the main process was waiting (for worker processes in cross-validation).</p>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th style="text-align: right;">Baseline wall (s)</th>
+<th style="text-align: right;">Baseline CPU (s)</th>
+<th style="text-align: right;">Optimised wall (s)</th>
+<th style="text-align: right;">Optimised CPU (s)</th>
+<th style="text-align: right;">Opt. CPU/wall</th>
+<th style="text-align: right;">Speed-up</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>extract.train</td>
+<td style="text-align: right;">177.72</td>
+<td style="text-align: right;">191.86</td>
+<td style="text-align: right;">34.61</td>
+<td style="text-align: right;">167.89</td>
+<td style="text-align: right;">4.85</td>
+<td style="text-align: right;">5.13×</td>
+</tr>
+<tr>
+<td>extract.train.write</td>
+<td style="text-align: right;">42.94</td>
+<td style="text-align: right;">41.66</td>
+<td style="text-align: right;">0.62</td>
+<td style="text-align: right;">0.59</td>
+<td style="text-align: right;">0.95</td>
+<td style="text-align: right;">69.3×</td>
+</tr>
+<tr>
+<td>extract.test</td>
+<td style="text-align: right;">14.27</td>
+<td style="text-align: right;">14.88</td>
+<td style="text-align: right;">3.21</td>
+<td style="text-align: right;">15.86</td>
+<td style="text-align: right;">4.94</td>
+<td style="text-align: right;">4.45×</td>
+</tr>
+<tr>
+<td>extract.test.write</td>
+<td style="text-align: right;">4.07</td>
+<td style="text-align: right;">3.89</td>
+<td style="text-align: right;">0.07</td>
+<td style="text-align: right;">0.06</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">58.1×</td>
+</tr>
+<tr>
+<td>label.read</td>
+<td style="text-align: right;">3.47</td>
+<td style="text-align: right;">4.17</td>
+<td style="text-align: right;">0.26</td>
+<td style="text-align: right;">0.23</td>
+<td style="text-align: right;">0.88</td>
+<td style="text-align: right;">13.3×</td>
+</tr>
+<tr>
+<td>label.merge</td>
+<td style="text-align: right;">0.62</td>
+<td style="text-align: right;">0.48</td>
+<td style="text-align: right;">0.26</td>
+<td style="text-align: right;">0.25</td>
+<td style="text-align: right;">0.96</td>
+<td style="text-align: right;">2.38×</td>
+</tr>
+<tr>
+<td>label.write</td>
+<td style="text-align: right;">38.69</td>
+<td style="text-align: right;">37.66</td>
+<td style="text-align: right;">0.80</td>
+<td style="text-align: right;">0.27</td>
+<td style="text-align: right;">0.34</td>
+<td style="text-align: right;">48.4×</td>
+</tr>
+<tr>
+<td>train.read</td>
+<td style="text-align: right;">2.48</td>
+<td style="text-align: right;">3.09</td>
+<td style="text-align: right;">0.52</td>
+<td style="text-align: right;">0.20</td>
+<td style="text-align: right;">0.38</td>
+<td style="text-align: right;">4.77×</td>
+</tr>
+<tr>
+<td>train.prepare</td>
+<td style="text-align: right;">0.08</td>
+<td style="text-align: right;">0.08</td>
+<td style="text-align: right;">0.06</td>
+<td style="text-align: right;">0.06</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">1.33×</td>
+</tr>
+<tr>
+<td>train.selection</td>
+<td style="text-align: right;">22.00</td>
+<td style="text-align: right;">21.58</td>
+<td style="text-align: right;">22.26</td>
+<td style="text-align: right;">21.67</td>
+<td style="text-align: right;">0.97</td>
+<td style="text-align: right;">0.99×</td>
+</tr>
+<tr>
+<td>train.sampling</td>
+<td style="text-align: right;">0.12</td>
+<td style="text-align: right;">0.17</td>
+<td style="text-align: right;">0.06</td>
+<td style="text-align: right;">0.14</td>
+<td style="text-align: right;">2.33</td>
+<td style="text-align: right;">2.00×</td>
+</tr>
+<tr>
+<td>train.scaling</td>
+<td style="text-align: right;">0.05</td>
+<td style="text-align: right;">0.25</td>
+<td style="text-align: right;">0.04</td>
+<td style="text-align: right;">0.17</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">1.25×</td>
+</tr>
+<tr>
+<td>train.pca</td>
+<td style="text-align: right;">0.03</td>
+<td style="text-align: right;">0.12</td>
+<td style="text-align: right;">0.01</td>
+<td style="text-align: right;">0.06</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">3.00×</td>
+</tr>
+<tr>
+<td>train.split</td>
+<td style="text-align: right;">0.01</td>
+<td style="text-align: right;">0.00</td>
+<td style="text-align: right;">0.01</td>
+<td style="text-align: right;">0.00</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">1.00×</td>
+</tr>
+<tr>
+<td>train.cv.RandomForest</td>
+<td style="text-align: right;">20.80</td>
+<td style="text-align: right;">0.22</td>
+<td style="text-align: right;">18.51</td>
+<td style="text-align: right;">0.41</td>
+<td style="text-align: right;">0.02</td>
+<td style="text-align: right;">1.12×</td>
+</tr>
+<tr>
+<td>train.fit.RandomForest</td>
+<td style="text-align: right;">2.00</td>
+<td style="text-align: right;">4.53</td>
+<td style="text-align: right;">2.73</td>
+<td style="text-align: right;">5.73</td>
+<td style="text-align: right;">2.10</td>
+<td style="text-align: right;">0.73×</td>
+</tr>
+<tr>
+<td>train.cv.SVC-RBF</td>
+<td style="text-align: right;">9.76</td>
+<td style="text-align: right;">0.09</td>
+<td style="text-align: right;">11.35</td>
+<td style="text-align: right;">0.23</td>
+<td style="text-align: right;">0.02</td>
+<td style="text-align: right;">0.86×</td>
+</tr>
+<tr>
+<td>train.fit.SVC-RBF</td>
+<td style="text-align: right;">1.08</td>
+<td style="text-align: right;">1.08</td>
+<td style="text-align: right;">3.11</td>
+<td style="text-align: right;">2.52</td>
+<td style="text-align: right;">0.81</td>
+<td style="text-align: right;">0.35×</td>
+</tr>
+<tr>
+<td>train.evaluate</td>
+<td style="text-align: right;">0.15</td>
+<td style="text-align: right;">0.11</td>
+<td style="text-align: right;">0.63</td>
+<td style="text-align: right;">0.33</td>
+<td style="text-align: right;">0.52</td>
+<td style="text-align: right;">0.24×</td>
+</tr>
+<tr>
+<td>train.save</td>
+<td style="text-align: right;">2.16</td>
+<td style="text-align: right;">2.11</td>
+<td style="text-align: right;">3.64</td>
+<td style="text-align: right;">3.41</td>
+<td style="text-align: right;">0.94</td>
+<td style="text-align: right;">0.59×</td>
+</tr>
+<tr>
+<td>predict.load_model</td>
+<td style="text-align: right;">0.15</td>
+<td style="text-align: right;">0.11</td>
+<td style="text-align: right;">0.15</td>
+<td style="text-align: right;">0.12</td>
+<td style="text-align: right;">0.80</td>
+<td style="text-align: right;">1.00×</td>
+</tr>
+<tr>
+<td>predict.train.read</td>
+<td style="text-align: right;">7.20</td>
+<td style="text-align: right;">5.88</td>
+<td style="text-align: right;">0.28</td>
+<td style="text-align: right;">0.28</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">25.7×</td>
+</tr>
+<tr>
+<td>predict.train.infer</td>
+<td style="text-align: right;">2.27</td>
+<td style="text-align: right;">2.19</td>
+<td style="text-align: right;">2.54</td>
+<td style="text-align: right;">2.58</td>
+<td style="text-align: right;">1.02</td>
+<td style="text-align: right;">0.89×</td>
+</tr>
+<tr>
+<td>predict.train.write</td>
+<td style="text-align: right;">0.12</td>
+<td style="text-align: right;">0.12</td>
+<td style="text-align: right;">0.21</td>
+<td style="text-align: right;">0.19</td>
+<td style="text-align: right;">0.90</td>
+<td style="text-align: right;">0.57×</td>
+</tr>
+<tr>
+<td>predict.train.evaluate</td>
+<td style="text-align: right;">4.39</td>
+<td style="text-align: right;">4.30</td>
+<td style="text-align: right;">4.50</td>
+<td style="text-align: right;">4.44</td>
+<td style="text-align: right;">0.99</td>
+<td style="text-align: right;">0.98×</td>
+</tr>
+<tr>
+<td>predict.test.read</td>
+<td style="text-align: right;">0.93</td>
+<td style="text-align: right;">1.12</td>
+<td style="text-align: right;">0.09</td>
+<td style="text-align: right;">0.05</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">10.3×</td>
+</tr>
+<tr>
+<td>predict.test.infer</td>
+<td style="text-align: right;">0.18</td>
+<td style="text-align: right;">0.19</td>
+<td style="text-align: right;">0.20</td>
+<td style="text-align: right;">0.20</td>
+<td style="text-align: right;">1.00</td>
+<td style="text-align: right;">0.90×</td>
+</tr>
+<tr>
+<td>predict.test.write</td>
+<td style="text-align: right;">0.03</td>
+<td style="text-align: right;">0.03</td>
+<td style="text-align: right;">0.03</td>
+<td style="text-align: right;">0.03</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">1.00×</td>
+</tr>
+<tr>
+<td>predict.grid</td>
+<td style="text-align: right;">0.08</td>
+<td style="text-align: right;">0.05</td>
+<td style="text-align: right;">0.08</td>
+<td style="text-align: right;">0.06</td>
+<td style="text-align: right;">–</td>
+<td style="text-align: right;">1.00×</td>
+</tr>
+<tr>
+<td>mark.test</td>
+<td style="text-align: right;">1.31</td>
+<td style="text-align: right;">1.20</td>
+<td style="text-align: right;">1.31</td>
+<td style="text-align: right;">1.30</td>
+<td style="text-align: right;">0.99</td>
+<td style="text-align: right;">1.00×</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td style="text-align: right;"><strong>359.2</strong></td>
+<td style="text-align: right;"><strong>343.2</strong></td>
+<td style="text-align: right;"><strong>112.2</strong></td>
+<td style="text-align: right;"><strong>229.3</strong></td>
+<td style="text-align: right;">2.04</td>
+<td style="text-align: right;"><strong>3.20×</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Stages whose code did not change vary by about ±10–30 % between runs (training, prediction, save); their ratios are
+noise, not regressions. Peak memory fell from 701 MB to 588 MB. Extraction throughput rose from 0.34 to 1.76 images
+per second, and extraction CPU/wall went from 1.08 to 4.85 cores.</p>
+<h3 id="54-full-dataset-all-390-images">5.4 Full dataset: all 390 images</h3>
+<p>The smoke subset (66 images) was used for the step-by-step work because one baseline run takes 6 minutes rather
+than 28. To check that the gains hold at full size, the baseline and the optimised preset
+(<code>configs/experiments/optimised.yaml</code>) were run back to back on all 390 images with
+<code>tools/benchmarking/full_comparison.ps1</code>, on 25 Nov 2026. Raw data: <code>results/full/ryzen-3500u/</code>.</p>
+<p><img alt="Full dataset: baseline vs optimised" src="../hpc/profile/full/profile_stages.png" /></p>
+<table>
+<thead>
+<tr>
+<th>Stage group</th>
+<th style="text-align: right;">Baseline (s)</th>
+<th style="text-align: right;">Optimised (s)</th>
+<th style="text-align: right;">Speed-up</th>
+<th style="text-align: right;">Share of optimised run</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Feature extraction</td>
+<td style="text-align: right;">529.6</td>
+<td style="text-align: right;">67.8</td>
+<td style="text-align: right;">7.82&times;</td>
+<td style="text-align: right;">10 %</td>
+</tr>
+<tr>
+<td>Table I/O (write + read)</td>
+<td style="text-align: right;">445.2</td>
+<td style="text-align: right;">11.7</td>
+<td style="text-align: right;">37.96&times;</td>
+<td style="text-align: right;">2 %</td>
+</tr>
+<tr>
+<td>Feature selection (RFE)</td>
+<td style="text-align: right;">336.0</td>
+<td style="text-align: right;">112.4</td>
+<td style="text-align: right;">2.99&times;</td>
+<td style="text-align: right;">17 %</td>
+</tr>
+<tr>
+<td>Model CV + fit</td>
+<td style="text-align: right;">257.3</td>
+<td style="text-align: right;">365.1</td>
+<td style="text-align: right;">0.70&times;</td>
+<td style="text-align: right;">55 %</td>
+</tr>
+<tr>
+<td>Predict + evaluate</td>
+<td style="text-align: right;">83.1</td>
+<td style="text-align: right;">87.6</td>
+<td style="text-align: right;">0.95&times;</td>
+<td style="text-align: right;">13 %</td>
+</tr>
+<tr>
+<td>Other (label, mark, save)</td>
+<td style="text-align: right;">22.3</td>
+<td style="text-align: right;">23.4</td>
+<td style="text-align: right;">0.95&times;</td>
+<td style="text-align: right;">4 %</td>
+</tr>
+<tr>
+<td><strong>Total</strong></td>
+<td style="text-align: right;"><strong>1,673.4</strong></td>
+<td style="text-align: right;"><strong>668.0</strong></td>
+<td style="text-align: right;"><strong>2.51&times;</strong></td>
+<td style="text-align: right;">100 %</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Full dataset: per-stage speed-up" src="../hpc/profile/full/profile_speedup.png" /></p>
+<p><strong>Reading the result</strong></p>
+<ul>
+<li>The methods that were adopted behave as on the smoke subset: extraction 7.8&times;, table I/O 38&times;
+  (1.1 GB of CSV per table replaced by 0.5 GB of <code>.npz</code>) and feature selection 3.0&times;. RFE ran with
+  4 threads here (<code>rfe_n_jobs=4</code>) so its memory fits in 5.9 GB.</li>
+<li>The end-to-end gain is smaller than on the smoke subset (2.5&times; vs 3.2&ndash;4.9&times;) because training
+  grows faster with data than extraction does. Training (feature selection + CV + fit) is now <strong>72 %</strong> of the
+  optimised run, so by Amdahl's law even free extraction and I/O would give at most about 2.9&times;.</li>
+<li>Model CV + fit, which our changes did not touch, ran <strong>slower</strong> (257 &rarr; 365 s). The work was identical, but
+  the run was under memory pressure: Windows trimmed the working set and, for example, the final random-forest
+  fit used 129 s of CPU instead of 19 s. Peak memory fell from 2.6 GB to 2.1 GB, yet the machine stayed close to
+  its 5.9 GB limit.</li>
+<li><strong>Quality:</strong> hold-out F1 0.9014 in both runs. One of the 24,960 grid cells differs (one tile of
+  <code>image3062.png</code>). That tile's prediction sits on a decision boundary, and the 1e-4 round-off of the Gabor
+  features (section 6.2) moves its score by 4e-5, enough to flip it. This is within the quality gate
+  (0.004 % of cells, limit 0.1 %).</li>
+</ul>
+<h3 id="55-profiler-output">5.5 Profiler output</h3>
+<h4 id="py-spy-where-the-optimised-run-spends-its-time">py-spy: where the optimised run spends its time</h4>
+<p><code>py-spy record --subprocesses --rate 100</code> on the optimised run: 47,828 samples. Values are busy time summed over
+all threads and worker processes, so they add up to more than the 112 s wall time. C++ time shows as the main
+thread waiting in the ctypes call; the OpenMP threads are native and are not sampled.</p>
+<p><img alt="py-spy hotspots" src="../hpc/profile/profile_hotspots.png" /></p>
+<table>
+<thead>
+<tr>
+<th>Step</th>
+<th style="text-align: right;">Seconds</th>
+<th style="text-align: right;">Share</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CV worker processes re-importing scikit-learn (Windows spawn)</td>
+<td style="text-align: right;">202.6</td>
+<td style="text-align: right;">42.3 %</td>
+</tr>
+<tr>
+<td>Random forest trees (CV, fit and inside RFE)</td>
+<td style="text-align: right;">92.3</td>
+<td style="text-align: right;">19.3 %</td>
+</tr>
+<tr>
+<td>Resize + gray (scikit-image, prefetch threads)</td>
+<td style="text-align: right;">49.0</td>
+<td style="text-align: right;">10.2 %</td>
+</tr>
+<tr>
+<td>Other (main process)</td>
+<td style="text-align: right;">27.9</td>
+<td style="text-align: right;">5.8 %</td>
+</tr>
+<tr>
+<td>Edge + shape descriptors (OpenCV)</td>
+<td style="text-align: right;">21.9</td>
+<td style="text-align: right;">4.6 %</td>
+</tr>
+<tr>
+<td>Main process imports (start-up)</td>
+<td style="text-align: right;">19.1</td>
+<td style="text-align: right;">4.0 %</td>
+</tr>
+<tr>
+<td>C++ descriptors (main thread waiting)</td>
+<td style="text-align: right;">17.6</td>
+<td style="text-align: right;">3.7 %</td>
+</tr>
+<tr>
+<td>CV worker processes: start-up / scheduling</td>
+<td style="text-align: right;">17.2</td>
+<td style="text-align: right;">3.6 %</td>
+</tr>
+<tr>
+<td>SVC (libsvm)</td>
+<td style="text-align: right;">10.9</td>
+<td style="text-align: right;">2.3 %</td>
+</tr>
+<tr>
+<td>Plots + overlays (matplotlib, PIL)</td>
+<td style="text-align: right;">9.6</td>
+<td style="text-align: right;">2.0 %</td>
+</tr>
+<tr>
+<td>Image decode (PIL, prefetch threads)</td>
+<td style="text-align: right;">5.8</td>
+<td style="text-align: right;">1.2 %</td>
+</tr>
+<tr>
+<td>Table I/O (.npz)</td>
+<td style="text-align: right;">2.8</td>
+<td style="text-align: right;">0.6 %</td>
+</tr>
+<tr>
+<td>Feature selection glue (RFE ranking, f_classif)</td>
+<td style="text-align: right;">1.3</td>
+<td style="text-align: right;">0.3 %</td>
+</tr>
+<tr>
+<td>SMOTE / scaling / PCA</td>
+<td style="text-align: right;">0.5</td>
+<td style="text-align: right;">0.1 %</td>
+</tr>
+</tbody>
+</table>
+<blockquote>
+<p>The largest item is not computation. With <code>cv_n_jobs: -1</code>, joblib starts worker processes for cross-validation,
+and on Windows each one starts a fresh Python that re-imports scikit-learn: about 203 s of CPU, against about
+15 s of actual cross-validation work inside those workers.</p>
+</blockquote>
+<h4 id="run-recorder-cpu-vs-wall-per-extraction-stage">Run recorder: CPU vs wall per extraction stage</h4>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Backend</th>
+<th style="text-align: right;">Images</th>
+<th style="text-align: right;">Wall (s)</th>
+<th style="text-align: right;">CPU (s)</th>
+<th style="text-align: right;">CPU/wall</th>
+<th style="text-align: right;">Load wait (s)</th>
+<th style="text-align: right;">Descriptors (s)</th>
+<th style="text-align: right;">Images/s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>extract.train, baseline</td>
+<td>python, serial</td>
+<td style="text-align: right;">60</td>
+<td style="text-align: right;">177.7</td>
+<td style="text-align: right;">191.9</td>
+<td style="text-align: right;">1.08</td>
+<td style="text-align: right;">20.6</td>
+<td style="text-align: right;">156.4</td>
+<td style="text-align: right;">0.34</td>
+</tr>
+<tr>
+<td>extract.train, optimised</td>
+<td>cpp-openmp-6t, prefetch 2</td>
+<td style="text-align: right;">60</td>
+<td style="text-align: right;">34.6</td>
+<td style="text-align: right;">167.9</td>
+<td style="text-align: right;">4.85</td>
+<td style="text-align: right;">0.7</td>
+<td style="text-align: right;">33.4</td>
+<td style="text-align: right;">1.76</td>
+</tr>
+<tr>
+<td>extract.test, baseline</td>
+<td>python, serial</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">14.3</td>
+<td style="text-align: right;">14.9</td>
+<td style="text-align: right;">1.04</td>
+<td style="text-align: right;">1.8</td>
+<td style="text-align: right;">12.4</td>
+<td style="text-align: right;">0.42</td>
+</tr>
+<tr>
+<td>extract.test, optimised</td>
+<td>cpp-openmp-6t, prefetch 2</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">3.2</td>
+<td style="text-align: right;">15.9</td>
+<td style="text-align: right;">4.94</td>
+<td style="text-align: right;">0.4</td>
+<td style="text-align: right;">2.7</td>
+<td style="text-align: right;">1.90</td>
+</tr>
+</tbody>
+</table>
+<h4 id="c-timing-harness-output">C++ timing harness output</h4>
+<pre><code class="language-text">tiles with any difference (60 tiles): hog 0, lbp 0, hsv 0, stats 0
+gabor max relative diff old vs new: 6.84e-15
+
+descriptor     before      after  speedup   (ms per image = 64 tiles, 1 thread)
+hog              44.6       52.4    0.85x
+lbp             284.7      101.6    2.80x
+hsv_color        80.0       78.6    1.02x
+stats            44.5       15.1    2.95x
+gabor           276.9      155.2    1.78x
+total           730.7      402.9    1.81x
+</code></pre>
+<h4 id="profiling-attempts-that-failed">Profiling attempts that failed</h4>
+<table>
+<thead>
+<tr>
+<th>Attempt</th>
+<th>What happened</th>
+<th>Resolution</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>py-spy --native --subprocesses</code></td>
+<td>Refused: "Can't get native stack traces with the --subprocesses option on windows"</td>
+<td>Dropped <code>--subprocesses</code></td>
+</tr>
+<tr>
+<td><code>py-spy --native</code> (main process only)</td>
+<td>Pausing the process for native stack unwinding stalled it: the run used 7 s of CPU in 16 minutes and py-spy fell 670 s behind</td>
+<td>Stopped; used Python-level sampling plus the C++ timing harness for native detail</td>
+</tr>
+<tr>
+<td>Grouping py-spy frames by path</td>
+<td>Windows frames use backslashes, so <code>sklearn/…</code> patterns missed all scikit-learn time</td>
+<td>Patterns match either separator</td>
+</tr>
+</tbody>
+</table>
+<h2 id="6-results-and-observations">6. Results and observations</h2>
+<h3 id="61-results">6.1 Results</h3>
+<p>The headline results are on the title page and in the executive summary; the full tables are in section 5. The table below collects the gain of each adopted method where it was measured in isolation.</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Stage it targets</th>
+<th>Measured gain</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M2–M5: C++ v1.1 kernels</td>
+<td>descriptor compute</td>
+<td>1.65–1.86× at 1–8 threads</td>
+<td>4, M5</td>
+</tr>
+<tr>
+<td>M6: <code>.npz</code> storage</td>
+<td>feature-table I/O</td>
+<td>18× write, 9× read; 52× in the pipeline</td>
+<td>4, M6; 5.2</td>
+</tr>
+<tr>
+<td>M7: prefetch + 6 OpenMP threads</td>
+<td>image loading</td>
+<td>1.39× per image</td>
+<td>4, M7</td>
+</tr>
+<tr>
+<td>M8: feature cache</td>
+<td>re-runs</td>
+<td>about 29× on extraction</td>
+<td>4, M8</td>
+</tr>
+<tr>
+<td>M9: parallel RFE trees</td>
+<td>feature selection</td>
+<td>3.0× (smoke and full)</td>
+<td>4, M9; 5.4</td>
+</tr>
+<tr>
+<td>All adopted methods</td>
+<td>end to end</td>
+<td>4.9× smoke, 7.5× cached, 2.5× full</td>
+<td>5.2, 5.4</td>
+</tr>
+</tbody>
+</table>
+<h3 id="62-correctness-checks">6.2 Correctness checks</h3>
+<h4 id="feature-parity-c-v11-vs-python-reference-real-images-cppteststest_paritypy">Feature parity, C++ v1.1 vs Python reference (real images, <code>cpp/tests/test_parity.py</code>)</h4>
+<table>
+<thead>
+<tr>
+<th>Descriptor</th>
+<th style="text-align: right;">Values / tile</th>
+<th style="text-align: right;">Max |diff|, train (4 img)</th>
+<th style="text-align: right;">Max |diff|, test (6 img)</th>
+<th style="text-align: right;">Tolerance (rtol)</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>hog</td>
+<td style="text-align: right;">3,168</td>
+<td style="text-align: right;">2.2e-16</td>
+<td style="text-align: right;">3.3e-16</td>
+<td style="text-align: right;">1e-9</td>
+<td>OK</td>
+</tr>
+<tr>
+<td>lbp</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1e-9</td>
+<td>OK, bit-identical</td>
+</tr>
+<tr>
+<td>hsv_color</td>
+<td style="text-align: right;">57</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">8.7e-19</td>
+<td style="text-align: right;">1e-9</td>
+<td>OK</td>
+</tr>
+<tr>
+<td>edge (Python)</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1e-9</td>
+<td>OK</td>
+</tr>
+<tr>
+<td>shape (Python)</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1e-9</td>
+<td>OK</td>
+</tr>
+<tr>
+<td>stats</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1e-9</td>
+<td>OK, bit-identical</td>
+</tr>
+<tr>
+<td>gabor</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">1.2e-4</td>
+<td style="text-align: right;">1.0e-4</td>
+<td style="text-align: right;">1e-8</td>
+<td>OK (same as v1.0)</td>
+</tr>
+</tbody>
+</table>
+<h4 id="model-and-output">Model and output</h4>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th style="text-align: right;">Baseline</th>
+<th style="text-align: right;">Optimised</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Best model</td>
+<td style="text-align: right;">SVC-RBF</td>
+<td style="text-align: right;">SVC-RBF</td>
+</tr>
+<tr>
+<td>Hold-out F1 (weighted)</td>
+<td style="text-align: right;">0.8652</td>
+<td style="text-align: right;">0.8652</td>
+</tr>
+<tr>
+<td>CV F1, random forest / SVC</td>
+<td style="text-align: right;">0.8326 / 0.8437</td>
+<td style="text-align: right;">0.8326 / 0.8437</td>
+</tr>
+<tr>
+<td>Train split: accuracy / F1 weighted / F1 macro</td>
+<td style="text-align: right;">0.9073 / 0.9170 / 0.7514</td>
+<td style="text-align: right;">0.9073 / 0.9170 / 0.7514</td>
+</tr>
+<tr>
+<td><code>group_03_output.csv</code></td>
+<td style="text-align: right;">byte-identical (<code>cmp</code>), also in all 7 ladder runs</td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table>
+<h4 id="test-suite">Test suite</h4>
+<table>
+<thead>
+<tr>
+<th>After</th>
+<th style="text-align: right;">Tests passing</th>
+<th>Added</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C++ v1.1 (M2–M5)</td>
+<td style="text-align: right;">36</td>
+<td>none (existing suite + 6 C++ backend tests)</td>
+</tr>
+<tr>
+<td>Binary storage (M6)</td>
+<td style="text-align: right;">45</td>
+<td>round trip bit-exact, dtypes match CSV, column order, size, no temp files, npz end-to-end run</td>
+</tr>
+<tr>
+<td>Prefetch + cache (M7, M8)</td>
+<td style="text-align: right;">57</td>
+<td>prefetch = serial result at depths 1–16, cache hit/miss, content keying, damaged entry, per-backend folders, bit-identical cached features, CLI run</td>
+</tr>
+</tbody>
+</table>
+<h3 id="63-what-did-not-work-and-lessons">6.3 What did not work, and lessons</h3>
+<table>
+<thead>
+<tr>
+<th>Observation</th>
+<th>Measurement</th>
+<th>Lesson</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>More OpenMP threads barely helped v1.0</td>
+<td>8 threads: 4.1× vs Python, 24 % efficiency</td>
+<td>Serial Python (≈466 ms/image) capped the gain. Reduce per-tile work and overlap serial parts instead of adding threads.</td>
+</tr>
+<tr>
+<td>8 image workers × 1 OpenMP thread</td>
+<td>1,103 ms vs 941 ms serial</td>
+<td>Python-heavy work in threads contends for the GIL; processes help but compete with OpenMP for 4 cores.</td>
+</tr>
+<tr>
+<td>C++ v1.1 in the full pipeline (L2)</td>
+<td>Kernels 1.8× faster, extraction only 1.19× faster, total unchanged</td>
+<td>Once a part is small, speeding it up further barely moves the total (Amdahl).</td>
+</tr>
+<tr>
+<td>All-core load on a 15 W laptop</td>
+<td>Prefetch hid 272 ms of load wait but saved only 115 ms of wall time</td>
+<td>Hidden latency is not free CPU. Leave cores for helpers (6 OpenMP threads + 2 loaders was best).</td>
+</tr>
+<tr>
+<td>Prefetch with the Python backend</td>
+<td>1.09×</td>
+<td>Overlap needs code that releases the GIL.</td>
+</tr>
+<tr>
+<td>Prefetch with a warm cache</td>
+<td>14 ms vs 5 ms per image without prefetch</td>
+<td>Thread hand-off costs more than a 1.7 MB cache read.</td>
+</tr>
+<tr>
+<td>Untouched stages varied</td>
+<td>±10–30 % within a session; 74.5 vs 112.2 s for one config across sessions</td>
+<td>Interleave A/B runs, compare within one session, and only claim gains well above the noise.</td>
+</tr>
+<tr>
+<td>Native profiling on Windows</td>
+<td><code>py-spy --native</code> stalled the process</td>
+<td>Combine Python-level sampling with a dedicated C++ timing harness.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="7-conclusion">7. Conclusion</h2>
+<h3 id="71-outcome">7.1 Outcome</h3>
+<p>Starting from a 6-minute smoke run and a 28-minute full run, the optimised pipeline is <strong>4.9&times; faster on
+the smoke subset, 7.5&times; on a cached re-run and 2.5&times; on the full dataset</strong>, with the same model, the same
+F1 and (on the smoke subset) a byte-identical submission file. Feature extraction became 8&times; faster and
+feature-table I/O 38&ndash;52&times; faster. Seven of the nine methods tried were adopted; the two that were not,
+and why, are documented in sections 4 and 6.3.</p>
+<h3 id="72-what-we-learned">7.2 What we learned</h3>
+<ol>
+<li><strong>Profile before optimising.</strong> 81 % of the baseline was in two places, descriptor computation and CSV I/O.
+   Measuring first decided where the effort went.</li>
+<li><strong>The biggest single win was not parallelism.</strong> Replacing CSV with binary storage removed text
+   formatting of 13 million numbers per table and saved more time than any parallel change.</li>
+<li><strong>Amdahl's law limits threads.</strong> With 466 ms of serial Python per image, 8 OpenMP threads gave only 24 %
+   efficiency. Reducing the work per tile (LBP lookup tables, vectorised FFT, partial selection) helped at
+   every thread count, where adding threads did not.</li>
+<li><strong>On a power-limited laptop, overlap beats more workers.</strong> Extra image workers competed with OpenMP for
+   four cores and a 15 W budget; prefetching the next images while the current one computes gave a cleaner
+   gain, and only for code that releases the GIL.</li>
+<li><strong>Parallelise what is independent.</strong> RFE rounds depend on each other, but the trees inside each round do
+   not; parallel trees made feature selection 3&times; faster with identical selected features.</li>
+<li><strong>Correctness is part of performance work.</strong> Every change was checked against the Python reference
+   (bit-identical except Gabor round-off), the trained model and output grid were compared, and the test suite
+   now has 61 tests.</li>
+<li><strong>Measure the noise.</strong> The same configuration took 74.5 s in one session and 112.2 s in another, so every
+   comparison was interleaved within one session and both numbers are reported.</li>
+</ol>
+<h3 id="73-next-bottleneck-and-future-work">7.3 Next bottleneck and future work</h3>
+<p>Extraction and I/O are now a minority of the run (about 34 % in L4, 8 % in L6). By Amdahl's law, even zero-cost
+extraction would bring the profiling-session run from 112 s only to about 74 s (1.5×). Further gains must come
+from training:</p>
+<ol>
+<li><strong>Cross-validation workers.</strong> Try <code>training.cv_n_jobs</code> = 2 or 4, or a thread backend, so fewer processes
+   re-import scikit-learn (experiment E4). The profile suggests most of the ~30 s of CV is start-up.</li>
+<li><strong>Feature selection.</strong> Done (M9): parallel RFE trees made this stage 3.0× faster with identical features. The
+   remaining option is a modelling change, such as replacing RFE with SelectKBest + PCA, which needs an accuracy
+   comparison (ablation) because it changes the selected features.</li>
+<li><strong>Resize in C++.</strong> The scikit-image resize (about 250 ms per image) is the largest remaining serial part of
+   extraction; prefetching hides it today, but it still uses a core.</li>
+<li><strong>Full ladder and scaling study.</strong> Section 5.4 compares baseline and optimised on all 390 images;
+   repeating every ladder step at full size, and a strong/weak scaling study, are still to do.</li>
+<li><strong>Distributed memory (MPI).</strong> The next scaling step is to split images across MPI ranks (<code>mpi4py</code>: scatter
+   the image list, compute features per rank, gather the feature blocks) and measure strong and weak scaling on
+   a multi-node cluster. The design (experiments E6a/E6b, <code>tools/mpi/</code>) is in place, but it was parked so the
+   remaining time could go to the full-dataset run and the analysis in this report; the laptop also has no MPI
+   launcher.</li>
+</ol>
+<h2 id="appendix-a-commits-and-commands">Appendix A. Commits and commands</h2>
+<table>
+<thead>
+<tr>
+<th>Commit</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>978c5f3</code></td>
+<td>C++/OpenMP feature backend v1.0 (starting point, teammate)</td>
+</tr>
+<tr>
+<td><code>00cbf75</code></td>
+<td>C++ v1.1: LBP tables, vectorised Gabor FFT, nth_element statistics (M2–M5)</td>
+</tr>
+<tr>
+<td><code>1fdba3c</code></td>
+<td>Binary <code>.npz</code> storage for feature tables (M6)</td>
+</tr>
+<tr>
+<td><code>e960e54</code></td>
+<td>Image prefetching and per-image feature cache (M7, M8)</td>
+</tr>
+<tr>
+<td><code>c317bc8</code></td>
+<td>Profiling charts and results (<code>docs/hpc/profile/</code>)</td>
+</tr>
+<tr>
+<td><code>3b9496c</code></td>
+<td>Optimisation report (<code>docs/hpc/OPTIMISATION_REPORT.md</code>), the source of this report</td>
+</tr>
+<tr>
+<td><code>fc08c0d</code></td>
+<td>Parallel RFE trees (M9) and optimised config presets</td>
+</tr>
+<tr>
+<td><code>dfece47</code></td>
+<td>Full-dataset benchmark tooling, portable thread count, full-data results (section 5.4)</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="language-powershell"># baseline (Sem-1 behaviour)
+cricket-detector run-all -c configs/smoke.yaml
+
+# optimised, for timing runs: every adopted method in one preset
+cricket-detector run-all -c configs/experiments/smoke_optimised.yaml   # smoke subset
+cricket-detector run-all -c configs/experiments/optimised.yaml         # full data
+
+# everyday development re-runs: add the cache
+cricket-detector run-all -c configs/smoke.yaml -o features.backend=cpp -o features.prefetch=2 `
+    -o features.storage=npz -o features.cache=true
+
+# profile and charts
+py-spy record --subprocesses --rate 100 --format raw -o results/profiles/opt.pyspy.raw -- `
+    python -m cricket_detector run-all -c configs/smoke.yaml &lt;optimised overrides&gt;
+python tools/analysis/profile_charts.py &lt;before&gt;/run.json &lt;after&gt;/run.json `
+    --pyspy results/profiles/opt.pyspy.raw --out docs/hpc/profile
+
+# parity of the C++ features with the Python reference
+python cpp/tests/test_parity.py --images 4
+</code></pre>
+<p>The ladder in section 5.2 was produced by running the smoke pipeline seven times with the overrides listed in its
+table (L1 used the v1.0 library via <code>CRICKET_FEATURES_LIB</code>), each into its own <code>paths.results</code> folder.</p>
+<p>Full-dataset comparison (section 5.4), one command per machine:</p>
+<pre><code class="language-powershell">powershell -ExecutionPolicy Bypass -File tools/benchmarking/full_comparison.ps1
+</code></pre>
+</body></html>
