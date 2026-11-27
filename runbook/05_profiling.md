@@ -17,8 +17,11 @@ Profilers answer *why* a stage is slow. Benchmarks (step 4) answer *how slow*.
 | Which **lines** inside the descriptors are hot? | `tools/profiling/profile_lines.py` (line_profiler) | high, on instrumented functions only | `profiles/lines_extract.txt` |
 | Where is memory allocated? What is the peak RSS? | `tools/profiling/profile_memory.py` (tracemalloc) | up to 10× on allocation-heavy code | `profiles/<name>_memory.txt` |
 | Are all cores busy? Too many threads? Memory over time? | `tools/monitoring/resource_monitor.py` (psutil sampler) | ≈ 0 (external) | `monitoring/<name>/samples.csv`, `summary.json`, `timeline.png` |
+| Native-code hotspots; compute- or memory-bound (hardware counters, P- vs E-cores)? | Intel VTune, see [step 5a](05a_vtune.md) | low | `profiling/<session>/08_vtune/` |
 
 Recommended order: **5.3 → 5.4 → 5.5 → 5.6 → 5.7 → 5.8**, from the cheapest and broadest view to the most detailed.
+The full procedure for 5.4–5.6, with a session folder, how to read each output, and py-spy on the whole pipeline (`run-all`),
+is in [step 5b](05b_python_profilers.md).
 
 ## 5.2 Do not overwrite the baseline outputs
 
@@ -82,9 +85,9 @@ On the reference laptop py-spy worked **without** Administrator rights. If it sa
 python tools/profiling/profile_lines.py --images 5       # -> results/profiles/lines_extract.txt
 ```
 
-Shows time per line of `extract_image_features`, the tiling helpers and every descriptor. This is how the earlier
-analysis found that about 64 % of Gabor time is `cv2.filter2D`, and that the rest is the kernel construction repeated for every tile.
-Those repeated kernels are loop-invariant work that E1c removes.
+Shows time per line of `extract_image_features`, the tiling helpers and every descriptor. The 23 Nov line profile shows that
+about 68 % of the Gabor time is `cv2.filter2D` and 26 % is `np.mean` / `np.std` of the responses. The kernel construction repeated
+for every tile, the loop-invariant work that E1c removes, is only about 4.5 % ([5b.5](05b_python_profilers.md#5b5-line_profiler-which-lines-inside-the-extraction-code)).
 
 ## 5.7 Memory: where is it allocated, and what is the peak?
 
@@ -123,4 +126,5 @@ The shares above are from the 21 Nov run. Fill in your own numbers from E0 and y
 *pre-analysis* section of the report and the evidence for the priority order in step 6.
 
 ---
-Next: [Step 6: HPC experiments and performance calculation](06_hpc_experiments_and_performance.md)
+Next: [Step 5b: cProfile, line_profiler and py-spy, step by step](05b_python_profilers.md), [Step 5a: Intel VTune (optional)](05a_vtune.md)
+or [Step 6: HPC experiments and performance calculation](06_hpc_experiments_and_performance.md)

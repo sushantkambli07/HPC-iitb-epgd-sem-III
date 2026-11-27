@@ -16,6 +16,8 @@ This folder is the *how*. The *why* (architecture, bottleneck analysis, improvem
 | 3 | [Run the pipeline: tests, smoke, full](03_run_pipeline.md) | ~40 s + ~3 min + ~20 min | `check_run.py`: `Result: OK` |
 | 4 | [Measure the baseline (E0)](04_measure_baseline.md) | ~1.5 h unattended | E0 median time-to-solution, stage breakdown, Amdahl ceilings |
 | 5 | [Profiling](05_profiling.md) | 30–60 min | bottleneck memo: stage → function → line → bound |
+| 5a | [Intel VTune Profiler (optional)](05a_vtune.md) | ~30 min install + ~1 h | native hotspots + compute- vs memory-bound evidence per core type |
+| 5b | [cProfile, line_profiler and py-spy, step by step (end to end included)](05b_python_profilers.md) | ~45 min + ~20 min unattended | session folder with function, line and whole-pipeline profiles |
 | 6 | [HPC experiments and performance calculation](06_hpc_experiments_and_performance.md) | per experiment | speedup / efficiency / Karp–Flatt table + passed quality gate |
 | – | [HPC techniques plan (course week → technique → stage)](HPC_TECHNIQUES_PLAN.md) | | plan only |
 | – | [Phase 0 commands: step by step](PHASE0_COMMANDS.md) | ~3 h (80 min unattended) | E0 median + bottleneck memo |
