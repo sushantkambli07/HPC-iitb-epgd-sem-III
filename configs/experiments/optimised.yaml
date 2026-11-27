@@ -1,0 +1,19 @@
+# Every adopted HPC optimisation on the full dataset (see docs/hpc/OPTIMISATION_REPORT.md).
+# Same features, model and predictions as configs/default.yaml (verified), only faster.
+#   cricket-detector run-all -c configs/experiments/optimised.yaml
+# Add -o features.cache=true for development re-runs (never for benchmarks).
+extends: ../default.yaml
+
+paths:
+  root: ../..                       # paths are relative to the top-level config's folder
+
+features:
+  backend: cpp                      # C++/OpenMP descriptors v1.1 (build with cpp/build.bat)
+  n_threads: -2                     # all logical CPUs but 2 (left for the prefetch loaders):
+                                    # 6 of 8 on the Ryzen 5 3500U, 10 of 12 on the i7-1355U
+  prefetch: 2                       # E1d: decode + resize the next images in the background
+  storage: npz                      # E1b: binary feature tables
+
+training:
+  feature_selection:
+    rfe_n_jobs: -1                  # E3a: RFE forest on all cores; identical selected features

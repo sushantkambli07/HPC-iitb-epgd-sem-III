@@ -13,6 +13,10 @@ predict    features_*.csv / train_labeled.csv, bundle  results/predictions/*, ev
                                                        results/group_03_output.csv
 mark       group_03_output.csv, raw images             results/marked/{split}/*.png
 =========  ==========================================  ==================================
+
+The features / labelled tables are ``.csv`` by default; with
+``features.storage=npz`` they are ``.npz`` binary files instead (E1b). Predictions,
+grids and ``group_03_output.csv`` are always CSV.
 """
 
 from __future__ import annotations
@@ -52,10 +56,34 @@ def resolve_splits(split: str) -> list[str]:
 
 # --------------------------------------------------------------------------- extract
 def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") -> None:
-    """Extract features for the requested split(s) (serial baseline backend)."""
+    """Extract features for the requested split(s) (``features.backend``: python | cpp)."""
     annotations = None
+    backend = config.features.backend
+    extractor_kwargs: dict = {"prefetch": config.features.prefetch}
+    stage_backend = "serial"
+    library_version = None
+    if backend == "cpp":
+        from functools import partial
+
+        from cricket_detector.features import cpp_backend
+
+        info = cpp_backend.library_info()
+        n_threads = cpp_backend.resolve_threads(config.features.n_threads)
+        extractor_kwargs["compute"] = partial(cpp_backend.features_from_arrays, n_threads=n_threads)
+        stage_backend = f"cpp-openmp-{n_threads}t"
+        library_version = info["version"]
+        logger.info("C++ feature backend: %s, %s OpenMP thread(s)", info["version"], n_threads)
+    if config.features.cache:
+        from cricket_detector.features.cache import FeatureCache, cache_tag_info
+
+        extractor_kwargs["cache"] = FeatureCache(
+            config.paths.cache, cache_tag_info(backend, library_version)
+        )
+        logger.info("Feature cache: %s", extractor_kwargs["cache"].directory)
+    if config.features.prefetch:
+        logger.info("Prefetching %d image(s) ahead", config.features.prefetch)
     for name in resolve_splits(split):
-        with recorder.stage(f"extract.{name}", backend="serial") as st:
+        with recorder.stage(f"extract.{name}", backend=stage_backend) as st:
             if name == "train":
                 annotations = annotations or load_annotations(config.paths.annotations)
                 paths = image_index.train_images(
@@ -66,15 +94,24 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
                 paths = image_index.test_images(
                     config.paths.test_images, config.data.image_extensions, config.data.test_subset
                 )
-            table, report = extract_dataset(paths, progress_every=config.runtime.progress_every)
+            table, report = extract_dataset(
+                paths, progress_every=config.runtime.progress_every, **extractor_kwargs
+            )
             st.update(
                 n_images=report.n_images_ok,
                 n_failed=len(report.failed_images),
                 n_tiles=len(table),
                 compute_s=round(report.wall_seconds, 4),
                 images_per_s=round(report.images_per_second, 4),
+                prefetch=config.features.prefetch,
+                load_wait_s=round(report.load_wait_seconds, 4),
+                descriptor_s=round(report.compute_seconds, 4),
             )
-        with recorder.stage(f"extract.{name}.write", format="csv") as st:
+            if config.features.cache:
+                st.update(cache_hits=report.cache_hits, cache_misses=report.cache_misses)
+                logger.info("Feature cache: %d hit(s), %d miss(es)",
+                            report.cache_hits, report.cache_misses)
+        with recorder.stage(f"extract.{name}.write", format=config.features.storage) as st:
             path = write_table(table, config.features_file(name))
             st.update(path=str(path), file_mb=round(path.stat().st_size / 1024**2, 1))
         if report.failed_images:
@@ -85,7 +122,7 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
 # --------------------------------------------------------------------------- label
 def run_label(config: AppConfig, recorder: RunRecorder) -> None:
     """Join annotations onto the training features -> ``train_labeled.csv``."""
-    with recorder.stage("label.read") as st:
+    with recorder.stage("label.read", format=config.features.storage) as st:
         features = read_table(config.features_file("train"))
         st["rows"] = len(features)
     with recorder.stage("label.merge") as st:
@@ -94,7 +131,7 @@ def run_label(config: AppConfig, recorder: RunRecorder) -> None:
         counts = labelled[LABEL_COLUMN].value_counts().sort_index()
         st["class_counts"] = {int(k): int(v) for k, v in counts.items()}
         logger.info("Label distribution: %s", st["class_counts"])
-    with recorder.stage("label.write", format="csv") as st:
+    with recorder.stage("label.write", format=config.features.storage) as st:
         path = write_table(labelled, config.labelled_train_file)
         st["file_mb"] = round(path.stat().st_size / 1024**2, 1)
 
@@ -102,7 +139,7 @@ def run_label(config: AppConfig, recorder: RunRecorder) -> None:
 # --------------------------------------------------------------------------- train
 def run_train(config: AppConfig, recorder: RunRecorder) -> None:
     """Train candidate models, keep the best, write bundle + training report."""
-    with recorder.stage("train.read") as st:
+    with recorder.stage("train.read", format=config.features.storage) as st:
         table = read_table(config.labelled_train_file)
         st["rows"] = len(table)
     result = train_model(table, config, recorder)
@@ -142,7 +179,7 @@ def run_predict(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
 
     for name in resolve_splits(split):
         source = config.labelled_train_file if name == "train" else config.features_file(name)
-        with recorder.stage(f"predict.{name}.read") as st:
+        with recorder.stage(f"predict.{name}.read", format=config.features.storage) as st:
             features = read_table(source)
             st["rows"] = len(features)
         with recorder.stage(f"predict.{name}.infer") as st:

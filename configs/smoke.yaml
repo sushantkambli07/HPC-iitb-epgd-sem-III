@@ -1,16 +1,21 @@
-# Fast end-to-end check on a subset of the real data (~2-4 minutes on a laptop).
-# Outputs go to separate folders so they never mix with baseline results.
+# Fast end-to-end check on a subset of the augmented data: first 225 labelled train images +
+# first 56 test images, 80:20 (about 10 min on a laptop, vs ~3 h for the full augmented run).
+# Create the data first:  python tools/data/augment_dataset.py
 #   cricket-detector run-all -c configs/smoke.yaml
-extends: default.yaml
+# Outputs go to separate folders so they never mix with baseline results.
+# Note: augmented images are listed in annotation order (7 variants per photo), so 225 images
+# cover ~32 original photos. If SMOTE complains about too few tiles, raise train_subset.
+extends: experiments/augmented_baseline.yaml
 
 paths:
+  root: ..                          # this file is in configs/, not configs/experiments/
   processed: data/processed/smoke
   artifacts: artifacts/smoke
   results: results/smoke
 
 data:
-  train_subset: 60
-  test_subset: 6
+  train_subset: 225
+  test_subset: 56
 
 training:
   feature_selection:
