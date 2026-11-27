@@ -24,7 +24,7 @@ from typing import Any
 
 import yaml
 
-from cricket_detector.constants import DEFAULT_IMAGE_EXTENSIONS, SPLITS
+from cricket_detector.constants import DEFAULT_IMAGE_EXTENSIONS, SPLITS, TABLE_SUFFIXES
 
 
 class ConfigError(ValueError):
@@ -42,6 +42,7 @@ class PathsConfig:
     processed: Path = Path("data/processed")
     artifacts: Path = Path("artifacts")
     results: Path = Path("results")
+    cache: Path = Path("data/cache")  # features.cache: per-image feature matrices
 
     def resolved(self, base: Path) -> PathsConfig:
         root = self.root if self.root.is_absolute() else (base / self.root)
@@ -134,6 +135,15 @@ class MarkerConfig:
 
 
 @dataclass
+class FeaturesConfig:
+    backend: str = "python"  # python (Sem-1 baseline) | cpp (cpp/ library, OpenMP over tiles)
+    n_threads: int = 0       # cpp: OpenMP threads per image (0 = all, -k = all but k)
+    storage: str = "csv"     # feature tables: csv (Sem-1 baseline) | npz (binary, E1b)
+    prefetch: int = 0        # images decoded + resized ahead in background threads (0 = off)
+    cache: bool = False      # reuse per-image features from paths.cache across runs
+
+
+@dataclass
 class RuntimeConfig:
     log_level: str = "INFO"
     record_runs: bool = True
@@ -145,6 +155,7 @@ class AppConfig:
     random_state: int = 42
     paths: PathsConfig = field(default_factory=PathsConfig)
     data: DataConfig = field(default_factory=DataConfig)
+    features: FeaturesConfig = field(default_factory=FeaturesConfig)
     training: TrainingConfig = field(default_factory=TrainingConfig)
     inference: InferenceConfig = field(default_factory=InferenceConfig)
     marker: MarkerConfig = field(default_factory=MarkerConfig)
@@ -154,12 +165,16 @@ class AppConfig:
     overrides: tuple[str, ...] = field(default=(), init=False)
 
     # ------------------------------------------------------------ derived paths
+    @property
+    def _table_suffix(self) -> str:
+        return TABLE_SUFFIXES[self.features.storage]
+
     def features_file(self, split: str) -> Path:
-        return self.paths.processed / f"features_{split}.csv"
+        return self.paths.processed / f"features_{split}{self._table_suffix}"
 
     @property
     def labelled_train_file(self) -> Path:
-        return self.paths.processed / "train_labeled.csv"
+        return self.paths.processed / f"train_labeled{self._table_suffix}"
 
     @property
     def model_bundle_file(self) -> Path:
@@ -212,6 +227,10 @@ class AppConfig:
              "inference.min_confidence_margin must be in [0, 1]"),
             (all(s in SPLITS for s in self.marker.splits), f"marker.splits must be in {list(SPLITS)}"),
             (0 <= self.marker.alpha <= 255, "marker.alpha must be in [0, 255]"),
+            (self.features.backend in {"python", "cpp"}, "features.backend must be python|cpp"),
+            (self.features.prefetch >= 0, "features.prefetch must be >= 0 (0 = off)"),
+            (self.features.storage in TABLE_SUFFIXES,
+             f"features.storage must be {'|'.join(TABLE_SUFFIXES)}"),
         ]
         for n_jobs_name, n_jobs in (
             ("training.cv_n_jobs", t.cv_n_jobs),

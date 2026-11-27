@@ -45,7 +45,7 @@ If `verify-data` fails on a teammate's machine, the datasets differ, so **do not
 
 ```powershell
 cricket-detector run-all                          # full pipeline, baseline settings
-cricket-detector run-all -c configs/smoke.yaml    # 60 images, about 2 minutes, separate output folders
+cricket-detector run-all -c configs/smoke.yaml    # 225 train + 56 test augmented images, about 10 minutes, separate output folders
 cricket-detector run-all --stages train,predict   # re-use existing features
 ```
 

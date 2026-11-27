@@ -2,15 +2,33 @@
 
 ``extract_image_features`` is a *pure function* (path in, array out). That is
 deliberate: it is the unit of work that the HPC backends (process pool, MPI)
-distribute - see ``docs/hpc/HPC_IMPROVEMENTS.md`` (E2 / E6a). The baseline
-``extract_dataset`` below runs it in a plain serial loop.
+distribute - see ``docs/hpc/HPC_IMPROVEMENTS.md`` (E2 / E6a).
+
+``extract_dataset`` processes the images in order. Each image has two steps:
+
+* **load**    read file -> decode -> resize + gray   (Python, I/O + NumPy)
+* **compute** descriptors of the 64 tiles             (Python baseline or C++/OpenMP)
+
+Two optional, opt-in optimisations (both off = Sem-1 baseline behaviour):
+
+* **prefetch** (``features.prefetch = N``): N background threads run *load*
+  for the next N images while the main thread runs *compute* on the current
+  one, so per-image time tends to max(load, compute) instead of the sum. This
+  overlaps well with the C++ backend because ctypes and OpenCV release the
+  GIL; the Python backend holds the GIL for most of compute, so it gains less.
+* **cache** (``features.cache = true``, see :mod:`.cache`): load first hashes
+  the file; an image whose features were computed before (same bytes, same
+  backend/versions) skips decode, resize and compute entirely.
 """
 
 from __future__ import annotations
 
+import itertools
 import logging
 import time
-from collections.abc import Sequence
+from collections import deque
+from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -18,19 +36,34 @@ import numpy as np
 import pandas as pd
 
 from cricket_detector.constants import GRID_SIZE, METADATA_COLUMNS, TILES_PER_IMAGE
+from cricket_detector.features.cache import FeatureCache
 from cricket_detector.features.descriptors import N_FEATURES, feature_columns, tile_feature_vector
-from cricket_detector.features.tiling import ImageReadError, iter_tiles, load_rgb, preprocess
+from cricket_detector.features.tiling import (
+    ImageReadError,
+    decode_rgb,
+    iter_tiles,
+    load_rgb,
+    preprocess,
+)
 
 logger = logging.getLogger(__name__)
+
+#: compute step: (resized rgb, gray) -> (64, N_FEATURES) float64
+ComputeFn = Callable[[np.ndarray, np.ndarray], np.ndarray]
+
+
+def features_from_arrays(image_rgb: np.ndarray, image_gray: np.ndarray) -> np.ndarray:
+    """Python baseline compute step: all descriptors of the 64 tiles."""
+    features = np.empty((TILES_PER_IMAGE, N_FEATURES), dtype=np.float64)
+    for i, j, tile_gray, tile_rgb in iter_tiles(image_rgb, image_gray):
+        features[i * GRID_SIZE + j] = tile_feature_vector(tile_gray, tile_rgb)
+    return features
 
 
 def extract_image_features(path: Path) -> np.ndarray:
     """Return the ``(64, 3290)`` float64 feature matrix of one image (row-major tiles)."""
     image_rgb, image_gray = preprocess(load_rgb(path))
-    features = np.empty((TILES_PER_IMAGE, N_FEATURES), dtype=np.float64)
-    for i, j, tile_gray, tile_rgb in iter_tiles(image_rgb, image_gray):
-        features[i * GRID_SIZE + j] = tile_feature_vector(tile_gray, tile_rgb)
-    return features
+    return features_from_arrays(image_rgb, image_gray)
 
 
 @dataclass
@@ -41,16 +74,79 @@ class ExtractionReport:
     n_images_ok: int = 0
     failed_images: list[str] = field(default_factory=list)
     wall_seconds: float = 0.0
+    #: main thread time spent waiting for load (decode + resize). Without
+    #: prefetch this is the whole load time; with prefetch it is only the part
+    #: that was not hidden behind compute.
+    load_wait_seconds: float = 0.0
+    compute_seconds: float = 0.0
+    cache_hits: int = 0
+    cache_misses: int = 0
 
     @property
     def images_per_second(self) -> float:
         return self.n_images_ok / self.wall_seconds if self.wall_seconds > 0 else 0.0
 
 
+@dataclass
+class _Loaded:
+    """Result of the load step: cached features, or arrays still to compute."""
+
+    features: np.ndarray | None = None
+    arrays: tuple[np.ndarray, np.ndarray] | None = None
+    cache_key: str | None = None
+
+
+def _load(path: Path, cache: FeatureCache | None) -> _Loaded:
+    if cache is None:
+        return _Loaded(arrays=preprocess(load_rgb(path)))  # unchanged baseline path
+    try:
+        data = path.read_bytes()
+    except OSError as exc:
+        raise ImageReadError(f"Cannot read image {path}: {exc}") from exc
+    key = cache.key(data)
+    cached = cache.get(key)
+    if cached is not None:
+        return _Loaded(features=cached, cache_key=key)
+    return _Loaded(arrays=preprocess(decode_rgb(data, path)), cache_key=key)
+
+
+def _loads_in_order(
+    paths: Sequence[Path], load: Callable[[Path], _Loaded], prefetch: int
+) -> Iterator[tuple[Path, Callable[[], _Loaded]]]:
+    """Yield ``(path, get)`` in input order; ``get()`` returns (or raises) the load result.
+
+    prefetch = 0: ``get`` loads synchronously (baseline). prefetch = N: up to N
+    loads run ahead in a thread pool; the window slides by one per image, so
+    at most N + 1 decoded images are in memory (~15 MB each).
+    """
+    if prefetch <= 0:
+        for path in paths:
+            yield path, (lambda p=path: load(p))
+        return
+    with ThreadPoolExecutor(max_workers=prefetch, thread_name_prefix="prefetch") as pool:
+        upcoming = iter(paths)
+        window = deque((p, pool.submit(load, p)) for p in itertools.islice(upcoming, prefetch))
+        while window:
+            path, future = window.popleft()
+            nxt = next(upcoming, None)
+            if nxt is not None:
+                window.append((nxt, pool.submit(load, nxt)))
+            yield path, future.result
+
+
 def extract_dataset(
-    image_paths: Sequence[Path], *, progress_every: int = 10
+    image_paths: Sequence[Path],
+    *,
+    progress_every: int = 10,
+    compute: ComputeFn = features_from_arrays,
+    prefetch: int = 0,
+    cache: FeatureCache | None = None,
 ) -> tuple[pd.DataFrame, ExtractionReport]:
-    """Extract features of all images **serially** (baseline backend).
+    """Extract features of all images (output order = input order).
+
+    ``compute`` is the per-image descriptor step: the Python baseline by
+    default, or the C++/OpenMP backend (``cpp_backend.features_from_arrays``).
+    ``prefetch`` / ``cache``: see the module docstring (0 / None = baseline).
 
     Returns a table with columns ``image, tile_i, tile_j, x_hog_0, ...``.
     Unreadable images are skipped and listed in the report (Sem-1 behaviour:
@@ -61,14 +157,33 @@ def extract_dataset(
     names: list[str] = []
     start = time.perf_counter()
 
-    for index, path in enumerate(image_paths, start=1):
+    def load(path: Path) -> _Loaded:
+        return _load(path, cache)
+
+    for index, (path, get) in enumerate(_loads_in_order(image_paths, load, prefetch), start=1):
+        t0 = time.perf_counter()
         try:
-            blocks.append(extract_image_features(path))
-            names.append(path.name)
+            loaded = get()
         except ImageReadError as exc:
             logger.warning("Skipping image: %s", exc)
             report.failed_images.append(path.name)
             continue
+        finally:
+            report.load_wait_seconds += time.perf_counter() - t0
+
+        if loaded.features is not None:
+            report.cache_hits += 1
+            features = loaded.features
+        else:
+            t1 = time.perf_counter()
+            features = compute(*loaded.arrays)
+            report.compute_seconds += time.perf_counter() - t1
+            if cache is not None:
+                report.cache_misses += 1
+                cache.put(loaded.cache_key, features)
+        blocks.append(features)
+        names.append(path.name)
+
         if progress_every and (index % progress_every == 0 or index == len(image_paths)):
             elapsed = time.perf_counter() - start
             logger.info(

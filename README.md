@@ -18,7 +18,51 @@ keeping model quality the same.
 * **Data freeze:** `data/manifest.json` stores a SHA-256 hash for every image, and `verify-data` detects drift.
 * **Observability built in:** every command writes `results/runs/<id>/run.json` with per-stage wall time, CPU time, peak RSS, environment and config.
 * **HPC toolkit** in [`tools/`](tools/README.md): profilers, resource monitor, benchmark runner, scaling analysis, MPI checks.
-* **Tests:** 30 pytest tests, including a synthetic end-to-end run.
+* **C++/OpenMP feature backend** in [`cpp/`](cpp/README.md): same features as Python (verified), 2-3x faster
+  extraction; build with `cpp\build.bat`, switch with `-o features.backend=cpp` or `run.bat smoke --cpp`.
+* **Binary feature storage (E1b):** `-o features.storage=npz` stores the feature tables as `.npz` instead of CSV
+  (much faster write/read, bit-exact). The submission grid stays CSV.
+* **Prefetch + feature cache (E1d):** `-o features.prefetch=2` decodes/resizes the next images in background
+  threads; `-o features.cache=true` reuses per-image features across runs (`data/cache/`). Both off by default.
+* **Optimised presets:** `configs/experiments/smoke_optimised.yaml` (225 + 56 augmented images),
+  `augmented_optimised.yaml` (full augmented set) and `optimised.yaml` (raw set) turn on every adopted optimisation
+  (C++ backend, .npz, prefetch, parallel RFE trees) with the same model settings as their baselines.
+* **Full benchmark on any laptop:** `.\tools\benchmarking\full_comparison.ps1 -Label <machine>`.
+* **Tests:** 30 pytest tests, including a synthetic end-to-end run (+ tests for the C++ backend, storage,
+  prefetch/cache).
+
+## One-click runner with optimisation flags (Windows)
+
+`run.bat <mode> [flags]`. The mode picks the images, and the flags pick which optimisations are on.
+
+| Mode | Images | Config |
+|---|---|---|
+| `smoke` | 225 train + 56 test augmented (~10 min baseline) | `configs/smoke.yaml` |
+| `all` | 2,282 train + 576 test augmented (~3 h baseline) | `configs/experiments/augmented_baseline.yaml` |
+| `full` | 326 train + 64 test original Sem-1 images | `configs/default.yaml` |
+
+| Flag | Optimisation |
+|---|---|
+| *(none)* | unoptimised Python baseline |
+| `--cpp` | C++/OpenMP feature extraction |
+| `--npz` | binary `.npz` feature tables instead of CSV |
+| `--prefetch` | load + resize the next 2 images in background threads |
+| `--opt` | shortcut for `--cpp --npz --prefetch` |
+| `--rfe` | feature-selection (RFE) forest on all cores |
+| `--cache` | reuse per-image features across runs (development only, not for timings) |
+| `--dry-run` | print the pipeline command and stop |
+
+```bat
+run.bat smoke            :: 1. Python baseline
+run.bat smoke --cpp      :: 2. C++/OpenMP feature extraction only
+run.bat smoke --opt      :: 3. C++/OpenMP + binary storage + prefetch
+run.bat all --opt        :: any of the above on the full augmented set
+run.bat smoke --opt train,predict -o training.cv_n_jobs=1   :: some stages, extra overrides
+```
+
+Each combination writes to its own folders (`results/<mode>_<flags>/`, e.g. `results/smoke_cpp_npz_prefetch/`),
+so runs never overwrite each other. The stage timings are in `results/<tag>/runs/<run_id>/run.json`.
+Step-by-step instructions, timing hygiene and troubleshooting: [docs/RUNBOOK.md](docs/RUNBOOK.md).
 
 ## Quick start (Windows PowerShell)
 
@@ -33,7 +77,7 @@ cricket-detector prepare-data `
     --test-source  <path-to-sem1>\group_03\input\test_images
 cricket-detector verify-data
 
-# 3. Run everything (about 10-20 min on a laptop; configs/smoke.yaml takes about 2 min)
+# 3. Run everything (about 10-20 min on a laptop; configs/smoke.yaml (225 + 56 augmented images) takes about 10 min)
 cricket-detector run-all
 ```
 

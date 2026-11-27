@@ -39,3 +39,7 @@ DEFAULT_IMAGE_EXTENSIONS: tuple[str, ...] = (".png", ".jpg", ".jpeg", ".webp")
 
 #: Split names understood by the CLI and the human label used in the grid CSV.
 SPLITS: dict[str, str] = {"train": "Train", "test": "Test"}
+
+#: Storage formats of the large tables (features.storage) and their file suffix.
+#: csv = Sem-1 baseline; npz = binary NumPy zip (HPC improvement E1b).
+TABLE_SUFFIXES: dict[str, str] = {"csv": ".csv", "npz": ".npz"}
