@@ -111,9 +111,19 @@ class TrainingConfig:
     test_size: float = 0.2
     cv_folds: int = 5
     cv_scoring: str = "f1_weighted"
-    cv_n_jobs: int | None = -1  # HPC knob (E3/E4)
+    cv_n_jobs: int | None = -1  # HPC knob (P7: nested parallelism study)
     use_pca: bool = True
     pca_variance: float = 0.95
+    # [HPC P5] Baseline (true): every CV fold of SVC(probability=True) also runs libsvm's
+    # internal 5-fold Platt calibration, although CV only calls predict(). false = CV
+    # fits use probability=False; the final model keeps probability=True.
+    cv_svc_calibration: bool = True
+    # [HPC P6] false = one cross_val_score per model, one after the other (baseline).
+    # true = one flat task list of (model x fold) fits in a single pool (OpenMP sections).
+    cv_flat: bool = False
+    # [HPC P5b] false = refit every candidate model on the full split (baseline).
+    # true = refit only the CV winner; the losers' final fits were never used.
+    refit_only_best: bool = False
     feature_selection: FeatureSelectionConfig = field(default_factory=FeatureSelectionConfig)
     sampling: SamplingConfig = field(default_factory=SamplingConfig)
     models: ModelsConfig = field(default_factory=ModelsConfig)
@@ -123,6 +133,39 @@ class TrainingConfig:
 class InferenceConfig:
     apply_margin_rule: bool = True
     min_confidence_margin: float = 0.45  # top1 - top2 <= margin -> Background (Sem-1 rule)
+    # [HPC I1] offline batch inference = shard + parallel tasks. 1 = serial (baseline).
+    # -1 = one thread per logical CPU. libsvm releases the GIL, so threads share one model.
+    n_jobs: int | None = 1
+    block_size: int = 4096  # tiles per task (granularity of the shards)
+
+
+@dataclass
+class ExecutionConfig:
+    """[HPC P1/P2/P3/S5, M1/M2] How feature extraction is executed."""
+
+    backend: str = "serial"  # serial (baseline) | process (P1) | mpi (M1)
+    workers: int | None = None  # process backend: None/-1 = physical cores
+    schedule: str = "dynamic"  # static | dynamic | guided   (OpenMP schedule clause)
+    chunksize: int = 1  # images per task for dynamic; minimum chunk for guided
+    shared_memory: bool = True  # P2: workers write rows into one shared buffer
+    inner_threads: int | None = 1  # P3: OpenCV/BLAS threads per worker (None = library default)
+    mpi_gather: str = "gatherv"  # M2: gatherv (contiguous buffers) | pickle (lowercase gather)
+
+
+@dataclass
+class StorageConfig:
+    """[HPC S3/S4] How the feature matrix is stored between stages."""
+
+    format: str = "csv"  # csv (baseline text) | npy (binary, memory-mapped)
+    dtype: str = "float64"  # npy only: float64 | float32 (precision as a lever)
+
+
+@dataclass
+class FeaturesConfig:
+    """[HPC S1/S2] Serial-code optimisations of the descriptors (results bit-identical)."""
+
+    lean: bool = False  # S1: hoist invariants (Gabor kernels, uint8, HSV once per image)
+    contiguous_tiles: bool = False  # S2: copy each tile into a contiguous block first
 
 
 @dataclass
@@ -145,6 +188,9 @@ class AppConfig:
     random_state: int = 42
     paths: PathsConfig = field(default_factory=PathsConfig)
     data: DataConfig = field(default_factory=DataConfig)
+    features: FeaturesConfig = field(default_factory=FeaturesConfig)
+    execution: ExecutionConfig = field(default_factory=ExecutionConfig)
+    storage: StorageConfig = field(default_factory=StorageConfig)
     training: TrainingConfig = field(default_factory=TrainingConfig)
     inference: InferenceConfig = field(default_factory=InferenceConfig)
     marker: MarkerConfig = field(default_factory=MarkerConfig)
@@ -155,10 +201,18 @@ class AppConfig:
 
     # ------------------------------------------------------------ derived paths
     def features_file(self, split: str) -> Path:
-        return self.paths.processed / f"features_{split}.csv"
+        # [HPC S4] csv: one text file with metadata + 3,290 feature columns (baseline).
+        # npy: the matrix as raw binary (features_<split>.npy) + a small
+        # features_<split>.meta.csv sidecar with image / tile_i / tile_j.
+        suffix = "npy" if self.storage.format == "npy" else "csv"
+        return self.paths.processed / f"features_{split}.{suffix}"
 
     @property
     def labelled_train_file(self) -> Path:
+        # [HPC S4] With npy storage the label stage writes labels + row numbers only
+        # (train_labeled.meta.csv); the 549 MB matrix is never rewritten.
+        if self.storage.format == "npy":
+            return self.paths.processed / "train_labeled.meta.csv"
         return self.paths.processed / "train_labeled.csv"
 
     @property
@@ -212,11 +266,28 @@ class AppConfig:
              "inference.min_confidence_margin must be in [0, 1]"),
             (all(s in SPLITS for s in self.marker.splits), f"marker.splits must be in {list(SPLITS)}"),
             (0 <= self.marker.alpha <= 255, "marker.alpha must be in [0, 255]"),
+            (self.execution.backend in {"serial", "process", "mpi"},
+             "execution.backend must be serial|process|mpi"),
+            (self.execution.schedule in {"static", "dynamic", "guided"},
+             "execution.schedule must be static|dynamic|guided"),
+            (self.execution.chunksize >= 1, "execution.chunksize must be >= 1"),
+            (self.execution.workers is None or self.execution.workers == -1
+             or self.execution.workers >= 1, "execution.workers must be null, -1 or >= 1"),
+            (self.execution.inner_threads is None or self.execution.inner_threads >= 1,
+             "execution.inner_threads must be null or >= 1"),
+            (self.execution.mpi_gather in {"gatherv", "pickle"},
+             "execution.mpi_gather must be gatherv|pickle"),
+            (self.storage.format in {"csv", "npy"}, "storage.format must be csv|npy"),
+            (self.storage.dtype in {"float64", "float32"}, "storage.dtype must be float64|float32"),
+            (self.storage.format == "npy" or self.storage.dtype == "float64",
+             "storage.dtype=float32 requires storage.format=npy"),
+            (self.inference.block_size >= 1, "inference.block_size must be >= 1"),
         ]
         for n_jobs_name, n_jobs in (
             ("training.cv_n_jobs", t.cv_n_jobs),
             ("training.feature_selection.rfe_n_jobs", fs.rfe_n_jobs),
             ("training.models.random_forest.n_jobs", t.models.random_forest.n_jobs),
+            ("inference.n_jobs", self.inference.n_jobs),
         ):
             checks.append((n_jobs != 0, f"{n_jobs_name} must not be 0 (use null, -1 or >= 1)"))
         for ok, message in checks:

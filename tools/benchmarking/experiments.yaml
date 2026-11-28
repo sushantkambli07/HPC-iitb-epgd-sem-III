@@ -1,91 +1,167 @@
-# Experiment catalogue (see docs/hpc/HPC_IMPROVEMENTS.md for the rationale of each).
-#   status: ready                -> runnable today with: run_benchmark.py --catalog <ID>
-#   status: needs-implementation -> requires the code change described in HPC_IMPROVEMENTS.md
-# Sweep syntax: "config.key=v1,v2" or "env:VAR=v1,v2". Multiple sweeps = cartesian product.
+# Experiment catalogue. IDs follow docs/hpc/HPC_OPTIMIZATION_PLAN.md (S = serial, P = parallel,
+# M = MPI, I = inference, A = analysis). Concepts per item: docs/hpc/HPC_CONCEPTS_IN_CODE.md.
+#
+#   python tools/benchmarking/run_benchmark.py --catalog <ID>
+#
+# Every entry is 1 warm-up + `repeats` measured runs, sweep points interleaved (plan §9.2).
+# Sweep syntax: "config.key=v1,v2" or "env:VAR=v1,v2". Several sweeps = cartesian product.
+# Optional keys: config (YAML file), overrides (fixed -o values).
+#
+# Single-item experiments start from the BASELINE and switch on one item, so each row of the
+# ladder (plan §9.3) measures exactly one change. Remember the gate:
+#   python tools/analysis/check_gate.py --before-... --after-...
 
 experiments:
-  E0:
-    title: Baseline time-to-solution (serial extraction, CSV I/O, Sem-1 training settings)
+  # ------------------------------------------------------------------ baselines
+  B0:
+    title: Baseline time-to-solution (serial, CSV, Sem-1 training settings)
     status: ready
     command: run-all
     repeats: 3
 
-  E0-scale:
-    title: Baseline cost vs dataset size (how does time grow with N images?)
+  F:
+    title: Optimised configuration (configs/hpc.yaml) - run right after B0 in the same session
+    status: ready
+    command: run-all
+    config: configs/hpc.yaml
+    repeats: 3
+
+  A7:
+    title: Problem-size scaling - which stage dominates as N grows (fit exponents per stage)
     status: ready
     command: run-all --stages extract,label,train
     sweep: ["data.train_subset=40,80,160,326"]
     repeats: 2
 
-  E1a:
-    title: Contiguous float32 feature matrix (memory layout)
-    status: needs-implementation
-    notes: add a float32 option to extract/label/train - HPC_IMPROVEMENTS.md E1a
-
-  E1b:
-    title: Binary feature storage (.npy / Parquet) instead of CSV
-    status: needs-implementation
-    notes: add storage.format to config + data/io.py - HPC_IMPROVEMENTS.md E1b
-
-  E1c:
-    title: Remove repeated work in descriptors (hoist Gabor kernels, single uint8 conversion)
-    status: needs-implementation
-    notes: features/descriptors.py - HPC_IMPROVEMENTS.md E1c
-
-  E2:
-    title: Shared-memory parallel feature extraction (process pool) - worker / schedule sweep
-    status: needs-implementation
-    notes: add execution.backend=process + execution.workers - HPC_IMPROVEMENTS.md E2
-
-  E3a:
-    title: Parallel RandomForest inside RFE (trees in parallel)
+  # ------------------------------------------------------------------ Phase 1 (serial)
+  S1:
+    title: Hoist loop invariants in the descriptors (Gabor kernels, uint8, HSV once per image)
     status: ready
-    command: train
-    sweep: ["training.feature_selection.rfe_n_jobs=1,2,4,8,12"]
+    command: extract
+    sweep: ["features.lean=false,true"]
 
-  E3b:
-    title: SVC kernel cache size (memory hierarchy lever)
+  S2:
+    title: Contiguous tiles (cache locality) - predicted < 5 % (L1D miss 2.5 %)
+    status: ready
+    command: extract
+    overrides: ["features.lean=true"]
+    sweep: ["features.contiguous_tiles=false,true"]
+
+  S3:
+    title: float32 feature storage (precision as a lever) - F1 gated
+    status: ready
+    command: run-all --stages label,train,predict
+    overrides: ["storage.format=npy"]
+    sweep: ["storage.dtype=float64,float32"]
+    notes: needs features_*.npy from one `extract -o storage.format=npy` run first
+
+  S4:
+    title: Binary .npy storage instead of CSV text (remove the I/O-bound work)
+    status: ready
+    command: run-all
+    sweep: ["storage.format=csv,npy"]
+
+  S5:
+    title: Pool start-up cost c(p) vs workers (read extract.pool_start.pool_start_s)
+    status: ready
+    command: extract --split test
+    overrides: ["execution.backend=process", "data.test_subset=12"]
+    sweep: ["execution.workers=1,2,4,6,8,12"]
+
+  S6:
+    title: SVC kernel cache size (memory hierarchy) - watch peak RSS
     status: ready
     command: train
     sweep: ["training.models.svc.cache_size=200,500,1000,2000"]
 
-  E3c-cost:
-    title: Cost of probability=True (internal Platt CV) - measurement only
+  # ------------------------------------------------------------------ Phase 2 (one node)
+  P1:
+    title: Process pool over images - strong scaling + schedule study (A1, F3-F7)
+    status: ready
+    command: extract
+    overrides: ["execution.backend=process", "features.lean=true"]
+    sweep: ["execution.workers=1,2,3,4,6,8,10,12", "execution.schedule=static,dynamic,guided"]
+    repeats: 2
+
+  P1-chunk:
+    title: Chunk size (autotuning) at the best worker count
+    status: ready
+    command: extract
+    overrides: ["execution.backend=process", "execution.workers=6", "features.lean=true"]
+    sweep: ["execution.schedule=dynamic,guided", "execution.chunksize=1,4,16"]
+
+  P2:
+    title: Shared-memory output vs pickled results (parent CPU, peak RSS)
+    status: ready
+    command: extract
+    overrides: ["execution.backend=process", "execution.workers=6"]
+    sweep: ["execution.shared_memory=false,true"]
+
+  P3:
+    title: Inner thread limits (oversubscription) at p = 6 and 12
+    status: ready
+    command: extract
+    overrides: ["execution.backend=process"]
+    sweep: ["execution.workers=6,12", "execution.inner_threads=null,1"]
+
+  P4:
+    title: Parallel trees inside each RFE step (loop-carried dependency)
     status: ready
     command: train
-    sweep: ["training.models.svc.probability=true,false"]
-    notes: probability=false disables the margin rule at inference; the real fix (probability
-      only for the final refit) is E3c in HPC_IMPROVEMENTS.md
+    sweep: ["training.feature_selection.rfe_n_jobs=1,2,4,6,8,12"]
 
-  E3d:
-    title: BLAS / OpenMP thread count (PCA, SVD, distance kernels)
+  P5:
+    title: SVC calibration only for the final model (identical CV scores)
     status: ready
     command: train
-    sweep: ["env:OMP_NUM_THREADS=1,2,4,8,12"]
+    sweep: ["training.cv_svc_calibration=true,false"]
 
-  E4:
-    title: Nested parallelism / oversubscription (outer CV jobs x inner RF threads)
+  P6:
+    title: Flat (model x fold) CV task list vs two sequential CV runs
+    status: ready
+    command: train
+    overrides: ["training.cv_svc_calibration=false"]
+    sweep: ["training.cv_flat=false,true"]
+
+  P7:
+    title: Nested parallelism grid (outer CV jobs x inner RF threads)
     status: ready
     command: train
     sweep: ["training.cv_n_jobs=1,2,5", "training.models.random_forest.n_jobs=1,2,6,12"]
     repeats: 2
 
-  E6a:
-    title: MPI distributed feature extraction (mpi4py scatter/gather)
-    status: needs-implementation
-    notes: HPC_IMPROVEMENTS.md E6a
+  BLAS:
+    title: BLAS / OpenMP thread count (PCA, SVD, distance kernels)
+    status: ready
+    command: train
+    sweep: ["env:OMP_NUM_THREADS=1,2,4,8,12"]
 
-  E6b:
-    title: MPI distributed hyper-parameter search (params x folds task list)
+  # ------------------------------------------------------------------ Phase 3 (MPI)
+  M1:
+    title: MPI extraction (Bcast, cyclic split, Gatherv, Reduce MAX/MIN)
     status: needs-implementation
-    notes: HPC_IMPROVEMENTS.md E6b
+    notes: code is in features/mpi_backend.py; needs an MPI runtime and an mpiexec launcher
+      (run_benchmark.py does not launch mpiexec). Run by hand -
+      mpiexec -n P python -m cricket_detector extract -c configs/hpc.yaml -o execution.backend=mpi
 
-  E7:
-    title: Strong / weak scaling study of the best extraction backend
-    status: needs-implementation
-    notes: needs E2 or E6a; weak scaling uses data.train_subset = 32 x workers
+  # ------------------------------------------------------------------ Phase 4 (inference)
+  I1:
+    title: Block-parallel inference (threads) - throughput vs workers
+    status: ready
+    command: predict
+    sweep: ["inference.n_jobs=1,2,4,6,12"]
 
-  E8:
-    title: Inference throughput and latency (images/min, p50/p99)
+  I1-block:
+    title: Block size (granularity) at 6 threads
+    status: ready
+    command: predict
+    overrides: ["inference.n_jobs=6"]
+    sweep: ["inference.block_size=512,2048,8192"]
+
+  # ------------------------------------------------------------------ Phase 5 (analysis)
+  A2:
+    title: Weak scaling (Gustafson) - 32 images per worker
     status: needs-implementation
-    notes: HPC_IMPROVEMENTS.md E8
+    notes: needs paired sweep points (workers=p with train_subset=32p); run one point per call -
+      run_benchmark.py --experiment A2 --command "extract --split train"
+      -o execution.backend=process -o execution.workers=4 -o data.train_subset=128

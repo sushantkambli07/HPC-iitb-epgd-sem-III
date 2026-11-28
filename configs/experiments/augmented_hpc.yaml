@@ -1,0 +1,19 @@
+# Optimised pipeline (configs/hpc.yaml) on the augmented data: 2,282 train + 576 test.
+# Pair it with augmented_baseline.yaml (B0-aug vs F-aug, plan §9.1), run both in the same session.
+#   cricket-detector run-all -c configs/experiments/augmented_hpc.yaml
+extends: ../hpc.yaml
+
+paths:
+  root: ../..
+  train_images: data/augmented/train
+  annotations: data/augmented/annotations
+  test_images: data/augmented/test
+  processed: data/processed/augmented_hpc
+  artifacts: artifacts/augmented_hpc
+  results: results/augmented_hpc
+
+# S6 note: hpc.yaml's cache_size of 1,000 MB is kept on purpose. A kernel row is now
+# 64,000 x 4 B = 250 KB, so 2,000 MB would hold twice as many rows (~8,000), but the cache
+# is per process: 5 parallel CV folds x 2 GB = 10 GB on a 15.3 GB laptop whose baseline
+# already peaks at 8 GB. Sweep it with -o training.models.svc.cache_size=2000 and the
+# resource monitor running (plan §12, memory risk).

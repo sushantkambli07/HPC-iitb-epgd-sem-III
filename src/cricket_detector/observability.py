@@ -34,7 +34,7 @@ from typing import Any
 
 import psutil
 
-from cricket_detector import __version__
+from cricket_detector import __version__, progress
 
 LOGGER_NAME = "cricket_detector"
 _LOG_FORMAT = "%(asctime)s | %(levelname)-7s | %(name)s | %(message)s"
@@ -65,6 +65,13 @@ def setup_logging(level: str = "INFO", log_file: Path | None = None) -> None:
         file_handler = logging.FileHandler(log_file, encoding="utf-8")
         file_handler.setFormatter(logging.Formatter(_LOG_FORMAT))
         logger.addHandler(file_handler)
+
+
+def attach_status_line(line: progress.StatusLine) -> None:
+    """Route console log lines through ``line`` so they print above the live status line."""
+    for handler in logging.getLogger(LOGGER_NAME).handlers:
+        if type(handler) is logging.StreamHandler and handler.stream is line.stream:
+            handler.setStream(line)  # type: ignore[arg-type]
 
 
 def add_log_file(log_file: Path) -> None:
@@ -169,6 +176,7 @@ class RunRecorder:
         record: dict[str, Any] = {"name": name, **attributes}
         logger = logging.getLogger(LOGGER_NAME)
         logger.info("Stage %s: started", name)
+        progress.stage_enter(name)  # live status line (no-op unless the CLI enabled it)
         wall0, cpu0 = time.perf_counter(), time.process_time()
         status = "success"
         try:
@@ -183,6 +191,7 @@ class RunRecorder:
             record["rss_mb"] = _mb(self._process.memory_info().rss)
             record["peak_rss_mb"] = peak_rss_mb()
             self.stages.append(record)
+            progress.stage_exit(name)
             logger.info("Stage %s: %s in %.2f s", name, status, record["wall_s"])
 
     def finalize(self, status: str, error: str | None = None) -> Path | None:

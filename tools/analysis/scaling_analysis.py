@@ -16,9 +16,9 @@ an e(p) that GROWS with p means parallel overhead (process start-up, pickling,
 communication, load imbalance, oversubscription) is the limiter.
 
 Usage:
-    python tools/analysis/scaling_analysis.py --experiment E3a --stage train.selection \
+    python tools/analysis/scaling_analysis.py --experiment P4 --stage train.selection \
         --param training.feature_selection.rfe_n_jobs --workers --plot
-    python tools/analysis/scaling_analysis.py --experiment E0 --stage TOTAL
+    python tools/analysis/scaling_analysis.py --experiment B0 --stage TOTAL
 Outputs: results/analysis/<experiment>_<stage>.{csv,md,png}
 """
 

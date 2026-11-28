@@ -29,8 +29,19 @@ def build_candidate_models(cfg: ModelsConfig, random_state: int) -> dict[str, Cl
             kernel=svc.kernel,
             C=svc.C,
             gamma=svc.gamma,
+            # Needed by the margin rule at inference. The cost of the hidden calibration
+            # inside CV is removed by P5 (trainer._estimator_for_cv).
             probability=svc.probability,
             class_weight=svc.class_weight,
+            # [HPC S6] Memory hierarchy: a cache trades memory for recomputation [FUND].
+            # libsvm's SMO solver keeps needing kernel rows K(x_i, .), each costing
+            # n x d multiply-adds. Cached rows are reused; evicted rows are recomputed.
+            # One row holds n float32 values: ~36 KB on the original data, so 200 MB holds
+            # most rows; ~250 KB on the augmented data, so 200 MB holds only ~800 of ~64,000
+            # rows (~1 %): a working set far larger than the cache. Raising cache_size
+            # does not change the model, only how often values are recomputed. The cache
+            # is per process, so the size must be chosen together with cv_n_jobs, as 5
+            # parallel folds x cache_size must fit in RAM.
             cache_size=svc.cache_size,
             random_state=random_state,
         )

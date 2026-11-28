@@ -1,0 +1,55 @@
+# =============================================================================
+# Optimised configuration ("F" in docs/hpc/HPC_OPTIMIZATION_PLAN.md §9.1).
+#
+#   cricket-detector run-all                     # B0: baseline (configs/default.yaml)
+#   cricket-detector run-all -c configs/hpc.yaml # F:  everything below switched on
+#
+# Every key is one plan item; switch single items back to measure them one at a time
+# (the ladder of plan §9.3), e.g.  -o storage.format=csv
+# Concepts and profiling evidence per item: docs/hpc/HPC_CONCEPTS_IN_CODE.md
+#
+# Values marked "sweep" are starting points chosen from the hardware facts
+# (6 cores / 12 threads). Confirm them with the sweeps in tools/benchmarking/experiments.yaml
+# and update this file with the measured best.
+# =============================================================================
+extends: default.yaml
+
+paths:                              # keep "after" outputs apart from the baseline
+  processed: data/processed/hpc
+  artifacts: artifacts/hpc
+  results: results/hpc
+
+# ---- Phase 1: lean serial code ---------------------------------------------
+features:
+  lean: true                        # S1 hoist loop invariants (bit-identical)
+  contiguous_tiles: false           # S2 predicted < 5 % (L1D miss 2.5 %): measure with -o features.contiguous_tiles=true
+
+storage:
+  format: npy                       # S4 binary storage instead of 1.2 GB of CSV text
+  dtype: float64                    # S3 float32 is gated on F1: try -o storage.dtype=float32
+
+# ---- Phase 2: shared-memory parallelism ------------------------------------
+execution:
+  backend: process                  # P1 process pool over images (GIL -> processes)
+  workers: 6                        # sweep: p = physical cores; SMT (7-12) adds little
+  schedule: dynamic                 # sweep: heterogeneous Zen 5 / Zen 5c cores -> dynamic
+  chunksize: 2                      # sweep: 326 images / 6 workers; small chunks balance well
+  shared_memory: true               # P2 shared output matrix
+  inner_threads: 1                  # P3 no nested oversubscription
+
+training:
+  cv_n_jobs: 5                      # P7: one worker per fold
+  cv_svc_calibration: false         # P5 identical CV scores, ~4x cheaper SVC CV
+  cv_flat: true                     # P6 one (model x fold) task list
+  refit_only_best: true             # P5b the losing model's final fit was never used
+  feature_selection:
+    rfe_n_jobs: 6                   # P4 parallel trees inside each RFE step (sweep 1..12)
+  models:
+    random_forest:
+      n_jobs: 2                     # P7: 5 CV workers x 2 threads ~ 10 of 12 hardware threads
+    svc:
+      cache_size: 1000              # S6 MB per process; x5 parallel folds = 5 GB worst case
+
+inference:
+  n_jobs: 6                         # I1 block-parallel predict (threads share one model)
+  block_size: 4096

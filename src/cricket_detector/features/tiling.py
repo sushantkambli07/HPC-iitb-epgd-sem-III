@@ -38,19 +38,40 @@ def preprocess(image_rgb: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     return resized, gray
 
 
+def tile_slices(
+    shape: tuple[int, ...], grid_size: int = GRID_SIZE
+) -> Iterator[tuple[int, int, slice, slice]]:
+    """Yield ``(tile_i, tile_j, rows, cols)`` of the 8x8 grid in row-major order."""
+    height, width = shape[:2]
+    tile_h = height // grid_size
+    tile_w = width // grid_size
+    for i in range(grid_size):
+        for j in range(grid_size):
+            yield (i, j, slice(i * tile_h, (i + 1) * tile_h),
+                   slice(j * tile_w, (j + 1) * tile_w))
+
+
 def iter_tiles(
-    image_rgb: np.ndarray, image_gray: np.ndarray, grid_size: int = GRID_SIZE
+    image_rgb: np.ndarray, image_gray: np.ndarray, grid_size: int = GRID_SIZE,
+    *, contiguous: bool = False,
 ) -> Iterator[tuple[int, int, np.ndarray, np.ndarray]]:
     """Yield ``(tile_i, tile_j, tile_gray, tile_rgb)`` in row-major order.
 
     ``tile_i`` is the row (top -> bottom), ``tile_j`` the column (left -> right),
     matching the (row, column) convention of the annotation tool.
+
+    Memory layout [HPC S2, FUND memory hierarchy, lecture ``cache_locality.c``]:
+    the baseline yields *views*. A 100 x 75 gray tile is 100 rows of 600 B that lie
+    4,800 B apart in the 800 x 600 image (14,400 B for RGB), so every row starts a new
+    cache line run. That is strided, not unit-stride, access. With
+    ``contiguous=True`` each tile is copied once into its own dense block (60 KB gray +
+    180 KB RGB, small enough for the 1 MB L2), and all 7 descriptors then read
+    unit-stride memory. The values are identical. Profiling (L1D miss 2.5 %) predicts
+    only a small gain, and S2 measures it.
     """
-    height, width = image_gray.shape
-    tile_h = height // grid_size
-    tile_w = width // grid_size
-    for i in range(grid_size):
-        for j in range(grid_size):
-            y0, y1 = i * tile_h, (i + 1) * tile_h
-            x0, x1 = j * tile_w, (j + 1) * tile_w
-            yield i, j, image_gray[y0:y1, x0:x1], image_rgb[y0:y1, x0:x1]
+    for i, j, rows, cols in tile_slices(image_gray.shape, grid_size):
+        tile_gray, tile_rgb = image_gray[rows, cols], image_rgb[rows, cols]
+        if contiguous:
+            tile_gray = np.ascontiguousarray(tile_gray)
+            tile_rgb = np.ascontiguousarray(tile_rgb)
+        yield i, j, tile_gray, tile_rgb

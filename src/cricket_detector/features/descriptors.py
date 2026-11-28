@@ -20,10 +20,25 @@ stats         7   mean, std, median, p25, p75, min, max of gray levels
 gabor        16   mean/std of 8 Gabor responses (4 orientations x 2 freqs)
 =========  =====  ==========================================================
 
-HPC note: known baseline inefficiencies (the same uint8 tile is recomputed in
-four functions, Gabor kernels are rebuilt for every tile) are intentionally
-left in place. They are documented in ``docs/hpc/HPC_IMPROVEMENTS.md`` (E1c)
-so their effect can be measured.
+HPC notes (IDs refer to docs/hpc/HPC_OPTIMIZATION_PLAN.md; concepts are explained in
+docs/hpc/HPC_CONCEPTS_IN_CODE.md):
+
+* **Baseline path** (:func:`tile_feature_vector`) is kept exactly as in Sem-1, redundant
+  work included. The same uint8 tile is recomputed in four descriptors. The 8 Gabor
+  kernels are rebuilt for every tile, which is about 200,000 identical kernels per run.
+  ``rgb2hsv`` runs once per tile. This is the "before" of experiment S1.
+* **Lean path** (:func:`tile_feature_vector_lean`, ``features.lean: true``) is
+  **S1: hoist loop invariants, remove redundant work** [OMP optimisation checklist].
+  The kernels are built once per process. uint8 and HSV are computed once per *image* by
+  the caller and sliced per tile. Both conversions work pixel by pixel, so the slices are
+  bit-identical to the per-tile results (tested in tests/test_hpc.py).
+* Profiling predicted a small gain: kernel construction is 4.7 % of Gabor time and the
+  L1D miss rate is 2.5 % (PROFILING_RESULTS.md). S1 is kept as a *measured test of that
+  prediction*.
+
+Each descriptor is split into a public baseline function (``lbp_features`` and so on) and
+a private kernel that takes the already-converted input (``_lbp_from_uint8`` and so on).
+Both paths call the same kernels, so they cannot drift apart.
 """
 
 from __future__ import annotations
@@ -64,20 +79,25 @@ def _to_uint8(tile_gray: np.ndarray) -> np.ndarray:
     return (tile_gray * 255).astype(np.uint8)
 
 
-def hog_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> np.ndarray:
-    """Histogram of oriented gradients (shape/edge structure)."""
-    return hog(
-        tile_gray,
-        orientations=HOG_ORIENTATIONS,
-        pixels_per_cell=HOG_PIXELS_PER_CELL,
-        cells_per_block=HOG_CELLS_PER_BLOCK,
-        block_norm=HOG_BLOCK_NORM,
+def build_gabor_kernels() -> tuple[np.ndarray, ...]:
+    """The 8 Gabor kernels (4 orientations x 2 frequencies), in feature order."""
+    return tuple(
+        cv2.getGaborKernel(GABOR_KSIZE, GABOR_SIGMA, theta, 10 / frequency, GABOR_GAMMA,
+                           GABOR_PSI)
+        for theta in GABOR_THETAS
+        for frequency in GABOR_FREQUENCIES
     )
 
 
-def lbp_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> np.ndarray:
-    """Multi-scale uniform local binary pattern histograms (texture)."""
-    tile_uint8 = _to_uint8(tile_gray)
+# [HPC S1] Loop invariant hoisted out of the tile loop. The kernels are built ONCE per
+# process (at import, so once per pool worker) instead of 8 x 64 times per image. They
+# depend only on constants, so the lean path stays bit-identical to the baseline.
+GABOR_KERNELS: tuple[np.ndarray, ...] = build_gabor_kernels()
+
+
+# ----------------------------------------------------------------------- descriptor kernels
+# Private kernels: they take already-converted input and are shared by both paths.
+def _lbp_from_uint8(tile_uint8: np.ndarray) -> np.ndarray:
     histograms = []
     for points, radius in LBP_SCALES:
         lbp = local_binary_pattern(tile_uint8, P=points, R=radius, method="uniform")
@@ -88,10 +108,7 @@ def lbp_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> n
     return np.concatenate(histograms)
 
 
-def hsv_color_features(tile_gray: np.ndarray | None, tile_rgb: np.ndarray) -> np.ndarray:
-    """HSV histograms plus colour moments (ball / pitch separation)."""
-    tile_hsv = rgb2hsv(tile_rgb)
-
+def _hsv_from_hsv(tile_hsv: np.ndarray) -> np.ndarray:
     hist_h, _ = np.histogram(tile_hsv[:, :, 0], bins=HSV_BINS, range=(0, 1))
     hist_s, _ = np.histogram(tile_hsv[:, :, 1], bins=HSV_BINS, range=(0, 1))
     hist_v, _ = np.histogram(tile_hsv[:, :, 2], bins=HSV_BINS, range=(0, 1))
@@ -111,9 +128,7 @@ def hsv_color_features(tile_gray: np.ndarray | None, tile_rgb: np.ndarray) -> np
     return np.concatenate([hsv_hist, moments])
 
 
-def edge_density_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> np.ndarray:
-    """Canny edge density and Sobel gradient-direction histogram (bat / stump edges)."""
-    tile_uint8 = _to_uint8(tile_gray)
+def _edge_from_uint8(tile_uint8: np.ndarray) -> np.ndarray:
     edges = cv2.Canny(tile_uint8, CANNY_LOW, CANNY_HIGH)
     edge_density = np.sum(edges > 0) / edges.size
 
@@ -125,9 +140,7 @@ def edge_density_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = N
     return np.concatenate([[edge_density], edge_hist])
 
 
-def shape_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> np.ndarray:
-    """Contour statistics of the Otsu-thresholded tile (ball circularity etc.)."""
-    tile_uint8 = _to_uint8(tile_gray)
+def _shape_from_uint8(tile_uint8: np.ndarray) -> np.ndarray:
     _, thresh = cv2.threshold(tile_uint8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
 
@@ -145,6 +158,48 @@ def shape_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) ->
     return np.array(
         [len(contours), area / (thresh.size + _EPS), circularity, aspect_ratio, solidity]
     )
+
+
+def _gabor_from_uint8(tile_uint8: np.ndarray, kernels: tuple[np.ndarray, ...]) -> np.ndarray:
+    values: list[float] = []
+    for kernel in kernels:
+        # filter2D with a 21x21 kernel costs ~882 FLOP per output pixel. It is the most
+        # compute-intense kernel of the extractor (roofline study A4).
+        filtered = cv2.filter2D(tile_uint8, cv2.CV_64F, kernel)
+        values.extend([np.mean(filtered), np.std(filtered)])
+    return np.array(values)
+
+
+# ----------------------------------------------------------------- baseline descriptors
+def hog_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> np.ndarray:
+    """Histogram of oriented gradients (shape/edge structure)."""
+    return hog(
+        tile_gray,
+        orientations=HOG_ORIENTATIONS,
+        pixels_per_cell=HOG_PIXELS_PER_CELL,
+        cells_per_block=HOG_CELLS_PER_BLOCK,
+        block_norm=HOG_BLOCK_NORM,
+    )
+
+
+def lbp_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> np.ndarray:
+    """Multi-scale uniform local binary pattern histograms (texture)."""
+    return _lbp_from_uint8(_to_uint8(tile_gray))  # baseline: uint8 recomputed (1 of 4)
+
+
+def hsv_color_features(tile_gray: np.ndarray | None, tile_rgb: np.ndarray) -> np.ndarray:
+    """HSV histograms plus colour moments (ball / pitch separation)."""
+    return _hsv_from_hsv(rgb2hsv(tile_rgb))  # baseline: rgb2hsv once per tile
+
+
+def edge_density_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> np.ndarray:
+    """Canny edge density and Sobel gradient-direction histogram (bat / stump edges)."""
+    return _edge_from_uint8(_to_uint8(tile_gray))  # baseline: uint8 recomputed (2 of 4)
+
+
+def shape_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> np.ndarray:
+    """Contour statistics of the Otsu-thresholded tile (ball circularity etc.)."""
+    return _shape_from_uint8(_to_uint8(tile_gray))  # baseline: uint8 recomputed (3 of 4)
 
 
 def statistical_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> np.ndarray:
@@ -165,17 +220,8 @@ def statistical_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = No
 
 def gabor_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> np.ndarray:
     """Mean / std of Gabor filter responses (texture and orientation)."""
-    tile_uint8 = _to_uint8(tile_gray)
-    values: list[float] = []
-    for theta in GABOR_THETAS:
-        for frequency in GABOR_FREQUENCIES:
-            # Baseline behaviour: the kernel is rebuilt for every tile (see module docstring).
-            kernel = cv2.getGaborKernel(
-                GABOR_KSIZE, GABOR_SIGMA, theta, 10 / frequency, GABOR_GAMMA, GABOR_PSI
-            )
-            filtered = cv2.filter2D(tile_uint8, cv2.CV_64F, kernel)
-            values.extend([np.mean(filtered), np.std(filtered)])
-    return np.array(values)
+    # Baseline: uint8 recomputed (4 of 4) and all 8 kernels rebuilt for every tile.
+    return _gabor_from_uint8(_to_uint8(tile_gray), build_gabor_kernels())
 
 
 Descriptor = Callable[[np.ndarray, np.ndarray], np.ndarray]
@@ -211,7 +257,29 @@ def feature_columns() -> list[str]:
 
 
 def tile_feature_vector(tile_gray: np.ndarray, tile_rgb: np.ndarray) -> np.ndarray:
-    """Concatenate all descriptors of one tile into a single float64 vector."""
+    """Concatenate all descriptors of one tile into a single float64 vector (baseline)."""
     return np.concatenate([fn(tile_gray, tile_rgb) for fn in DESCRIPTORS.values()]).astype(
         np.float64, copy=False
     )
+
+
+def tile_feature_vector_lean(
+    tile_gray: np.ndarray, tile_uint8: np.ndarray, tile_hsv: np.ndarray
+) -> np.ndarray:
+    """[HPC S1] The same 3,290 values as :func:`tile_feature_vector`, without redundant work.
+
+    ``tile_uint8`` and ``tile_hsv`` are slices of image-level conversions that the caller
+    made once per image. The Gabor kernels come from :data:`GABOR_KERNELS`. The order of
+    the parts must match :data:`DESCRIPTORS`, because it is the column order of the table.
+    """
+    return np.concatenate(
+        [
+            hog_features(tile_gray),
+            _lbp_from_uint8(tile_uint8),
+            _hsv_from_hsv(tile_hsv),
+            _edge_from_uint8(tile_uint8),
+            _shape_from_uint8(tile_uint8),
+            statistical_features(tile_gray),
+            _gabor_from_uint8(tile_uint8, GABOR_KERNELS),
+        ]
+    ).astype(np.float64, copy=False)

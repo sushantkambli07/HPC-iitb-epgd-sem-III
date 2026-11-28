@@ -4,8 +4,8 @@
 Answers "which part of feature extraction is the hotspot?" with clean numbers
 (no profiler overhead): median time per call of every descriptor on real tiles,
 its share of the per-tile cost, and the per-image pre-processing cost
-(decode, resize, gray). This is the evidence for prioritising E1c (serial
-fixes) vs E2 (parallelism) and for the Amdahl estimate.
+(decode, resize, gray). This is the evidence for prioritising S1 (serial
+fixes) vs P1 (parallelism) and for the Amdahl estimate.
 
 Usage:
     python tools/profiling/descriptor_benchmark.py --images 4 --repeats 5

@@ -4,7 +4,7 @@
 tracemalloc tracks Python and NumPy allocations, so it shows *where* memory is
 allocated (e.g. the 1+ GB CSV parse in ``read_csv`` or the float64 feature
 matrix). Peak RSS is the operating-system view (what actually limits you on a
-16 GB laptop). Use it to quantify the memory side of E1a/E1b (float32,
+16 GB laptop). Use it to quantify the memory side of S3/S4 (float32,
 binary storage) and the cost of N worker processes.
 
 Usage:

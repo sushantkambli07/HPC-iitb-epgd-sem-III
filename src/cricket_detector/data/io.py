@@ -4,8 +4,8 @@ All writes are *atomic*: data goes to a temporary file in the same folder and
 is then renamed over the target, so an interrupted run never leaves a
 half-written feature file behind (the Sem-1 notebooks overwrote files in place).
 
-Baseline storage format is CSV (as in Sem-1). Switching to a binary format is
-HPC improvement E1b - see docs/hpc/HPC_IMPROVEMENTS.md.
+Baseline storage format is CSV (as in Sem-1). The binary alternative for the feature
+matrix (``storage.format: npy``, HPC item S4) lives in ``data/feature_store.py``.
 """
 
 from __future__ import annotations

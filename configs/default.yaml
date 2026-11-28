@@ -24,11 +24,36 @@ data:
   train_subset: null                # int -> first N labelled images (smoke / weak scaling)
   test_subset: null
 
+# ---------------------------------------------------------------------------
+# HPC switches. The values below reproduce the Sem-1 baseline (B0) exactly.
+# configs/hpc.yaml turns the optimisations on. Plan IDs (S1, P1, ...) refer to
+# docs/hpc/HPC_OPTIMIZATION_PLAN.md; docs/hpc/HPC_CONCEPTS_IN_CODE.md explains them.
+# ---------------------------------------------------------------------------
+features:
+  lean: false                       # S1: hoist Gabor kernels / uint8 / HSV out of the tile loop
+  contiguous_tiles: false           # S2: unit-stride tile copies instead of strided views
+
+execution:                          # feature extraction backend
+  backend: serial                   # serial | process (P1) | mpi (M1, run under mpiexec)
+  workers: null                     # process: null/-1 = physical cores
+  schedule: dynamic                 # static | dynamic | guided (OpenMP schedule clause)
+  chunksize: 1                      # images per task (dynamic); minimum chunk (guided)
+  shared_memory: true               # P2: workers write into one shared matrix
+  inner_threads: 1                  # P3: OpenCV/BLAS threads per worker (null = library default)
+  mpi_gather: gatherv               # M2: gatherv (contiguous buffers) | pickle
+
+storage:
+  format: csv                       # S4: csv (baseline text) | npy (binary, memory-mapped)
+  dtype: float64                    # S3 (npy only): float64 | float32
+
 training:
   test_size: 0.2
   cv_folds: 5
   cv_scoring: f1_weighted
-  cv_n_jobs: -1                     # Sem-1 value. HPC knob: E3/E4 (nested parallelism)
+  cv_n_jobs: -1                     # Sem-1 value. HPC knob: P7 (nested parallelism)
+  cv_svc_calibration: true          # P5: false = no hidden Platt CV inside CV folds
+  cv_flat: false                    # P6: one (model x fold) task list instead of two CV runs
+  refit_only_best: false            # P5b: refit only the CV winner
   use_pca: true
   pca_variance: 0.95
   feature_selection:
@@ -37,7 +62,7 @@ training:
     univariate_k: 500
     rfe_step: 20
     rfe_estimators: 50
-    rfe_n_jobs: null                # Sem-1: unset = 1 core. HPC knob: E3a
+    rfe_n_jobs: null                # Sem-1: unset = 1 core. HPC knob: P4
   sampling:
     strategy: borderline_smote      # borderline_smote | smote | none
     borderline_kind: borderline-2
@@ -49,19 +74,21 @@ training:
       min_samples_split: 10
       min_samples_leaf: 4
       class_weight: balanced
-      n_jobs: -1                    # HPC knob: E3/E4
+      n_jobs: -1                    # HPC knob: P7
     svc:
       enabled: true
       kernel: rbf
       C: 10.0
       gamma: scale
-      probability: true             # adds an internal 5-fold CV per fit. HPC knob: E3c
+      probability: true             # adds an internal 5-fold CV per fit (see P5)
       class_weight: balanced
-      cache_size: 200               # MB (sklearn default). HPC knob: E3b
+      cache_size: 200               # MB (sklearn default). HPC knob: S6
 
 inference:
   apply_margin_rule: true
   min_confidence_margin: 0.45       # top1 - top2 <= 0.45 -> Background (Sem-1 rule)
+  n_jobs: 1                         # I1: threads for block-parallel prediction (-1 = all)
+  block_size: 4096                  # I1: tiles per block
 
 marker:
   splits: [test]                    # which splits get overlay images

@@ -9,11 +9,11 @@ warm-up runs are recorded but flagged, every point is repeated, and sweep
 points can be interleaved so thermal throttling does not bias one setting.
 
 Examples:
-    # E0 - baseline, 1 warm-up + 3 repeats
-    python tools/benchmarking/run_benchmark.py --experiment E0 --command run-all
+    # B0 - baseline, 1 warm-up + 3 repeats
+    python tools/benchmarking/run_benchmark.py --experiment B0 --command run-all
 
     # Sweep a config knob (one value per point)
-    python tools/benchmarking/run_benchmark.py --experiment E3a --command train \
+    python tools/benchmarking/run_benchmark.py --experiment P4 --command train \
         --sweep training.feature_selection.rfe_n_jobs=1,2,4,8,12
 
     # 2-D sweep (cartesian product) and an environment variable sweep
@@ -23,7 +23,7 @@ Examples:
         --sweep env:OMP_NUM_THREADS=1,2,4,8
 
     # Run a catalogued experiment from experiments.yaml
-    python tools/benchmarking/run_benchmark.py --catalog E3a
+    python tools/benchmarking/run_benchmark.py --catalog P4
 
 Output: results/benchmarks/benchmarks.csv (appended; one row per stage + TOTAL)
 """
@@ -101,7 +101,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--catalog", metavar="ID", help="load settings from experiments.yaml")
-    parser.add_argument("--experiment", help="experiment id, e.g. E0, E3a")
+    parser.add_argument("--experiment", help="experiment id, e.g. B0, P4")
     parser.add_argument("--label", default="", help="free-text label stored with every row")
     parser.add_argument("--command", help="cricket-detector command, e.g. 'run-all' or 'train'")
     parser.add_argument("-c", "--config", default=None)
@@ -126,6 +126,7 @@ def main() -> int:
             raise SystemExit(f"{args.catalog} is '{entry.get('status')}': {entry.get('notes', '')}")
         args.experiment = args.experiment or args.catalog
         args.command = args.command or entry["command"]
+        args.config = args.config or entry.get("config")
         args.override = entry.get("overrides", []) + args.override
         args.sweep = entry.get("sweep", []) + args.sweep
         args.env = entry.get("env", []) + args.env
