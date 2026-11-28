@@ -14,6 +14,10 @@ experiment decisions.
 
 | Date | ID | Change | Stage | T_ref (s) | T_new (s) | Speedup | F1 | Gate | Status | Notes |
 |---|---|---|---|---:|---:|---:|---:|---|---|---|
+| 2026-11-28 | opt-all | `augmented_optimised.yaml`: C++/OpenMP extraction (10 threads) + `.npz` + prefetch 2 + RFE on all cores | TOTAL | 14,862.4 | 7,557.0 | 1.97× | 0.9692 | PASS (CV and hold-out identical; 8 of 182,912 tiles differ) | indicative (both under VTune, 1 run each) | all augmented images; entry below |
+| 2026-11-28 | opt-all | C++/OpenMP + prefetch (same run) | extract (train + test) | 2,897.8 | 492.6 | 5.88× | | | indicative | CPU time per image 1.27 → 1.45 s |
+| 2026-11-28 | opt-all | `.npz` instead of CSV (same run) | file write / read | 1,636.8 | 41.8 | 39× | | | indicative | E1b with `features.storage: npz` |
+| 2026-11-28 | opt-all | RFE forest on all cores (same run) | train.selection | 3,629.5 | 692.7 | 5.24× | | | indicative | E3a with `rfe_n_jobs: -1` |
 | 2026-11-22 | rerun | none (full rerun of v1.0) | TOTAL | 1,010.4 | 1,183.9 | – | 0.9014 | PASS (bit-identical) | indicative | 0.85× = machine state, not code; see entry below |
 | 2026-11-21 | E0 (pre) | baseline v1.0 | TOTAL | – | 1,010.4 | – | 0.9014 | – | indicative | single run, [BASELINE_RESULTS.md](../docs/hpc/BASELINE_RESULTS.md) |
 | | E0 | baseline, 1 warm-up + 3 repeats | TOTAL | | | | | | **to do** | step 4 |
@@ -29,6 +33,102 @@ experiment decisions.
 | | E7 | strong / weak scaling | extract.train | | | | | | needs E2 | |
 | | E6a/E6b | MPI extraction / HP search | | | | | | | needs code + MS-MPI | |
 | | E5 | best configuration end to end | TOTAL | | | | | | after the above | step 6.7 |
+
+## 2026-11-28: VTune hotspots on all augmented images: Python vs C++/OpenMP
+
+**Purpose:** profile the full augmented workload (2,282 train + 576 test images) before and after the optimisations merged from
+`27-11-2026-Swapnil` (C++/OpenMP extraction, `.npz` feature tables, prefetch), with the RFE forest on all cores, and check that the
+results stay the same.
+
+**Setup:** VTune 2026.7, Hotspots with software sampling (`-knob sampling-mode=sw`), Memory Integrity **on**. Both runs carry
+`--profiler vtune`, so their times include the profiler's overhead and are *indicative* (one run each). The optimised run used
+commit 54f91e7 plus the uncommitted fixes to the merge (the `dtype` fix and others). Its machine state was not recorded: there is no `preflight.txt`
+in its session folder.
+
+| | Python | Optimised |
+|---|---|---|
+| Command | `run-all --augmented --img all --profiler vtune` | `run-all -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtune` |
+| Run | `20261128-122021-run-all-fd91de` | `20261128-193125-run-all-318c09` |
+| VTune result | `results/profiling/20261128-1217-base/08_vtune/hs_aug_all` | `results/profiling/20261128-1913-base/08_vtune/hs_aug_cpp_opt_all` |
+| Exports (next to the result) | `hs_aug_all_summary.txt`, `_modules.csv`, `_functions.csv`, `_threads.csv`, `_processes.csv`, `_thread_module.csv` | the same with `hs_aug_cpp_opt_all` |
+| Time covered by the profile | first 1,866 s: about ¾ of `extract.train` | first 1,244 s: extract, label, RFE, sampling / scaling / PCA |
+
+**Both profiles stopped early.** VTune's default `-data-limit` of 1,000 MB was reached (logged in `log/perfrun-*.log`). The
+pipelines ran to the end, so the stage times are complete, but **neither profile contains the SVC or the predict stages**.
+How to profile those: [step 5a.4](05a_vtune.md#profile-the-stages-the-full-run-missed).
+
+### Stage times (`run.json`)
+
+| Part of the pipeline | Python (s) | Optimised (s) | Speedup | What changed |
+|---|---:|---:|---:|---|
+| Feature extraction (train + test) | 2,897.8 | 492.6 | 5.88× | C++/OpenMP on 10 threads, prefetch 2 |
+| Feature file write / read | 1,636.8 | 41.8 | 39× | `.npz` instead of CSV |
+| Feature selection (RFE) | 3,629.5 | 692.7 | 5.24× | RFE forest on all cores |
+| Model CV + fits | 5,634.8 | 5,209.3 | 1.08× | nothing |
+| Predict, evaluate, mark | 1,014.2 | 1,077.9 | 0.94× | nothing |
+| Other | 46.4 | 40.9 | | |
+| **Total** | **14,862.4** | **7,557.0** | **1.97×** | |
+
+* **Noise:** the unchanged stages moved by up to about 20 % between the two runs (`train.cv.SVC-RBF` 3,530 → 3,092 s,
+  `predict.train.infer` 770 → 873 s, `predict.test.infer` 193 → 156 s). The 5–39× speedups are far outside that. The exact total
+  speedup needs controlled runs without the profiler.
+* **Amdahl:** the three optimised parts were 55 % of the Python run. Even at zero time for them, the run could not go below 6,695 s
+  (2.22×). In the optimised run, model CV + fits + prediction are **83 %**, and the SVC alone (CV 3,092 s + fit 2,002 s) is 67 %.
+* **Throughput:** `extract.train` 0.98 → 5.94 images/s, `extract.test` 1.01 → 5.32 images/s. The main thread waited for
+  prefetched images for only 17.5 s (train) and 7.2 s (test).
+* **CPU time per image went up**, from 1.27 s to 1.45 s (`extract.train` CPU 2,898.5 → 3,308.2 s): faster, but not cheaper. See below.
+* **Peak memory:** 9.9 → 10.6 GB (in feature selection). **Feature files:** CSV 18.4 GB → `.npz` 8.3 GB.
+
+### Where the CPU time goes (VTune)
+
+**Python run, first 1,866 s:** 2,158 s of CPU time, 1.16 CPUs busy on average. The main thread does all the work (1,746 s):
+NumPy 412 s (24 %), scikit-image `_texture` (LBP, GLCM) 338 s (19 %), the interpreter `python313.dll` 242 s (14 %), OpenCV 227 s
+(13 %; Gabor `filter2D` 205 s), `ucrtbase.dll` 182 s (10 %), scipy.ndimage 176 s (10 %, scikit-image's anti-aliased
+`resize`), HOG 39 s (2 %). The other 410 s (19 %) is **OpenCV's thread pool spinning**: 11 threads, 1 s of work between them.
+
+**Optimised run, first 1,244 s:** 10,218 s of CPU time, 8.2 CPUs busy on average; spin 1,739 s (17 %).
+
+* The RFE forests are 58 % of it (5,938 s in scikit-learn's `_sorting`, `_criterion`, `_partitioner`, `_splitter`; the top function
+  sorts feature values at each split node). It runs on 199 joblib threads.
+* Extraction, about 4,150 s of CPU time for 2,858 images, by thread:
+
+  | Where | CPU (s) | Share |
+  |---|---:|---:|
+  | C++ descriptors (`cricket_features.dll`, mostly the 9 OpenMP workers) | 1,329 | 32 % |
+  | OpenCV's thread pool: 12 threads spinning, 22 s of work | 922 | 22 % |
+  | OpenMP workers spin-waiting (`ntdll.dll`, 38 % of their CPU time) | 800 | 19 % |
+  | 4 prefetch threads: decode (PIL) and anti-aliased resize (scipy.ndimage 598 s) | 755 | 18 % |
+  | Main thread except `cricket_features.dll` (whole profile): edge and shape descriptors per tile in Python + OpenCV, matrix assembly | 347 | 8 % |
+
+* The 9 OpenMP workers get almost equal CPU time (214–242 s), so the tiles are balanced among them. Their spin comes from waiting
+  for the main thread. The C++ library computes every descriptor except edge and shape (14 of the 3,290 features). Those two still run in
+  Python, one tile at a time, on the main thread (`cv2.Canny`, `Sobel`, `threshold`, `findContours`: 2 Sobel calls per tile, 365,824 in all).
+* `python313.dll` falls to 61 s (0.6 % of CPU time).
+
+### Results check
+
+* Same 250 selected features, the same CV F1 (RandomForest 0.9237, SVC-RBF 0.9624), the same hold-out F1 (0.9692) and the same
+  classification report, to every printed digit.
+* **Not bit-identical.** The C++ features match the Python ones to rtol 1e-9 (1e-8 for Gabor; `cpp/tests/test_parity.py`), and the
+  fitted scaler and PCA differ by about 1e-9 relative. On these inputs libsvm converges to a slightly different SVC: 19,356
+  support vectors instead of 19,359, and class probabilities that differ by at most 0.0022 (median 1e-6).
+* **8 of 182,912 tiles (0.004 %) change label** in `group_03_output.csv` (4 train, 4 test). 3 sit on the margin rule's threshold
+  (margin 0.4502 → 0.4498, 0.4500 → 0.4496, 0.4507 → 0.4499), and 5 on the SVC's own decision boundary.
+  In-sample weighted F1: 0.97021086 → 0.97021070. **Gate: PASS.**
+* So: compare optimised runs with each other bit for bit, and with the Python baseline through the F1 gate.
+
+### What to change next (not done yet)
+
+| Change | Expected effect | Results |
+|---|---|---|
+| `cv2.setNumThreads(0)` in the extraction path | removes the idle OpenCV pool: 922 s of spinning CPU time (Python: 410 s) | should be identical; check with the parity test |
+| Edge and shape descriptors in C++, inside the OpenMP region | removes the serial step that keeps the 9 workers waiting (800 s spin) | within the parity tolerance |
+| E3c: SVC `probability=False` during CV, `True` only for the final fit | SVC CV about 3,500 → 850 s (estimate) | identical CV scores and model |
+| Parallel, chunked inference in `Predictor` | predict infer about 1,030 → 100–150 s on 10 cores (estimate) | identical |
+| Final SVC fit alongside its CV folds, and fit only the winning model | hides the 2,000 s single-threaded fit behind the CV | identical |
+| Profile `train` and `predict` on their own with `-data-limit=0` | the SVC and inference hotspots this profile misses | – |
+
+**Next:** the identical-result changes above, then controlled runs without the profiler (E0 against E5, step 4).
 
 ## 2026-11-27/28: `--augmented --img all` failed twice: disk full
 

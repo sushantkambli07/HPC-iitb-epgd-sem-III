@@ -31,7 +31,7 @@ REM  Every combination writes to its own folders, e.g. results\smoke_cpp_npz_pre
 REM  so runs never overwrite each other. Stage timings: results\^<tag^>\runs\^<run_id^>\run.json
 REM
 REM  First run creates .conda-env\ (Python 3.13 via Anaconda), copies images from input\
-REM  into data\raw\ if needed, and creates data\augmented\ for the smoke / all modes.
+REM  into data\raw\ if needed, and creates data\raw\augmented\ for the smoke / all modes.
 REM ============================================================
 setlocal
 cd /d "%~dp0"
@@ -185,8 +185,8 @@ if errorlevel 1 (
     goto :fail
 )
 
-if defined AUGMENTED if not exist "data\augmented\train\*.png" (
-    echo [data] Creating data\augmented\ from data\raw\ ^(one time, a few minutes^) ...
+if defined AUGMENTED if not exist "data\raw\augmented\train\*.png" (
+    echo [data] Creating data\raw\augmented\ from data\raw\ ^(one time, a few minutes^) ...
     "%PY%" tools\data\augment_dataset.py
     if errorlevel 1 goto :fail
 )

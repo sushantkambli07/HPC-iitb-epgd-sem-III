@@ -84,6 +84,9 @@ vtune -version | Out-File -Encoding utf8 "$VT\vtune_version.txt"
 | `aug_extract25` | `extract --augmented --img 25 --profiler vtune` | 20 + 5 images. Every image is independent and has the same size (800×600, 64 tiles), so 25 images show the same per-image hotspots as 2,858. Writes only to the `augmented_25` folders ([5.2](05_profiling.md#52-outputs-are-kept-apart-automatically)) |
 | `aug_train500` | `train --augmented --img 500 --profiler vtune` | Memory behaviour depends on the size of the feature matrix: 25,536 tiles × 3,290 features ≈ 670 MB as float64, 1.2× the default set. Needs the unprofiled `cricket-detector run-all --augmented --img 500` once first (its features, and the reference time) |
 
+A third workload profiles the **optimised C++/OpenMP pipeline on all augmented images** against the Python run of 28 Nov:
+see [Optimised pipeline](#optimised-pipeline-copenmp-on-all-augmented-images) at the end of Part A.
+
 `--profiler vtune` only labels the run. Its `run.json`, `summary.md` and the *Profiled runs* table of [`final/RESULTS.md`](../final/RESULTS.md)
 show it as a VTune run, with its overhead against the unprofiled run of the same workload.
 
@@ -132,6 +135,130 @@ foreach ($size in "augmented_25", "augmented_500") {
     Get-ChildItem "results\$size\runs" -Directory | Sort-Object Name | Select-Object -Last 1 | ForEach-Object { Copy-Item -Recurse $_.FullName "$S\runs\" }
 }
 ```
+
+### Optimised pipeline: C++/OpenMP on all augmented images
+
+The preset `configs/experiments/augmented_optimised.yaml` runs feature extraction in the C++/OpenMP library (`cpp/`) on all
+logical CPUs but 2 (10 of 12 here), writes binary `.npz` feature tables instead of CSV, loads and resizes the next 2 images in
+background threads (prefetch), and runs the RFE forest on all cores ([docs/RUNBOOK.md](../docs/RUNBOOK.md)). It uses the same
+software sampling as above, so Memory Integrity stays on.
+
+**Once, before the first run** (in the session window of 5a.3):
+
+```powershell
+.\cpp\build.bat                                 # builds cpp\build\cricket_features.dll with the VS 18 Build Tools
+& $PY cpp\tests\test_parity.py --images 2       # the C++ features must equal the Python ones
+Get-PSDrive C                                   # keep at least 20 GB free (see below)
+```
+
+**Collect:**
+
+```powershell
+vtune -collect hotspots -knob sampling-mode=sw -result-dir "$VT\hs_aug_cpp_opt_all" -- $PY -m cricket_detector run-all -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtune
+```
+
+Measured on 28 Nov 2026 (run `20261128-193125-run-all-318c09`, result `results\profiling\20261128-1913-base\08_vtune\hs_aug_cpp_opt_all`):
+
+* **Images:** all 2,282 train + 576 test images in `data\raw\augmented\`. `--augmented` also rebuilds the augmented labels, and
+  `--img all` removes the subset limits. This was checked on 28 Nov against the image lists the extract stage builds: every
+  file in both folders is used, and no other files are.
+* **Outputs:** `data\processed\augmented_optimised\augmented_all\`, `artifacts\augmented_optimised\augmented_all\` and
+  `results\augmented_optimised\augmented_all\`, kept apart from the Python run's `augmented_all` folders.
+* **Time:** 7,557 s (2.1 h) under VTune. The Python run of the same workload under VTune (`20261128-122021-run-all-fd91de`)
+  took 14,862 s (4.1 h).
+* **Disk:** 8.3 GB of `.npz` feature files: `features_train.npz` 3.7 GB, `train_labeled.npz` 3.7 GB, `features_test.npz` 0.9 GB.
+  The `.npz` labelled table is a full copy; only `storage.format: npy` hard-links it to the features. The VTune result
+  took 3.4 GB (the Python run's 3.7 GB).
+* **Memory:** peak 10.6 GB RSS of 15.7 GB, in feature selection (Python run: 9.9 GB). Close other heavy apps first
+  ([step 4.1](04_measure_baseline.md#41-put-the-machine-in-benchmark-condition)).
+* **The VTune result covers only the first 1,244 s.** VTune stops collecting at 1,000 MB of raw data by default
+  (`-data-limit`) and writes `The specified data limit of 1000 MB is reached` to `<result>\log\perfrun-*.log`. The pipeline
+  runs on to the end. The result covers extraction, label, feature selection (RFE) and sampling / scaling / PCA, but not the
+  SVC cross-validation and fit, predict or mark, which are 84 % of this run. The Python run's result `hs_aug_all` stopped the same
+  way, after 1,866 s, about three quarters of the way through `extract.train`. For the missing stages, see
+  [the stages the full run missed](#profile-the-stages-the-full-run-missed) below.
+
+**Export the reports, together with the Python run for comparison.** Close the VTune GUI first: while the GUI has a result open,
+`vtune -report` on it fails with `Insufficient permissions`. About 1.5 min for both results:
+
+```powershell
+$PYRUN = "results\profiling\20261128-1217-base\08_vtune\hs_aug_all"     # Python run of 28 Nov, same workload
+$groupings = @{ modules = "module"; functions = "function"; threads = "thread"; processes = "process"; thread_module = "thread,module" }
+foreach ($res in "$VT\hs_aug_cpp_opt_all", $PYRUN) {
+    vtune -report summary -r $res -format text -report-output "${res}_summary.txt"
+    foreach ($name in $groupings.Keys) {
+        vtune -report hotspots -r $res -group-by $groupings[$name] -format csv -csv-delimiter comma -report-output "${res}_$name.csv"
+    }
+}
+Get-ChildItem "results\augmented_optimised\augmented_all\runs" -Directory | Sort-Object Name | Select-Object -Last 1 | ForEach-Object { Copy-Item -Recurse $_.FullName "$S\runs\" }
+```
+
+The 28 Nov exports are already next to both results.
+
+**What to read:**
+
+* **`*_thread_module.csv`** is the most useful view, because each kind of thread does one job. VTune names threads by
+  their start address. On 28 Nov:
+
+  | Thread name in VTune | What it is | Python run | Optimised run |
+  |---|---|---|---|
+  | `func@0x1400012a0` | main thread of each `python.exe`; the interpreter's is the busy one | 1,746 s: **all** the work | 438 s: the per-tile edge and shape descriptors, which still run in Python + OpenCV (`Canny`, `Sobel`, `threshold`, `findContours`), and assembling the matrix |
+  | `Thread (TID …)`, no name | OpenMP workers of `cricket_features.dll` | – | 9 threads, 214–242 s each: balanced, but **38 % spin** in `ntdll.dll` |
+  | `func@0x18002cd00` | threads started by Python's `threading` | – | 4 prefetch threads (2 per split), 755 s: image decode (PIL) and scikit-image's anti-aliased `resize` (scipy.ndimage, 598 s). The other 199 are the RFE forests' joblib threads: 5,979 s of scikit-learn tree building |
+  | `func@0x184060af4` | OpenCV's own thread pool | 11 threads: 1 s of work, **410 s spin** | 12 threads: 22 s of work, **893 s spin** |
+
+* **`*_modules.csv`:** in the Python run the descriptor time sits in NumPy, scikit-image (`_texture`: LBP, GLCM), `python313.dll`,
+  `cv2.pyd` and scipy.ndimage. In the optimised run it moves to `cricket_features.dll`, and `python313.dll` drops from 11 % to
+  0.6 % of the CPU time. The OpenMP runtime `vcomp140.dll` is the copy in `sklearn\.libs`: scikit-learn loads it first and the
+  C++ library shares it. Waiting OpenMP threads show up in `ntdll.dll` (`NtDelayExecution`), not in `vcomp140.dll`. Equal CPU
+  time across the workers but a high spin share means they wait for the serial step between images, not for each other.
+* **`*_summary.txt`:** *Spin Time* is CPU time spent waiting: 19 % in the Python run and 17 % in the optimised one.
+  The result covers several stages (see the data limit above), so the summary is an average over them.
+  To look at extraction alone, select its time range on the timeline in `vtune-gui "$VT\hs_aug_cpp_opt_all"`, or profile only
+  `extract` at the small size, which is the C++ counterpart of `hs_aug_extract25`:
+
+  ```powershell
+  vtune -collect hotspots -knob sampling-mode=sw -result-dir "$VT\hs_aug_opt_extract25" -- $PY -m cricket_detector extract -c configs/experiments/augmented_optimised.yaml --augmented --img 25 --profiler vtune
+  ```
+
+* **Function names inside `cricket_features.dll`:** `cpp\build.bat` builds without debug symbols. VTune then names only the
+  exported functions, so nearly all the C++ time lands in `cf_extract_image` instead of being split per descriptor (LBP, Gabor, HOG, ...).
+  To split it, rebuild with symbols once (same optimisation flags, so the speed is unchanged), then rerun the parity check.
+  Run this in the *x64 Native Tools Command Prompt for VS*, in the repository's `cpp\` folder, after `cpp\build.bat` has run once:
+
+  ```bat
+  cl /nologo /O2 /Zi /EHsc /openmp /fp:precise /LD /Iinclude src\cricket_features.cpp /Fobuild\ /Fdbuild\ /Febuild\cricket_features.dll /link /DEBUG /OPT:REF /OPT:ICF
+  ```
+
+With Memory Integrity off (Part B), the hardware-counter view of the C++ descriptors uses the small extract workload. Its
+Python counterpart is `ue_aug_extract25`:
+
+```powershell
+vtune -collect uarch-exploration -result-dir "$VT\ue_aug_opt_extract25" -- $PY -m cricket_detector extract -c configs/experiments/augmented_optimised.yaml --augmented --img 25 --profiler vtune
+```
+
+#### Profile the stages the full run missed
+
+The SVC cross-validation and fit and the predict stage are 81 % of the optimised run, and neither full-run result contains them.
+They read the `.npz` features the full run left on disk, so profile them on their own and lift the data limit.
+`-data-limit=0` means no limit. Software sampling samples every 10 ms (fixed; the `sampling-interval` knob is for hardware
+sampling only) and wrote about 1 GB of raw data per 20–30 min during extraction and RFE. `-discard-raw-data` deletes the raw data
+once the result is finalized and keeps only the database the reports read.
+
+```powershell
+vtune -collect hotspots -knob sampling-mode=sw -data-limit=0 -discard-raw-data -result-dir "$VT\hs_aug_cpp_opt_train"   -- $PY -m cricket_detector train   -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtune
+vtune -collect hotspots -knob sampling-mode=sw -data-limit=0 -discard-raw-data -result-dir "$VT\hs_aug_cpp_opt_predict" -- $PY -m cricket_detector predict -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtune
+```
+
+`train` took 1.65 h inside the full run under VTune (RFE again, then both models), and `predict` 17 min. They overwrite the optimised run's
+model bundle and predictions with the same results. Keep at least 20 GB free (`Get-PSDrive C`). During the SVC
+cross-validation the work runs in 5 loky worker processes, which VTune follows as child processes.
+
+#### Results of 28 Nov 2026
+
+The stage comparison, the module and thread breakdowns, the check of the predictions and what to change next are in
+[RESULTS_LOG.md](RESULTS_LOG.md#2026-11-28-vtune-hotspots-on-all-augmented-images-python-vs-copenmp). The learnings are in
+[final/RESULTS.md](../final/RESULTS.md), section 6.2.
 
 ## 5a.5 Part B: hardware counters (Memory Integrity off, for this session only)
 
@@ -234,9 +361,11 @@ expected in the E2 / E7 scaling curves after 2 P-cores.
 | `OSError: [Errno 28] No space left on device`, or VTune stops with a disk error | The disk is full. The pipeline CSVs (about 3.7 MB per image, twice: features + labelled) and the VTune results add up. Free space (`Get-PSDrive C`), or profile a smaller `--img` |
 | Error that the result folder already exists | VTune does not write into an existing result folder. Use a new `-result-dir` name or delete the old folder |
 | Only `python313.dll` functions, no Python function names | VTune is older than 2026.0 (no Python 3.13 support) |
-| Collection stops early with a data-limit message | expected for `train` in Part B (5a.5 step 5) |
+| Collection stops early with a data-limit message (`The specified data limit of 1000 MB is reached` in `<result>\log\perfrun-*.log`) while the program runs on | VTune's default `-data-limit` is 1,000 MB. Expected for `train` in Part B (5a.5 step 5). In Part A it cut both full augmented runs on 28 Nov after 21 and 31 min. Add `-data-limit=0` and profile long stages on their own ([the stages the full run missed](#profile-the-stages-the-full-run-missed)) |
+| `vtune -report` fails at once with `Error: 0x40000006 (Insufficient permissions) -- <result>\sqlite-db` | the VTune GUI has that result open and holds its database. Close the GUI and rerun. To keep the GUI open, copy the result without its `data.0` folder and report on the copy |
 | `vtune: Error: Cannot find application file "-m"` | `$PY` is empty: variables do not carry over to a new PowerShell window, so VTune got `-- -m cricket_detector ...`. Run the session block of 5a.3 again in this window and check that `"PY = $PY"; "VT = $VT"` prints both values. With `$VT` empty, the result folder would land in the drive root (`C:\hs_...`), so delete any such folder |
 | The run log ends with `Results document updated`, but VTune does not finish and `python.exe` keeps one core at 100 % | seen on 27 Nov with software sampling: after the pipeline finished, the target process stayed busy in native exit code, with the interpreter already gone and no new VTune data written. The pipeline's data is complete. From a second window run `vtune -r <result-dir> -command stop`, and if `python.exe` still does not exit, `Stop-Process -Id <pid>`. Then let VTune finalize. The exit spin appears as native time at the end of the timeline; leave it out when you read the hotspots |
+| `C++ feature library not found` on the optimised preset | the DLL is not built yet: run `.\cpp\build.bat`, then `& $PY cpp\tests\test_parity.py --images 2` ([Optimised pipeline](#optimised-pipeline-copenmp-on-all-augmented-images)). A warning that the library is older than 1.1.0 means rebuild it the same way |
 | `FileNotFoundError ... augmented_500\train_labeled.csv` on `aug_train500` | run `cricket-detector run-all --augmented --img 500` once without VTune first (5a.3) |
 | The VTune run shows `profiler: none` in `final/RESULTS.md` | `--profiler vtune` was left off the command. Rerun with it, or ignore that row |
 | Baseline `features_train.csv` changed | an `extract` ran without `--augmented`/`--img` under the default config. Rerun `cricket-detector run-all --stages extract,label` and check with `check_run.py` |

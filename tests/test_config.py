@@ -23,7 +23,7 @@ def test_extends_and_overrides():
                       ["training.cv_n_jobs=2", "training.models.svc.gamma=0.01"])
     assert cfg.data.train_subset == 225
     assert cfg.data.test_subset == 56
-    assert cfg.paths.train_images == REPO / "data/augmented/train"
+    assert cfg.paths.train_images == REPO / "data/raw/augmented/train"
     assert cfg.training.feature_selection.n_features == 80
     assert cfg.training.feature_selection.rfe_step == 20  # inherited
     assert cfg.training.cv_n_jobs == 2
@@ -68,8 +68,8 @@ def test_prefetch_and_cache_are_off_by_default():
 
 @pytest.mark.parametrize("name, train_subset, test_subset, images", [
     ("optimised", None, None, "data/raw/train"),
-    ("augmented_optimised", None, None, "data/augmented/train"),
-    ("smoke_optimised", 225, 56, "data/augmented/train"),
+    ("augmented_optimised", None, None, "data/raw/augmented/train"),
+    ("smoke_optimised", 225, 56, "data/raw/augmented/train"),
 ])
 def test_optimised_presets_load(name, train_subset, test_subset, images):
     cfg = load_config(REPO / f"configs/experiments/{name}.yaml")

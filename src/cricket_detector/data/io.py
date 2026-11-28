@@ -4,31 +4,30 @@ All writes are *atomic*: data goes to a temporary file in the same folder and
 is then renamed over the target, so an interrupted run never leaves a
 half-written feature file behind (the Sem-1 notebooks overwrote files in place).
 
-Baseline storage format is CSV (as in Sem-1). HPC improvement E1b (see
-docs/hpc/HPC_IMPROVEMENTS.md) adds a binary format for the large feature
-tables: the format is chosen by the file suffix (``.csv`` or ``.npz``), so
-callers only pick the path (``config.features_file`` / ``labelled_train_file``,
-driven by ``features.storage``).
-
-``.npz`` layout (uncompressed NumPy zip, no pickle, NumPy is the only dependency):
-    columns        all column names, in order
-    float_block    every float64 column as ONE contiguous (rows, n_float) matrix
-    float_index    positions of those columns in ``columns``
-    col_<k>        any other column k (ints, bools, strings as fixed-width unicode)
-Writing a 3,290-column feature table is then a raw memory dump instead of
-formatting ~13 M numbers as text, and reading it needs no parsing. Values
-round-trip bit-exactly (CSV text can be off by 1 ulp after parsing).
-Feature tables (``features_*``, ``train_labeled``) have two storage formats, chosen by
-``storage.format`` through the file suffix (see docs/hpc/HPC_IMPROVEMENTS.md, E1a / E1b):
+Feature tables (``features_*``, ``train_labeled``) have three storage formats, chosen by the file
+suffix that ``config.features_file`` / ``labelled_train_file`` give (``config.table_format``; see
+docs/hpc/HPC_IMPROVEMENTS.md, E1a / E1b). The pipeline reads and writes them with
+:func:`read_features` / :func:`write_features`:
 
 * ``.csv``: one text table, as in Sem-1 (the baseline).
-* ``.npy``: the feature values as one binary matrix (``features_train.npy``) plus a small
-  ``features_train.meta.npz`` with the identifier columns (``image``, ``tile_i``, ``tile_j``,
-  ``y``), the feature names and the matrix shape. No text conversion, about 2.2x smaller in
-  float64 and 4.4x in float32. When the labelled table has the same rows as the features,
-  its matrix is a *hard link* to the features matrix, so it costs no disk space.
+* ``.npz`` (``features.storage=npz``): one uncompressed NumPy zip per table, no pickle::
 
-Every other table (predictions, grids, the submission file) stays CSV.
+      columns        all column names, in order
+      float_block    the float columns as ONE contiguous (rows, n_float) matrix
+                     (float64, or float32 when every float column is float32)
+      float_index    positions of those columns in ``columns``
+      col_<k>        any other column k (ints, bools, strings as fixed-width unicode)
+
+  Writing a 3,290-column feature table is then a raw memory dump instead of formatting ~13 M
+  numbers as text, and reading it needs no parsing. Values round-trip bit-exactly (CSV text
+  can be off by 1 ulp after parsing).
+* ``.npy`` (``storage.format=npy``): the feature values as one binary matrix
+  (``features_train.npy``) plus a small ``features_train.meta.npz`` with the identifier columns
+  (``image``, ``tile_i``, ``tile_j``, ``y``), the feature names and the matrix shape. About 2.2x
+  smaller than CSV in float64 and 4.4x in float32. When the labelled table has the same rows as
+  the features, its matrix is a *hard link* to the features matrix, so it costs no disk space.
+
+Every other table (predictions, grids, the submission file) stays CSV (:func:`write_table`).
 """
 
 from __future__ import annotations
@@ -151,11 +150,11 @@ def write_features(df: pd.DataFrame, path: Path, *, same_matrix_as: Path | None 
     the matrix is hard-linked instead of written again; otherwise it is written normally.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
-    if path.suffix == ".csv":
+    if path.suffix in (".csv", ".npz"):
         write_table(df, path)
         return FeatureWrite(path, path.stat().st_size)
     if path.suffix != ".npy":
-        raise ValueError(f"Unknown feature file format: {path.name} (expected .csv or .npy)")
+        raise ValueError(f"Unknown feature file format: {path.name} (expected .csv, .npz or .npy)")
 
     meta_cols, feature_cols = _split_columns(df)
     dtype = np.result_type(*set(df.dtypes[feature_cols])) if feature_cols else np.dtype("float64")
@@ -206,8 +205,15 @@ def read_features(path: Path, dtype: str | None = None) -> pd.DataFrame:
             return pd.read_csv(path)
         header = pd.read_csv(path, nrows=0).columns
         return pd.read_csv(path, dtype={c: dtype for c in header if c not in NON_FEATURE_COLUMNS})
+    if path.suffix == ".npz":
+        table = read_table(path)
+        if dtype is None:
+            return table
+        convert = {c: dtype for c in table.columns
+                   if c not in NON_FEATURE_COLUMNS and table[c].dtype != np.dtype(dtype)}
+        return table.astype(convert) if convert else table
     if path.suffix != ".npy":
-        raise ValueError(f"Unknown feature file format: {path.name} (expected .csv or .npy)")
+        raise ValueError(f"Unknown feature file format: {path.name} (expected .csv, .npz or .npy)")
 
     meta_file = meta_path(path)
     for required in (path, meta_file):
@@ -233,12 +239,16 @@ def _npz_arrays(df: pd.DataFrame) -> dict[str, np.ndarray]:
     columns = [str(c) for c in df.columns]
     if len(set(columns)) != len(columns):
         raise ValueError("npz tables need unique column names")
-    float_pos = [k for k, dtype in enumerate(df.dtypes) if dtype == np.float64]
+    # One block for the float columns: float32 when all of them are float32 (E1a), else the
+    # float64 ones (any float32 column in a mixed table is then stored as its own col_<k>).
+    float_dtypes = {dtype for dtype in df.dtypes if isinstance(dtype, np.dtype) and dtype.kind == "f"}
+    block_dtype = float_dtypes.pop() if len(float_dtypes) == 1 else np.dtype(np.float64)
+    float_pos = [k for k, dtype in enumerate(df.dtypes) if dtype == block_dtype]
     arrays: dict[str, np.ndarray] = {
         "columns": np.asarray(columns, dtype=str),
         "float_index": np.asarray(float_pos, dtype=np.int64),
         "float_block": np.ascontiguousarray(
-            df.iloc[:, float_pos].to_numpy(dtype=np.float64)
+            df.iloc[:, float_pos].to_numpy(dtype=block_dtype)
             if float_pos else np.empty((len(df), 0))
         ),
     }

@@ -54,7 +54,11 @@ reproduce the baseline. `configs/experiments/e1_npy_float32.yaml` sets both HPC 
 | Key | Default (Sem-1) | Meaning / HPC relevance |
 |---|---|---|
 | `format` | `csv` | `csv`: one text table per file. `npy` (**E1b**): `<name>.npy` holds the feature matrix and `<name>.meta.npz` holds `image`, `tile_i`, `tile_j`, `y` and the feature names. No text conversion. `train_labeled.npy` is a hard link to `features_train.npy` when the label step drops no rows, so it costs no extra disk space. The extension of the file names follows this key |
-| `dtype` | `float64` | Dtype of the feature matrix in memory and in `npy` files. `float32` (**E1a**) halves memory and disk. Results can change slightly, so check the F1 gate |
+| `dtype` | `float64` | Dtype of the feature matrix in memory and in the binary files (`npy`, and `npz` from `features.storage`). `float32` (**E1a**) halves memory and disk. Results can change slightly, so check the F1 gate |
+
+There are two binary formats for the same tables: `storage.format: npy` (above) and `features.storage: npz` (one `.npz`
+file per table, see [`features`](#features)). Set at most one of them; setting both is a configuration error. With neither,
+the tables are CSV. `cricket-detector info` shows the resulting file names.
 
 Measured on the augmented images: CSV text takes 3.74 MB per image, float64 binary 1.68 MB, float32 binary 0.84 MB.
 Predictions, grids and the submission file stay CSV in both formats.
@@ -101,7 +105,7 @@ Feature extraction backend and its HPC options. Every default is the Sem-1 basel
 |---|---|---|
 | `backend` | `python` | `python` (Sem-1 descriptors) or `cpp` (C++/OpenMP library in `cpp/`, same features) |
 | `n_threads` | `0` | `cpp` only: OpenMP threads per image. `N` = exactly N, `0` = all logical CPUs, `-k` = all but k. The presets use `-2` (leave two for the prefetch loaders), which suits any machine |
-| `storage` | `csv` | Feature tables: `csv` or `npz` (binary, bit-exact, ~18× faster write). **E1b knob** |
+| `storage` | `csv` | Feature tables: `csv` or `npz` (binary, bit-exact, ~18× faster write). **E1b knob**. Not together with `storage.format: npy` (see [`storage`](#storage)); `storage.dtype` applies to it |
 | `prefetch` | `0` | Images decoded and resized ahead in background threads; `0` = off, 2 is enough. **E1d knob** |
 | `cache` | `false` | Reuse per-image features from `paths.cache` across runs. Keep off for benchmarks. **E1d knob** |
 

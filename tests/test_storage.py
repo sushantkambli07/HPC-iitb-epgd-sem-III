@@ -105,8 +105,41 @@ def test_missing_or_unknown_files(tmp_path):
     for name in ("x.npy", "x.csv"):
         with pytest.raises(FileNotFoundError):
             io.read_features(tmp_path / name)
-    with pytest.raises(ValueError, match="expected .csv or .npy"):
+    with pytest.raises(ValueError, match="Unknown feature file format"):
         io.write_features(make_table(), tmp_path / "x.parquet")
+
+
+@pytest.mark.parametrize("dtype", ["float64", "float32"])
+def test_npz_through_the_feature_api_keeps_values_and_dtype(tmp_path, dtype):
+    df = make_table(dtype=dtype, labelled=True)
+    written = io.write_features(df, tmp_path / "t.npz")
+    assert not written.linked and written.bytes == (tmp_path / "t.npz").stat().st_size
+    with np.load(tmp_path / "t.npz") as raw:  # float32 tables are one float32 block, not 5 columns
+        assert raw["float_block"].dtype == np.dtype(dtype) and raw["float_block"].shape == (192, 5)
+    back = io.read_features(tmp_path / "t.npz")
+    pd.testing.assert_frame_equal(back, df)
+    as32 = io.read_features(tmp_path / "t.npz", "float32")
+    assert as32["x_f_0"].dtype == np.float32 and as32["y"].dtype.kind == "i"
+    np.testing.assert_array_equal(values(as32), values(df).astype(np.float32))
+
+
+def test_npz_keeps_float32_columns_of_a_mixed_table(tmp_path):
+    df = make_table()
+    df["x_f_1"] = df["x_f_1"].astype(np.float32)
+    pd.testing.assert_frame_equal(io.read_features(io.write_features(df, tmp_path / "m.npz").path), df)
+
+
+def test_config_resolves_the_table_format_and_rejects_two_binary_formats(tmp_path):
+    cfg = tmp_path / "c.yaml"
+    cfg.write_text("paths: {root: .}\n", encoding="utf-8")
+    for overrides, fmt in (([], "csv"), (["features.storage=npz"], "npz"),
+                           (["storage.format=npy"], "npy"),
+                           (["features.storage=npz", "storage.dtype=float32"], "npz")):
+        config = load_config(cfg, overrides)
+        assert config.table_format == fmt
+        assert config.features_file("train").name == f"features_train.{fmt}"
+    with pytest.raises(ConfigError, match="not both"):
+        load_config(cfg, ["features.storage=npz", "storage.format=npy"])
 
 
 def test_config_picks_the_file_names_and_rejects_bad_values(tmp_path):

@@ -178,8 +178,18 @@ class AppConfig:
 
     # ------------------------------------------------------------ derived paths
     @property
+    def table_format(self) -> str:
+        """File format of the feature tables (``features_*``, ``train_labeled``): csv | npz | npy.
+
+        Two binary formats exist: ``features.storage=npz`` (one ``.npz`` file per table) and
+        ``storage.format=npy`` (``.npy`` matrix + ``.meta.npz``; the labelled matrix is hard-linked).
+        :meth:`validate` allows at most one of them; with neither, the tables are CSV.
+        """
+        return self.features.storage if self.features.storage != "csv" else self.storage.format
+
+    @property
     def _table_suffix(self) -> str:
-        return TABLE_SUFFIXES[self.features.storage]
+        return f".{self.table_format}"
 
     def features_file(self, split: str) -> Path:
         return self.paths.processed / f"features_{split}{self._table_suffix}"
@@ -245,6 +255,9 @@ class AppConfig:
             (self.features.prefetch >= 0, "features.prefetch must be >= 0 (0 = off)"),
             (self.features.storage in TABLE_SUFFIXES,
              f"features.storage must be {'|'.join(TABLE_SUFFIXES)}"),
+            (self.features.storage == "csv" or self.storage.format == "csv",
+             "choose one binary feature-table format: features.storage=npz or storage.format=npy, "
+             "not both"),
         ]
         for n_jobs_name, n_jobs in (
             ("training.cv_n_jobs", t.cv_n_jobs),

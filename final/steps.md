@@ -3,8 +3,11 @@
 This is the short version. For the full procedure, how to read each metric, what it means for this project's experiments and fixes
 for common errors, see [runbook/05a_vtune.md](../runbook/05a_vtune.md).
 
-**Status:** none of the augmented VTune commands below has been run yet. The commands follow Intel's docs. After installing, run
-`vtune -help collect hotspots` once to confirm the options for your version.
+**Status (28 Nov 2026):** the small workloads below (`aug_extract25`, `aug_train500`) have not been run yet. Hotspots of the
+**full** augmented run were collected for the Python and the optimised C++/OpenMP pipeline. Both stopped at VTune's default
+1,000 MB data limit, so they cover extraction (and RFE for the optimised run) but not the SVC or predict stages. Results:
+[runbook/RESULTS_LOG.md](../runbook/RESULTS_LOG.md#2026-11-28-vtune-hotspots-on-all-augmented-images-python-vs-copenmp).
+The commands follow Intel's docs. After installing, run `vtune -help collect hotspots` once to confirm the options for your version.
 
 ## The steps
 

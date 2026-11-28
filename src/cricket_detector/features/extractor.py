@@ -141,6 +141,7 @@ def extract_dataset(
     compute: ComputeFn = features_from_arrays,
     prefetch: int = 0,
     cache: FeatureCache | None = None,
+    dtype: str = "float64",
 ) -> tuple[pd.DataFrame, ExtractionReport]:
     """Extract features of all images (output order = input order).
 
@@ -185,7 +186,8 @@ def extract_dataset(
             if cache is not None:
                 report.cache_misses += 1
                 cache.put(loaded.cache_key, features)
-        blocks.append(features)
+        row = len(names) * TILES_PER_IMAGE
+        matrix[row:row + TILES_PER_IMAGE] = features
         names.append(path.name)
 
         if progress_every and (index % progress_every == 0 or index == len(image_paths)):

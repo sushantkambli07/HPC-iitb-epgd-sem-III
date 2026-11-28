@@ -2,7 +2,7 @@
 
 > Rebuilt automatically at the end of every recorded `cricket-detector` run, and by `cricket-detector report`, from [`run_history.jsonl`](run_history.jsonl) (one line per run). Only section 6, **Learnings**, is written by hand. It is kept when the document is rebuilt, and everything else is overwritten.
 
-**Last update:** 2026-11-28 16:28 · **Runs recorded:** 40 (16 × `run-all`) · **Newest:** `20261128-122021-run-all-fd91de` (success)
+**Last update:** 2026-11-28 21:37 · **Runs recorded:** 43 (19 × `run-all`) · **Newest:** `20261128-193125-run-all-318c09` (success)
 
 **Machine:** 10 cores / 12 threads, 15.7 GB RAM, Python 3.13.5 · what the hardware means for these numbers: [HARDWARE.md](HARDWARE.md)
 
@@ -47,22 +47,22 @@ Share of the time: feature extraction 36.4 %, feature selection 28.0 %, file wri
 | `train.fit.SVC-RBF` | 11.4 | 1.7 % | 1.07 | one core busy (serial) |
 | `extract.test.write` | 10.1 | 1.5 % | 1.07 | one core busy (serial) |
 
-### augmented, 2,282 + 576 images: run `20261128-122021-run-all-fd91de`, 14,862.4 s, under **vtune**
+### augmented, 2,282 + 576 images (augmented_optimised): run `20261128-193125-run-all-318c09`, 7,557.0 s, under **vtune**
 
-Share of the time: model cv + fits 37.9 %, feature selection 24.4 %, feature extraction 19.5 %, file write / read 11.0 %, predict, evaluate, mark 6.8 %, other 0.3 %.
+Share of the time: model cv + fits 68.9 %, predict, evaluate, mark 14.3 %, feature selection 9.2 %, feature extraction 6.5 %, file write / read 0.6 %, other 0.5 %.
 
 | Stage | Wall (s) | Share | CPU/wall | Reading |
 |---|---:|---:|---:|---|
-| `train.selection` | 3,629.5 | 24.4 % | 0.95 | one core busy (serial) |
-| `train.cv.SVC-RBF` | 3,529.7 | 23.7 % | 0.01 | waiting, or work in worker processes |
-| `extract.train` | 2,326.0 | 15.7 % | 1.25 | one core busy (serial) |
-| `train.fit.SVC-RBF` | 1,957.1 | 13.2 % | 0.99 | one core busy (serial) |
-| `predict.train.infer` | 769.8 | 5.2 % | 0.99 | one core busy (serial) |
-| `label.write` | 671.7 | 4.5 % | 0.95 | one core busy (serial) |
-| `extract.train.write` | 603.8 | 4.1 % | 0.96 | one core busy (serial) |
-| `extract.test` | 571.8 | 3.8 % | 1.32 | one core busy (serial) |
-| `predict.test.infer` | 193.4 | 1.3 % | 0.99 | one core busy (serial) |
-| `extract.test.write` | 133.4 | 0.9 % | 0.96 | one core busy (serial) |
+| `train.cv.SVC-RBF` | 3,092.1 | 40.9 % | 0.01 | waiting, or work in worker processes |
+| `train.fit.SVC-RBF` | 2,002.1 | 26.5 % | 0.97 | one core busy (serial) |
+| `predict.train.infer` | 872.6 | 11.5 % | 0.97 | one core busy (serial) |
+| `train.selection` | 692.7 | 9.2 % | 8.89 | multi-threaded native code |
+| `extract.train` | 384.4 | 5.1 % | 8.61 | multi-threaded native code |
+| `predict.test.infer` | 156.3 | 2.1 % | 0.99 | one core busy (serial) |
+| `extract.test` | 108.3 | 1.4 % | 8.14 | multi-threaded native code |
+| `train.cv.RandomForest` | 92.2 | 1.2 % | 0.05 | waiting, or work in worker processes |
+| `mark.test` | 47.0 | 0.6 % | 0.96 | one core busy (serial) |
+| `train.evaluate` | 31.5 | 0.4 % | 0.97 | one core busy (serial) |
 
 ## 4. Profiled runs
 
@@ -70,6 +70,9 @@ Profiler times are **not** benchmark times. *Overhead* is the profiled time divi
 
 | Started | Profiler | Command | Dataset | Images | Status | Wall (s) | Same workload, no profiler (s) | Overhead | Run |
 |---|---|---|---|---|---|---:|---:|---:|---|
+| 2026-11-28 19:31 | **vtune** | `cricket-detector run-all -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtu…` | augmented | 2,282 + 576 | success | 7,557.0 | – | – | [`20261128-193125-run-all-318c09`](../results/augmented_optimised/augmented_all/runs/20261128-193125-run-all-318c09/summary.md) |
+| 2026-11-28 19:18 | **vtune** | `cricket-detector run-all -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtu…` | augmented | 2,282 + 576 | failed | 0.2 | – | – | [`20261128-191847-run-all-1b2258`](../results/augmented_optimised/augmented_all/runs/20261128-191847-run-all-1b2258/summary.md) |
+| 2026-11-28 19:15 | **vtune** | `cricket-detector run-all -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtu…` | augmented | 2,282 + 576 | failed | 0.0 | – | – | [`20261128-191523-run-all-32ce31`](../results/augmented_optimised/augmented_all/runs/20261128-191523-run-all-32ce31/summary.md) |
 | 2026-11-28 12:20 | **vtune** | `cricket-detector run-all --augmented --img all --profiler vtune` | augmented | 2,282 + 576 | success | 14,862.4 | – | – | [`20261128-122021-run-all-fd91de`](../results/augmented_all/runs/20261128-122021-run-all-fd91de/summary.md) |
 | 2026-11-27 19:31 | **vtune** | `cricket-detector run-all --augmented --img all --profiler vtune` | augmented | 2,282 + 576 | failed | 3,406.4 | – | – | [`20261127-193120-run-all-cd2837`](../results/augmented_all/runs/20261127-193120-run-all-cd2837/summary.md) |
 | 2026-11-27 18:48 | **vtune** | `cricket-detector run-all --augmented --img 500 --profiler vtune` | augmented | 399 + 101 | success | 1,030.5 | – | – | [`20261127-184840-run-all-6a3629`](../results/augmented_500/runs/20261127-184840-run-all-6a3629/summary.md) |
@@ -84,7 +87,7 @@ Profiler times are **not** benchmark times. *Overhead* is the profiled time divi
 ## 5. Observations computed from the runs
 
 * **default, 326 + 64 images** (run `20261127-012827-run-all-a42c14`): 80 % of the time is single-core work (CPU/wall ≈ 1): `extract.train` 30 %, `train.selection` 28 %, `extract.train.write` 8 %, `label.write` 8 %, `extract.test` 6 %. Parallelising exactly these stages perfectly on 12 logical cores would cap the end-to-end speedup at **3.76×** (Amdahl's law).
-* **augmented, 2,282 + 576 images** (run `20261128-122021-run-all-fd91de`): 58 % of the time is single-core work (CPU/wall ≈ 1): `train.selection` 24 %, `extract.train` 16 %, `train.fit.SVC-RBF` 13 %, `predict.train.infer` 5 %. Parallelising exactly these stages perfectly on 12 logical cores would cap the end-to-end speedup at **2.15×** (Amdahl's law).
+* **augmented, 2,282 + 576 images (augmented_optimised)** (run `20261128-193125-run-all-318c09`): 38 % of the time is single-core work (CPU/wall ≈ 1): `train.fit.SVC-RBF` 26 %, `predict.train.infer` 12 %. Parallelising exactly these stages perfectly on 12 logical cores would cap the end-to-end speedup at **1.54×** (Amdahl's law).
 * **default, 326 + 64 images, 9 runs:** hold-out F1 identical in all 9 runs (0.9014), so the pipeline is deterministic and any F1 change comes from a code or setting change; time-to-solution 608–1,733 s around a median of 707 s (spread 159 % of the median), so compare medians of repeated runs, not single runs.
 * **default, 60 + 6 images (smoke), 2 runs:** hold-out F1 identical in all 2 runs (0.8652), so the pipeline is deterministic and any F1 change comes from a code or setting change; time-to-solution 85–164 s around a median of 124 s (spread 63 % of the median), so compare medians of repeated runs, not single runs.
 * **cprofile** made the profiled command ×1.07 slower than the same workload without a profiler (median of 3 run(s)).
@@ -119,6 +122,29 @@ _Runs imported from before profilers were recorded show **not recorded**. Runs s
 * **Hardware context:** [HARDWARE.md](HARDWARE.md). 2 P-cores + 8 E-cores, a 15 W base power limit, 15.7 GB of RAM, about
   42.7 GB/s of memory bandwidth shared by every core, and a 512 GB disk.
 
+### 6.2 VTune on all augmented images: Python vs the C++/OpenMP pipeline (28 Nov 2026)
+
+* **The optimised pipeline halved the full run: 14,862 s → 7,557 s (1.97×), both under VTune.** Extraction ran 5.9× faster
+  (C++/OpenMP on 10 threads, prefetch), the feature files 39× (`.npz` instead of CSV), and RFE 5.2× (forest on all cores). Model CV, fits and
+  prediction did not change and are now **83 %** of the run. The SVC alone (CV + fit) is 67 %. With the three optimised parts at
+  zero time, the run still could not go below 6,695 s (2.2×, Amdahl), so the SVC is the next target.
+* **Faster, but not cheaper.** Extraction uses 1.45 s of CPU per image, against 1.27 s in Python. Only a third of the extraction
+  CPU time is the C++ descriptors. OpenCV's idle thread pool spins (922 s). The OpenMP workers spin-wait 38 % of their time
+  while the main thread computes the edge and shape descriptors in Python, tile by tile. The prefetch threads spend 755 s
+  decoding and resizing (scipy.ndimage inside scikit-image's anti-aliased `resize`).
+* **The Python baseline is library- and interpreter-bound on one core.** Its main thread does all the work (1.2 CPUs busy on
+  average): NumPy 24 %, scikit-image LBP/GLCM 19 %, the interpreter (`python313.dll`) 14 %, OpenCV 13 %, scipy.ndimage 10 %.
+  OpenCV's thread pool spins on the idle cores (19 % of the CPU time) for almost no work.
+* **Same model quality, not the same bits.** CV and hold-out F1 are identical (0.9624 / 0.9692). But the C++ features agree with
+  the Python ones only to about 1e-9, so libsvm ends at a slightly different SVC (19,356 vs 19,359 support vectors), and **8 of
+  182,912 tiles** change label, all on a decision or margin-rule boundary. Compare optimised runs with each other bit for bit,
+  and with the Python baseline through the F1 gate.
+* **VTune keeps only the first 1,000 MB of data by default.** Both full-run profiles stopped early (after 31 and 21 min), so neither
+  contains the SVC or the predict stages. Profile long stages on their own with `-data-limit=0`
+  ([runbook 5a.4](../runbook/05a_vtune.md#profile-the-stages-the-full-run-missed)).
+* Stage table, module and thread breakdowns, the check of the predictions, and what to change next:
+  [runbook/RESULTS_LOG.md](../runbook/RESULTS_LOG.md#2026-11-28-vtune-hotspots-on-all-augmented-images-python-vs-copenmp).
+
 _Add your own learnings below. This section is kept when the document is rebuilt; everything outside the two markers is overwritten._
 <!-- learnings:end -->
 
@@ -126,6 +152,9 @@ _Add your own learnings below. This section is kept when the document is rebuilt
 
 | Started | Command | Dataset | Images (train + test) | Profiler | Status | Wall (s) | Hold-out F1 | Run |
 |---|---|---|---|---|---|---:|---:|---|
+| 2026-11-28 19:31 | `cricket-detector run-all -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtu…` | augmented | 2,282 + 576 | vtune | success | 7,557.0 | 0.9692 | [`20261128-193125-run-all-318c09`](../results/augmented_optimised/augmented_all/runs/20261128-193125-run-all-318c09/summary.md) |
+| 2026-11-28 19:18 | `cricket-detector run-all -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtu…` | augmented | 2,282 + 576 | vtune | failed: NameError: name 'dtype' is not defined | 0.2 | – | [`20261128-191847-run-all-1b2258`](../results/augmented_optimised/augmented_all/runs/20261128-191847-run-all-1b2258/summary.md) |
+| 2026-11-28 19:15 | `cricket-detector run-all -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtu…` | augmented | 2,282 + 576 | vtune | failed: CppBackendError: C++ feature library not found. Build it wit | 0.0 | – | [`20261128-191523-run-all-32ce31`](../results/augmented_optimised/augmented_all/runs/20261128-191523-run-all-32ce31/summary.md) |
 | 2026-11-28 12:20 | `cricket-detector run-all --augmented --img all --profiler vtune` | augmented | 2,282 + 576 | vtune | success | 14,862.4 | 0.9692 | [`20261128-122021-run-all-fd91de`](../results/augmented_all/runs/20261128-122021-run-all-fd91de/summary.md) |
 | 2026-11-27 23:31 | `cricket-detector run-all --augmented --img all` | augmented | 2,282 + – | none | failed: OSError: [Errno 28] No space left on device | 2,445.7 | – | [`20261127-233133-run-all-43f873`](../results/augmented_all/runs/20261127-233133-run-all-43f873/summary.md) |
 | 2026-11-27 19:31 | `cricket-detector run-all --augmented --img all --profiler vtune` | augmented | 2,282 + 576 | vtune | failed: OSError: [Errno 28] No space left on device | 3,406.4 | – | [`20261127-193120-run-all-cd2837`](../results/augmented_all/runs/20261127-193120-run-all-cd2837/summary.md) |
