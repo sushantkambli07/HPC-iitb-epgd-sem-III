@@ -44,8 +44,8 @@ If `verify-data` fails on a teammate's machine, the datasets differ, so **do not
 ## 4. Run
 
 ```powershell
-cricket-detector run-all                          # full pipeline, baseline settings (same as --default)
-cricket-detector run-all -c configs/smoke.yaml    # 60 images, about 2 minutes, separate output folders
+cricket-detector run-all                          # full pipeline, baseline settings
+cricket-detector run-all -c configs/smoke.yaml    # 225 train + 56 test augmented images, about 10 minutes, separate output folders
 cricket-detector run-all --stages train,predict   # re-use existing features
 cricket-detector run-all --augmented --img 500    # 500 augmented images (399 train + 101 test) -> results/augmented_500
 cricket-detector run-all --augmented --img all    # all 2,282 + 576 augmented images (needs ~21 GB RAM, see the runbook)

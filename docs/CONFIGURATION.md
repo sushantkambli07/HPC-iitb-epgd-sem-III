@@ -30,6 +30,7 @@ HPC rule: **never edit `configs/default.yaml` for an experiment.** Use `-o`, or 
 | `processed` | `data/processed` | Feature tables |
 | `artifacts` | `artifacts` | Model bundle, training report |
 | `results` | `results` | Predictions, evaluation, grid CSV, `runs/` |
+| `cache` | `data/cache` | Per-image feature cache (`features.cache: true`); safe to delete |
 | `final` | `final` | `RESULTS.md` (the cumulative results document) and `run_history.jsonl` (one line per run). Committed. `RESULTS.md` links `HARDWARE.md` when that hand-written page is there |
 
 The CLI options `--default` / `--augmented` replace `train_images`, `test_images` and `annotations` with the dataset's folders, and
@@ -90,6 +91,22 @@ Predictions, grids and the submission file stay CSV in both formats.
 | `models.svc.cache_size` | `200` | Kernel cache in MB. **E3b knob** |
 
 `n_jobs` values: `null` = library default (1 for scikit-learn), `-1` = all logical cores, `k ≥ 1` = k workers. `0` is rejected.
+
+### `features`
+
+Feature extraction backend and its HPC options. Every default is the Sem-1 baseline; see
+[docs/hpc/OPTIMISATION_REPORT.md](hpc/OPTIMISATION_REPORT.md) for measurements.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `backend` | `python` | `python` (Sem-1 descriptors) or `cpp` (C++/OpenMP library in `cpp/`, same features) |
+| `n_threads` | `0` | `cpp` only: OpenMP threads per image. `N` = exactly N, `0` = all logical CPUs, `-k` = all but k. The presets use `-2` (leave two for the prefetch loaders), which suits any machine |
+| `storage` | `csv` | Feature tables: `csv` or `npz` (binary, bit-exact, ~18× faster write). **E1b knob** |
+| `prefetch` | `0` | Images decoded and resized ahead in background threads; `0` = off, 2 is enough. **E1d knob** |
+| `cache` | `false` | Reuse per-image features from `paths.cache` across runs. Keep off for benchmarks. **E1d knob** |
+
+Ready-made presets with every adopted optimisation: `configs/experiments/optimised.yaml` (full data) and
+`configs/experiments/smoke_optimised.yaml` (smoke subset, separate output folders).
 
 ### `inference`
 

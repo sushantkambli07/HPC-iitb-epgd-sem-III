@@ -21,6 +21,7 @@ Thumbs.db
 # --- Data (never commit images: copyright + size) ---------------------------
 data/raw/
 data/processed/
+data/cache/
 data/augmented/
 # data/annotations/ and data/manifest.json ARE committed (small, our own labels)
 
@@ -39,3 +40,7 @@ final/*.bak
 # --- Secrets -------------------------------------------------------------------
 .env
 *.pem
+.conda-env/
+cpp/build/
+
+input/

@@ -1,0 +1,21 @@
+# configs/smoke.yaml with every adopted HPC optimisation; outputs in separate folders so they
+# never mix with the baseline smoke results.
+#   cricket-detector run-all -c configs/experiments/smoke_optimised.yaml
+extends: ../smoke.yaml
+
+paths:
+  root: ../..
+  processed: data/processed/smoke_optimised
+  artifacts: artifacts/smoke_optimised
+  results: results/smoke_optimised
+
+features:
+  backend: cpp
+  n_threads: -2                     # all logical CPUs but 2 (left for the prefetch loaders):
+                                    # 6 of 8 on the Ryzen 5 3500U, 10 of 12 on the i7-1355U
+  prefetch: 2
+  storage: npz
+
+training:
+  feature_selection:
+    rfe_n_jobs: -1

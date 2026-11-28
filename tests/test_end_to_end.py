@@ -77,3 +77,18 @@ def test_failure_is_recorded_and_returns_1(synthetic_project):
 def test_bad_override_returns_2(synthetic_project):
     cfg = str(synthetic_project / "configs/test.yaml")
     assert main(["info", "-c", cfg, "-o", "training.nope=1"]) == 2
+
+
+@pytest.mark.slow
+def test_run_all_with_binary_storage(synthetic_project):
+    cfg = str(synthetic_project / "configs/test.yaml")
+    assert main(["run-all", "-c", cfg, "-o", "features.storage=npz"]) == 0
+
+    processed = synthetic_project / "data/processed"
+    assert sorted(p.name for p in processed.iterdir()) == [
+        "features_test.npz", "features_train.npz", "train_labeled.npz"]
+    grid = pd.read_csv(synthetic_project / "results/group_03_output.csv")  # submission stays CSV
+    assert grid["TrainOrTest"].value_counts().to_dict() == {"Train": 12, "Test": 3}
+    record = json.loads(sorted((synthetic_project / "results/runs").glob("*/run.json"))[-1].read_text())
+    writes = [s for s in record["stages"] if s["name"].endswith(".write") and "format" in s]
+    assert writes and all(s["format"] == "npz" for s in writes)
