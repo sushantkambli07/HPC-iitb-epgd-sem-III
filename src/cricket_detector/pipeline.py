@@ -40,10 +40,10 @@ from cricket_detector.data.io import (
     write_table,
 )
 from cricket_detector.data.labeling import attach_labels
-from cricket_detector.features.extractor import extract_dataset
+from cricket_detector.features.extractor import extract_dataset, opencv_threads
 from cricket_detector.inference import evaluation
 from cricket_detector.inference.grid_output import build_grid, combine_grids
-from cricket_detector.inference.marker import draw_prediction_overlay
+from cricket_detector.inference.marker import draw_overlays
 from cricket_detector.inference.predictor import Predictor, predictions_table
 from cricket_detector.modeling.artifacts import ModelBundle
 from cricket_detector.modeling.trainer import train_model
@@ -78,6 +78,9 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
         info = cpp_backend.library_info()
         n_threads = cpp_backend.resolve_threads(config.features.n_threads)
         extractor_kwargs["compute"] = partial(cpp_backend.features_from_arrays, n_threads=n_threads)
+        if config.features.overlap_python:  # A6: edge + shape in the load step
+            extractor_kwargs["prepare"] = cpp_backend.python_features
+            logger.info("Edge and shape descriptors run in the load step (features.overlap_python)")
         stage_backend = f"cpp-openmp-{n_threads}t"
         library_version = info["version"]
         logger.info("C++ feature backend: %s, %s OpenMP thread(s)", info["version"], n_threads)
@@ -102,9 +105,14 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
                 paths = image_index.test_images(
                     config.paths.test_images, config.data.image_extensions, config.data.test_subset
                 )
-            table, report = extract_dataset(
-                paths, progress_every=config.runtime.progress_every, **extractor_kwargs
-            )
+            with opencv_threads(config.features.opencv_threads):  # A5
+                table, report = extract_dataset(
+                    paths, progress_every=config.runtime.progress_every, **extractor_kwargs
+                )
+            if config.features.opencv_threads is not None:
+                st["opencv_threads"] = config.features.opencv_threads
+            if "prepare" in extractor_kwargs:
+                st["overlap_python"] = True
             st.update(
                 n_images=report.n_images_ok,
                 n_failed=len(report.failed_images),
@@ -187,14 +195,15 @@ def run_predict(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
     with recorder.stage("predict.load_model"):
         bundle = ModelBundle.load(config.model_bundle_file)
     predictor = Predictor(bundle, apply_rule=config.inference.apply_margin_rule,
-                          margin=config.inference.min_confidence_margin)
+                          margin=config.inference.min_confidence_margin,
+                          n_jobs=config.inference.n_jobs)
 
     for name in resolve_splits(split):
         source = config.labelled_train_file if name == "train" else config.features_file(name)
         with recorder.stage(f"predict.{name}.read", format=config.table_format) as st:
             features = read_features(source, config.storage.dtype)
             st["rows"] = len(features)
-        with recorder.stage(f"predict.{name}.infer") as st:
+        with recorder.stage(f"predict.{name}.infer", n_jobs=config.inference.n_jobs) as st:
             result = predictor.predict(features)
             table = predictions_table(features, result)
             st.update(tiles=len(table), images=int(table["image"].nunique()),
@@ -248,8 +257,9 @@ def run_mark(config: AppConfig, recorder: RunRecorder, splits: Sequence[str] | N
     for name in wanted:
         label = SPLITS[name]
         rows = grid[grid["TrainOrTest"].str.lower() == label.lower()]
-        with recorder.stage(f"mark.{name}") as st:
-            written = missing = 0
+        with recorder.stage(f"mark.{name}", n_jobs=config.marker.n_jobs) as st:
+            jobs = []
+            missing = 0
             for _, row in rows.iterrows():
                 image_path = config.image_dir(name) / row["ImageFileName"]
                 if not image_path.is_file():
@@ -257,12 +267,12 @@ def run_mark(config: AppConfig, recorder: RunRecorder, splits: Sequence[str] | N
                     logger.warning("Image not found for overlay: %s", image_path)
                     continue
                 cells = row[[f"c{i:02d}" for i in range(1, 65)]].astype(int).tolist()
-                draw_prediction_overlay(
-                    image_path, config.marked_dir(name) / f"marked_{row['ImageFileName']}", cells,
-                    alpha=config.marker.alpha, font_size=config.marker.font_size,
-                    draw_numbers=config.marker.draw_cell_numbers,
-                )
-                written += 1
+                jobs.append((image_path, config.marked_dir(name) / f"marked_{row['ImageFileName']}",
+                             cells))
+            written = len(draw_overlays(
+                jobs, config.marker.n_jobs, alpha=config.marker.alpha,
+                font_size=config.marker.font_size, draw_numbers=config.marker.draw_cell_numbers,
+            ))
             st.update(images=written, missing=missing)
         logger.info("%s: %d overlay(s) written to %s", name, written, config.marked_dir(name))
 

@@ -144,18 +144,42 @@ def _offsets(names: tuple[str, ...]) -> dict[str, slice]:
 
 _CORE = _offsets(CPP_DESCRIPTORS)
 _FULL = _offsets(tuple(DESCRIPTOR_SIZES))
+#: Descriptors computed in Python (OpenCV) for every tile, in this order.
+PYTHON_DESCRIPTORS: tuple[str, ...] = ("edge", "shape")
+_PY = _offsets(PYTHON_DESCRIPTORS)
+PYTHON_WIDTH = sum(DESCRIPTOR_SIZES[name] for name in PYTHON_DESCRIPTORS)  # 14
 
 
-def features_from_arrays(image_rgb: np.ndarray, image_gray: np.ndarray, n_threads: int = 0) -> np.ndarray:
-    """Full ``(64, 3290)`` Sem-1 feature matrix from a pre-processed image."""
+def python_features(image_rgb: np.ndarray, image_gray: np.ndarray) -> np.ndarray:
+    """Python part: ``(64, 14)`` = edge | shape per tile (OpenCV Canny, Sobel, contours).
+
+    Needs only the pre-processed image, so it can run in a prefetch loader thread
+    (``features.overlap_python``, A6) while the main thread runs the C++ core.
+    """
+    out = np.empty((TILES_PER_IMAGE, PYTHON_WIDTH), dtype=np.float64)
+    for i, j, tile_gray, _tile_rgb in iter_tiles(image_rgb, image_gray):
+        row = i * GRID_SIZE + j
+        out[row, _PY["edge"]] = edge_density_features(tile_gray)
+        out[row, _PY["shape"]] = shape_features(tile_gray)
+    return out
+
+
+def features_from_arrays(
+    image_rgb: np.ndarray, image_gray: np.ndarray, n_threads: int = 0,
+    prepared: np.ndarray | None = None,
+) -> np.ndarray:
+    """Full ``(64, 3290)`` Sem-1 feature matrix from a pre-processed image.
+
+    ``prepared``: the :func:`python_features` of this image if they were computed already
+    (in the load step); otherwise they are computed here, after the C++ core.
+    """
     core = core_features(image_rgb, image_gray, n_threads)
     features = np.empty((TILES_PER_IMAGE, N_FEATURES), dtype=np.float64)
     for name in CPP_DESCRIPTORS:
         features[:, _FULL[name]] = core[:, _CORE[name]]
-    for i, j, tile_gray, _tile_rgb in iter_tiles(image_rgb, image_gray):
-        row = i * GRID_SIZE + j
-        features[row, _FULL["edge"]] = edge_density_features(tile_gray)
-        features[row, _FULL["shape"]] = shape_features(tile_gray)
+    python_part = prepared if prepared is not None else python_features(image_rgb, image_gray)
+    for name in PYTHON_DESCRIPTORS:
+        features[:, _FULL[name]] = python_part[:, _PY[name]]
     return features
 
 

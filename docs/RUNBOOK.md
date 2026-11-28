@@ -93,22 +93,26 @@ to about 20 % of its normal clock and every stage ran 3-7x slower. Before timed 
 
 ## 5. Measurements so far
 
-### All augmented images (2,282 train + 576 test), both under VTune
+### All augmented images (2,282 train + 576 test), all under VTune
 
-28 Nov 2026, one run each, so the times include the profiler and are indicative only. The optimised run used
-`configs\experiments\augmented_optimised.yaml`, which is `--opt` plus the RFE forest on all cores (`--rfe`). Details:
-[runbook/RESULTS_LOG.md](../runbook/RESULTS_LOG.md#2026-11-28-vtune-hotspots-on-all-augmented-images-python-vs-copenmp).
+28–29 Nov 2026, one run each, so the times include the profiler and are indicative only. The optimised runs used
+`configs\experiments\augmented_optimised.yaml`, which is `--opt` plus the RFE forest on all cores (`--rfe`). Since 29 Nov
+the preset also turns on Phase A of [runbook/OPTIMISATION_PLAN_AUGMENTED.md](../runbook/OPTIMISATION_PLAN_AUGMENTED.md).
+Details: [runbook/RESULTS_LOG.md](../runbook/RESULTS_LOG.md#2026-11-28-vtune-hotspots-on-all-augmented-images-python-vs-copenmp)
+and [the Phase A entry](../runbook/RESULTS_LOG.md#2026-11-29-phase-a-on-all-augmented-images-7557--3236-s-same-results).
 
-| Measure | Python (baseline) | C++/OpenMP + npz + prefetch + RFE on all cores |
-|---|---|---|
-| Train feature extraction | 0.98 images/s (2,326 s) | 5.94 images/s (384 s) |
-| Feature files, write + read | 1,637 s, CSV, 18.4 GB | 42 s, `.npz`, 8.3 GB |
-| Feature selection (RFE) | 3,630 s, 1 core | 693 s, all cores |
-| Model CV + fits, predict, mark (unchanged) | 6,649 s | 6,287 s |
-| Whole run | 14,862 s (4.1 h) | **7,557 s (2.1 h), 1.97×** |
-| Hold-out F1 | 0.9692 | 0.9692 |
+| Measure | Python (baseline) | C++/OpenMP + npz + prefetch + RFE on all cores | + Phase A (29 Nov) |
+|---|---|---|---|
+| Train feature extraction | 0.98 images/s (2,326 s) | 5.94 images/s (384 s) | 6.42 images/s (356 s) |
+| Feature files, write + read | 1,637 s, CSV, 18.4 GB | 42 s, `.npz`, 8.3 GB | 55 s, `.npz`, 8.3 GB |
+| Feature selection (RFE) | 3,630 s, 1 core | 693 s, all cores | 695 s, all cores |
+| Model CV + fits | 5,635 s | 5,209 s | 1,652 s |
+| Predict, evaluate, mark | 1,014 s | 1,078 s | 331 s |
+| Whole run | 14,862 s (4.1 h) | **7,557 s (2.1 h), 1.97×** | **3,236 s (0.9 h), 4.59×** (2.34× against the C++ run) |
+| Hold-out F1 | 0.9692 | 0.9692 | 0.9692, bit-identical to the C++ run |
 
-The unchanged training and prediction stages are now 83 % of the optimised run. The SVC alone (cross-validation and fit) is 67 %.
+Before Phase A, training and prediction were 83 % of the optimised run. After it, the final SVC fit alone (1,616 s) is half of
+the run, then RFE (21.5 %) and extraction (14.2 %).
 
 ### Smoke size
 

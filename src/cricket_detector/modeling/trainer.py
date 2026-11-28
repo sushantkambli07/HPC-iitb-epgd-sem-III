@@ -12,6 +12,12 @@ Steps (each timed separately so the HPC analysis can see which one dominates):
 8. ``train.fit.<model>``  - refit on the full training split
 9. ``train.evaluate``     - hold-out metrics of the best (highest mean CV) model
 
+With ``training.schedule: concurrent`` (A2), steps 7 and 8 become one stage,
+``train.models``: every CV fold and every final fit of every model is one task
+on one process pool, so the longest task (the final SVC fit) no longer waits
+for the CV. The tasks are the same fits with the same seeds, so the scores and
+the fitted model are identical to the sequential schedule.
+
 Known limitation kept for baseline comparability: selection, resampling,
 scaling and PCA are fitted *before* the train/test split (as in Sem-1), so the
 hold-out metrics are optimistic. See docs/NOTEBOOK_MIGRATION.md.
@@ -20,18 +26,25 @@ hold-out metrics are optimistic. See docs/NOTEBOOK_MIGRATION.md.
 from __future__ import annotations
 
 import logging
+import os
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
 import pandas as pd
+from joblib import Parallel, delayed, effective_n_jobs
+from sklearn.base import clone
 from sklearn.decomposition import PCA
+from sklearn.metrics import check_scoring
 from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
 from sklearn.preprocessing import RobustScaler
+from sklearn.svm import SVC
 
-from cricket_detector.config import AppConfig
+from cricket_detector.config import AppConfig, SVCConfig
 from cricket_detector.constants import CLASS_NAMES, LABEL_COLUMN, METADATA_COLUMNS
 from cricket_detector.inference.evaluation import compute_metrics
+from cricket_detector.inference.predictor import parallel_predict
 from cricket_detector.modeling.artifacts import ModelBundle
 from cricket_detector.modeling.models import build_candidate_models
 from cricket_detector.modeling.sampling import class_distribution, rebalance
@@ -103,30 +116,20 @@ def train_model(df: pd.DataFrame, config: AppConfig, recorder: RunRecorder) -> T
 
     models = build_candidate_models(tcfg.models, seed)
     skf = StratifiedKFold(n_splits=tcfg.cv_folds, shuffle=True, random_state=seed)
-    cv_results: dict[str, dict[str, Any]] = {}
-    for name, model in models.items():
-        with recorder.stage(f"train.cv.{name}", cv_n_jobs=tcfg.cv_n_jobs) as st:
-            scores = cross_val_score(
-                model, X_train, y_train, cv=skf, scoring=tcfg.cv_scoring, n_jobs=tcfg.cv_n_jobs
-            )
-            st.update(cv_mean=float(np.mean(scores)), cv_std=float(np.std(scores)))
-        logger.info("%s CV %s: %.4f (+/- %.4f)", name, tcfg.cv_scoring,
-                    np.mean(scores), np.std(scores))
-        with recorder.stage(f"train.fit.{name}"):
-            model.fit(X_train, y_train)
-        cv_results[name] = {
-            "scores": [float(s) for s in scores],
-            "mean": float(np.mean(scores)),
-            "std": float(np.std(scores)),
-        }
+    if tcfg.schedule == "concurrent":
+        cv_results, fitted = _cv_and_fit_concurrently(models, X_train, y_train, skf, config,
+                                                      recorder)
+    else:
+        cv_results, fitted = _cv_and_fit_sequentially(models, X_train, y_train, skf, config,
+                                                      recorder)
 
     best_name = max(cv_results, key=lambda n: cv_results[n]["mean"])
-    best_model = models[best_name]
+    best_model = fitted[best_name]
     logger.info("Best model: %s (CV %s %.4f)", best_name, tcfg.cv_scoring,
                 cv_results[best_name]["mean"])
 
-    with recorder.stage("train.evaluate") as st:
-        y_pred = best_model.predict(X_test)
+    with recorder.stage("train.evaluate", n_jobs=config.inference.n_jobs) as st:
+        y_pred, _ = parallel_predict(best_model, X_test, config.inference.n_jobs, proba=False)
         holdout = compute_metrics(np.asarray(y_test), y_pred, CLASS_NAMES)
         st.update(f1_weighted=holdout["f1_weighted"], accuracy=holdout["accuracy"])
     logger.info("Hold-out weighted F1 %.4f, accuracy %.4f",
@@ -157,3 +160,142 @@ def train_model(df: pd.DataFrame, config: AppConfig, recorder: RunRecorder) -> T
 
 def _without_report(metrics: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in metrics.items() if k != "classification_report"}
+
+
+# --------------------------------------------------------------------------- CV + final fits
+def _cv_summary(scores) -> dict[str, Any]:
+    return {"scores": [float(s) for s in scores], "mean": float(np.mean(scores)),
+            "std": float(np.std(scores))}
+
+
+def _cv_estimator(model, svc: SVCConfig):
+    """The estimator the CV folds fit (A1 = E3c).
+
+    ``cross_val_score`` scores with ``predict``, which libsvm computes from the decision
+    function, not from the probability calibration. With ``svc.cv_probability: false`` the
+    folds skip libsvm's internal 5-fold calibration; the scores stay identical.
+    """
+    if isinstance(model, SVC) and model.probability and not svc.cv_probability:
+        return clone(model).set_params(probability=False)
+    return model
+
+
+def _fit_final(model, X, y, final_cache_size: float | None):
+    """Fit ``model`` in place on the whole training split; returns it.
+
+    ``final_cache_size`` (A7 = E3b): kernel cache in MB for this fit only. The cache changes
+    how often libsvm recomputes kernel values, not the solution; the configured value is
+    restored afterwards so the saved model carries the usual parameters.
+    """
+    if final_cache_size is not None and isinstance(model, SVC):
+        configured = model.cache_size
+        model.set_params(cache_size=final_cache_size)
+        try:
+            model.fit(X, y)
+        finally:
+            model.set_params(cache_size=configured)
+        return model
+    return model.fit(X, y)
+
+
+def _cv_and_fit_sequentially(models, X, y, skf, config: AppConfig, recorder: RunRecorder):
+    """Sem-1 order: for each model, its CV (folds on ``cv_n_jobs`` processes), then its fit."""
+    tcfg = config.training
+    svc = tcfg.models.svc
+    cv_results: dict[str, dict[str, Any]] = {}
+    fitted: dict[str, Any] = {}
+    for name, model in models.items():
+        with recorder.stage(f"train.cv.{name}", cv_n_jobs=tcfg.cv_n_jobs) as st:
+            scores = cross_val_score(
+                _cv_estimator(model, svc), X, y, cv=skf, scoring=tcfg.cv_scoring,
+                n_jobs=tcfg.cv_n_jobs,
+            )
+            st.update(cv_mean=float(np.mean(scores)), cv_std=float(np.std(scores)))
+        logger.info("%s CV %s: %.4f (+/- %.4f)", name, tcfg.cv_scoring,
+                    np.mean(scores), np.std(scores))
+        with recorder.stage(f"train.fit.{name}"):
+            fitted[name] = _fit_final(model, X, y, svc.final_cache_size)
+        cv_results[name] = _cv_summary(scores)
+    return cv_results, fitted
+
+
+def _run_training_task(estimator, X, y, train_idx, test_idx, scoring: str,
+                       final_cache_size: float | None):
+    """One task of the concurrent schedule: a final fit (no indices) or one CV fold.
+
+    A fold does what ``cross_val_score`` does for it: fit a clone on the training rows and
+    score the held-out rows with the same scorer. Returns (fitted model or score, wall, cpu).
+    """
+    t0, c0 = time.perf_counter(), time.process_time()
+    if train_idx is None:
+        result = _fit_final(estimator, X, y, final_cache_size)
+    else:
+        estimator.fit(X[train_idx], y[train_idx])
+        result = check_scoring(estimator, scoring=scoring)(estimator, X[test_idx], y[test_idx])
+    return result, time.perf_counter() - t0, time.process_time() - c0
+
+
+def _cv_and_fit_concurrently(models, X, y, skf, config: AppConfig, recorder: RunRecorder):
+    """A2 (E4b): every CV fold and every final fit of every model as one task list.
+
+    The final fits are speculative: all models are fitted while the CV runs, and only the
+    winner is kept. They are submitted first because the final SVC fit is the longest task
+    (the critical path). Models with their own thread pool (RandomForest ``n_jobs``) get
+    ``cpu_count // concurrent tasks`` threads per task so the pool does not oversubscribe the
+    CPU; ``n_jobs`` does not change a forest's trees, and the configured value is restored on
+    the returned model.
+    """
+    tcfg = config.training
+    svc = tcfg.models.svc
+    X = np.asarray(X)
+    y = np.asarray(y)
+    splits = list(skf.split(X, y))
+    workers = effective_n_jobs(tcfg.cv_n_jobs)
+    n_tasks = len(models) * (len(splits) + 1)
+    threads = max(1, (os.cpu_count() or 1) // max(1, min(workers, n_tasks)))
+
+    def with_threads(estimator):
+        if "n_jobs" in estimator.get_params():
+            estimator.set_params(n_jobs=threads)
+        return estimator
+
+    tasks = [(name, None, with_threads(clone(model)), None, None) for name, model in models.items()]
+    for name, model in models.items():
+        cv_model = _cv_estimator(model, svc)
+        tasks += [(name, k, with_threads(clone(cv_model)), train_idx, test_idx)
+                  for k, (train_idx, test_idx) in enumerate(splits)]
+
+    with recorder.stage("train.models", schedule="concurrent", workers=workers, tasks=n_tasks,
+                        threads_per_task=threads) as st:
+        logger.info("Training %d model(s): %d tasks (CV folds + final fits) on %d worker(s), "
+                    "%d thread(s) per task", len(models), n_tasks, workers, threads)
+        outputs = Parallel(n_jobs=workers)(
+            delayed(_run_training_task)(estimator, X, y, train_idx, test_idx, tcfg.cv_scoring,
+                                        svc.final_cache_size)
+            for _, _, estimator, train_idx, test_idx in tasks
+        )
+        scores: dict[str, list[float]] = {name: [0.0] * len(splits) for name in models}
+        fitted: dict[str, Any] = {}
+        fit_wall: dict[str, float] = {}
+        fold_wall: dict[str, float] = {name: 0.0 for name in models}
+        worker_cpu = 0.0
+        for (name, fold, _, _, _), (result, wall, cpu) in zip(tasks, outputs, strict=True):
+            worker_cpu += cpu
+            if fold is None:
+                configured = models[name].get_params().get("n_jobs")
+                if "n_jobs" in result.get_params():
+                    result.set_params(n_jobs=configured)
+                fitted[name] = result
+                fit_wall[name] = round(wall, 2)
+            else:
+                scores[name][fold] = result
+                fold_wall[name] = max(fold_wall[name], round(wall, 2))
+        cv_results = {name: _cv_summary(scores[name]) for name in models}
+        st.update(cv={n: round(r["mean"], 6) for n, r in cv_results.items()},
+                  fit_wall_s=fit_wall, slowest_fold_wall_s=fold_wall,
+                  worker_cpu_s=round(worker_cpu, 1))
+    for name, result in cv_results.items():
+        logger.info("%s CV %s: %.4f (+/- %.4f); fit %.1f s, slowest fold %.1f s", name,
+                    tcfg.cv_scoring, result["mean"], result["std"], fit_wall[name],
+                    fold_wall[name])
+    return cv_results, fitted

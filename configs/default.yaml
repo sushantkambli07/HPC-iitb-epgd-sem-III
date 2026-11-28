@@ -38,6 +38,7 @@ training:
   cv_folds: 5
   cv_scoring: f1_weighted
   cv_n_jobs: -1                     # Sem-1 value. HPC knob: E3/E4 (nested parallelism)
+  schedule: sequential              # sequential = Sem-1 | concurrent: CV folds + final fits as one task list (A2)
   use_pca: true
   pca_variance: 0.95
   feature_selection:
@@ -67,16 +68,20 @@ training:
       probability: true             # adds an internal 5-fold CV per fit. HPC knob: E3c
       class_weight: balanced
       cache_size: 200               # MB (sklearn default). HPC knob: E3b
+      cv_probability: true          # false: CV folds skip the calibration; same scores (A1 = E3c)
+      final_cache_size: null        # MB for the final fit only; null = cache_size (A7)
 
 inference:
   apply_margin_rule: true
   min_confidence_margin: 0.45       # top1 - top2 <= 0.45 -> Background (Sem-1 rule)
+  n_jobs: null                      # worker processes for chunked inference; null = 1 (A3)
 
 marker:
   splits: [test]                    # which splits get overlay images
   alpha: 140
   font_size: 40
   draw_cell_numbers: true
+  n_jobs: null                      # worker processes, one image per task; null = 1 (A4)
 
 features:
   backend: python                   # python = Sem-1 baseline | cpp = C++/OpenMP library in cpp/
@@ -84,6 +89,8 @@ features:
   storage: csv                      # feature tables: csv = Sem-1 baseline | npz = binary (E1b, much faster I/O)
   prefetch: 0                       # images decoded + resized ahead in background threads (0 = off; 1-2 is enough)
   cache: false                      # reuse per-image features across runs (data/cache); keep off for benchmarks
+  opencv_threads: null              # OpenCV threads during extraction; null = OpenCV default, 0 = serial (A5)
+  overlap_python: false             # cpp only: edge + shape descriptors in the prefetch loaders (A6)
 
 runtime:
   log_level: INFO

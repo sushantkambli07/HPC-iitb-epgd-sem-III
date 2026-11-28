@@ -260,6 +260,20 @@ The stage comparison, the module and thread breakdowns, the check of the predict
 [RESULTS_LOG.md](RESULTS_LOG.md#2026-11-28-vtune-hotspots-on-all-augmented-images-python-vs-copenmp). The learnings are in
 [final/RESULTS.md](../final/RESULTS.md), section 6.2.
 
+#### The Phase A run of 29 Nov 2026
+
+Run `20261129-000422-run-all-928c00`, the same command with the preset now including Phase A; result
+`results\profiling\20261129-0003-base\08_vtune\hs_aug_cpp_opt_all`. It took 3,236 s, and the data limit stopped the
+collection after the first 1,251 s again (extract, label, RFE). The exports were made with the loop above, from a copy without
+`data.0`, because the GUI had the result open. Against 28 Nov:
+
+* OpenCV's thread pool is gone (A5: 922 s of CPU time, almost all spin), but the 9 OpenMP workers now spin 1,711 s instead of
+  804 s, so the total spin is unchanged (1,739 → 1,753 s).
+* The 12 worker processes of `train.models` appear as separate `python.exe` rows in `_processes.csv`, because VTune follows child
+  processes. Only their first 21 s are in the profile.
+
+Stage times and learnings: [RESULTS_LOG.md](RESULTS_LOG.md#2026-11-29-phase-a-on-all-augmented-images-7557--3236-s-same-results) and [final/RESULTS.md](../final/RESULTS.md), section 6.3.
+
 ## 5a.5 Part B: hardware counters (Memory Integrity off, for this session only)
 
 > **Security note.** Turning Memory Integrity off weakens the protection of the Windows kernel. Turn it off only for this

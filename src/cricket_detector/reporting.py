@@ -80,8 +80,8 @@ def stage_group(name: str) -> str:
         return "File write / read"
     if name == "train.selection":
         return "Feature selection"
-    if name.startswith(("train.cv.", "train.fit.")):
-        return "Model CV + fits"
+    if name.startswith(("train.cv.", "train.fit.")) or name == "train.models":
+        return "Model CV + fits"  # train.models: CV + fits as one task list (schedule: concurrent)
     if name.startswith(("predict.", "mark.")):
         return "Predict, evaluate, mark"
     return "Other"

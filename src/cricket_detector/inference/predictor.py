@@ -4,6 +4,10 @@ Margin rule: if ``P(top-1) - P(top-2) <= min_confidence_margin`` the tile is
 reported as Background (0). Sem-1 used 0.45 (the in-code comment said 0.3; the
 code used 0.45, which is what is kept here). The notebook applied the rule in
 a Python loop; here it is vectorised - the result is identical (unit-tested).
+
+``inference.n_jobs`` (A3): the tiles are split into contiguous chunks that worker
+processes predict in parallel. libsvm predicts every row on its own, so the
+labels and probabilities are identical to one call on the whole matrix.
 """
 
 from __future__ import annotations
@@ -13,12 +17,46 @@ from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+from joblib import Parallel, delayed, effective_n_jobs
 
 from cricket_detector.constants import LABEL_COLUMN, METADATA_COLUMNS
 from cricket_detector.modeling.artifacts import BundleError, ModelBundle
 from cricket_detector.modeling.selection import apply_selector
 
 logger = logging.getLogger(__name__)
+
+#: Smallest chunk worth a task: below this, process overhead outweighs the work.
+MIN_CHUNK_ROWS = 256
+#: Chunks per worker, so the fast and slow cores (P / E) even out at the end.
+CHUNKS_PER_WORKER = 4
+
+
+def _predict_chunk(model, X: np.ndarray, proba: bool):
+    return model.predict(X), (model.predict_proba(X) if proba else None)
+
+
+def parallel_predict(
+    model, X: np.ndarray, n_jobs: int | None = None, *, proba: bool = True,
+    min_chunk: int = MIN_CHUNK_ROWS,
+) -> tuple[np.ndarray, np.ndarray | None]:
+    """``model.predict(X)`` and, when ``proba`` and available, ``model.predict_proba(X)``.
+
+    With ``n_jobs`` (> 1 or -1) the rows are predicted in contiguous chunks on worker
+    processes and concatenated in order. Models with their own thread pool (``n_jobs``
+    parameter other than 1, e.g. RandomForest) are left to it.
+    """
+    proba = proba and hasattr(model, "predict_proba")
+    workers = effective_n_jobs(n_jobs) if n_jobs is not None else 1
+    own_pool = model.get_params().get("n_jobs") not in (None, 1)
+    n_chunks = min(workers * CHUNKS_PER_WORKER, len(X) // max(1, min_chunk))
+    if workers <= 1 or own_pool or n_chunks < 2:
+        return _predict_chunk(model, X, proba)
+    bounds = np.linspace(0, len(X), n_chunks + 1).astype(int)
+    parts = Parallel(n_jobs=workers)(
+        delayed(_predict_chunk)(model, X[a:b], proba) for a, b in zip(bounds[:-1], bounds[1:], strict=True)
+    )
+    y = np.concatenate([part[0] for part in parts])
+    return y, (np.concatenate([part[1] for part in parts]) if proba else None)
 
 
 def apply_margin_rule(
@@ -46,10 +84,12 @@ class PredictionResult:
 class Predictor:
     """Apply the fitted selector -> scaler -> PCA -> model chain to a feature table."""
 
-    def __init__(self, bundle: ModelBundle, *, apply_rule: bool = True, margin: float = 0.45):
+    def __init__(self, bundle: ModelBundle, *, apply_rule: bool = True, margin: float = 0.45,
+                 n_jobs: int | None = None):
         self.bundle = bundle
         self.apply_rule = apply_rule
         self.margin = margin
+        self.n_jobs = n_jobs  # inference.n_jobs (A3); None = one process
 
     def transform(self, features: pd.DataFrame) -> np.ndarray:
         missing = [c for c in self.bundle.feature_columns if c not in features.columns]
@@ -68,8 +108,7 @@ class Predictor:
     def predict(self, features: pd.DataFrame) -> PredictionResult:
         model = self.bundle.model
         Z = self.transform(features)
-        y_raw = model.predict(Z)
-        proba = model.predict_proba(Z) if hasattr(model, "predict_proba") else None
+        y_raw, proba = parallel_predict(model, Z, self.n_jobs)
         if proba is not None and self.apply_rule:
             y_pred = apply_margin_rule(y_raw, proba, self.margin)
         else:

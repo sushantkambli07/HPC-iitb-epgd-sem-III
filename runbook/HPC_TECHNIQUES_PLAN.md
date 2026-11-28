@@ -1,6 +1,8 @@
 # Plan: which HPC techniques from the course to apply, and in what order
 
 **Status: plan only, nothing implemented yet** (22 Nov 2026).
+**Update 28 Nov 2026:** on all augmented images the SVC is 67 % of the optimised run, so the next steps are in
+[OPTIMISATION_PLAN_AUGMENTED.md](OPTIMISATION_PLAN_AUGMENTED.md).
 **Sources:** the course folder `C:\Sushant\IITB-EPGD\Sem-III\HPC` (week folders, capstone proposal, submission guidelines)
 and the measured runs in `results/runs/`.
 Per-experiment details are in [docs/hpc/HPC_IMPROVEMENTS.md](../docs/hpc/HPC_IMPROVEMENTS.md). The commands for running

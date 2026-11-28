@@ -19,6 +19,16 @@ Two optional, opt-in optimisations (both off = Sem-1 baseline behaviour):
 * **cache** (``features.cache = true``, see :mod:`.cache`): load first hashes
   the file; an image whose features were computed before (same bytes, same
   backend/versions) skips decode, resize and compute entirely.
+
+Two more for the C++ backend (runbook/OPTIMISATION_PLAN_AUGMENTED.md, Phase A):
+
+* **prepare** (``features.overlap_python``, A6): part of compute that runs in
+  the load step instead. The C++ backend uses it for the edge and shape
+  descriptors, which stay in Python: with prefetch they run in the loader
+  threads while the main thread runs the C++ core of an earlier image.
+* :func:`opencv_threads` (``features.opencv_threads``, A5): OpenCV's own thread
+  pool for the duration of an extraction. Its per-tile calls are too small for
+  the pool, whose threads then mostly spin.
 """
 
 from __future__ import annotations
@@ -29,9 +39,12 @@ import time
 from collections import deque
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
+import cv2
 import numpy as np
 import pandas as pd
 
@@ -50,6 +63,27 @@ logger = logging.getLogger(__name__)
 
 #: compute step: (resized rgb, gray) -> (64, N_FEATURES) float64
 ComputeFn = Callable[[np.ndarray, np.ndarray], np.ndarray]
+#: optional part of compute run in the load step: (resized rgb, gray) -> anything; its result
+#: reaches compute as the keyword argument ``prepared``
+PrepareFn = Callable[[np.ndarray, np.ndarray], Any]
+
+
+@contextmanager
+def opencv_threads(n_threads: int | None) -> Iterator[None]:
+    """Run OpenCV with ``n_threads`` threads inside the block (A5).
+
+    ``None`` leaves OpenCV as it is (baseline); ``0`` runs it serially. The previous setting is
+    restored afterwards. The setting is process-wide, so it covers the prefetch threads too.
+    """
+    if n_threads is None:
+        yield
+        return
+    previous = cv2.getNumThreads()
+    cv2.setNumThreads(n_threads)
+    try:
+        yield
+    finally:
+        cv2.setNumThreads(previous)
 
 
 def features_from_arrays(image_rgb: np.ndarray, image_gray: np.ndarray) -> np.ndarray:
@@ -94,20 +128,25 @@ class _Loaded:
     features: np.ndarray | None = None
     arrays: tuple[np.ndarray, np.ndarray] | None = None
     cache_key: str | None = None
+    prepared: Any = None  # result of the prepare step (A6), if any
 
 
-def _load(path: Path, cache: FeatureCache | None) -> _Loaded:
+def _load(path: Path, cache: FeatureCache | None, prepare: PrepareFn | None = None) -> _Loaded:
     if cache is None:
-        return _Loaded(arrays=preprocess(load_rgb(path)))  # unchanged baseline path
-    try:
-        data = path.read_bytes()
-    except OSError as exc:
-        raise ImageReadError(f"Cannot read image {path}: {exc}") from exc
-    key = cache.key(data)
-    cached = cache.get(key)
-    if cached is not None:
-        return _Loaded(features=cached, cache_key=key)
-    return _Loaded(arrays=preprocess(decode_rgb(data, path)), cache_key=key)
+        loaded = _Loaded(arrays=preprocess(load_rgb(path)))  # unchanged baseline path
+    else:
+        try:
+            data = path.read_bytes()
+        except OSError as exc:
+            raise ImageReadError(f"Cannot read image {path}: {exc}") from exc
+        key = cache.key(data)
+        cached = cache.get(key)
+        if cached is not None:
+            return _Loaded(features=cached, cache_key=key)
+        loaded = _Loaded(arrays=preprocess(decode_rgb(data, path)), cache_key=key)
+    if prepare is not None:
+        loaded.prepared = prepare(*loaded.arrays)
+    return loaded
 
 
 def _loads_in_order(
@@ -142,12 +181,14 @@ def extract_dataset(
     prefetch: int = 0,
     cache: FeatureCache | None = None,
     dtype: str = "float64",
+    prepare: PrepareFn | None = None,
 ) -> tuple[pd.DataFrame, ExtractionReport]:
     """Extract features of all images (output order = input order).
 
     ``compute`` is the per-image descriptor step: the Python baseline by
     default, or the C++/OpenMP backend (``cpp_backend.features_from_arrays``).
-    ``prefetch`` / ``cache``: see the module docstring (0 / None = baseline).
+    ``prefetch`` / ``cache`` / ``prepare``: see the module docstring (0 / None / None =
+    baseline).
 
     Returns a table with columns ``image, tile_i, tile_j, x_hog_0, ...``.
     Unreadable images are skipped and listed in the report (Sem-1 behaviour:
@@ -163,7 +204,7 @@ def extract_dataset(
     start = time.perf_counter()
 
     def load(path: Path) -> _Loaded:
-        return _load(path, cache)
+        return _load(path, cache, prepare)
 
     for index, (path, get) in enumerate(_loads_in_order(image_paths, load, prefetch), start=1):
         t0 = time.perf_counter()
@@ -181,7 +222,10 @@ def extract_dataset(
             features = loaded.features
         else:
             t1 = time.perf_counter()
-            features = compute(*loaded.arrays)
+            if loaded.prepared is None:
+                features = compute(*loaded.arrays)
+            else:
+                features = compute(*loaded.arrays, prepared=loaded.prepared)
             report.compute_seconds += time.perf_counter() - t1
             if cache is not None:
                 report.cache_misses += 1

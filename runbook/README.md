@@ -22,6 +22,7 @@ This folder is the *how*. The *why* (architecture, bottleneck analysis, improvem
 | – | [final/HARDWARE.md](../final/HARDWARE.md) | by hand | the reference laptop (2 P + 8 E cores, caches, memory, disk) and what it means for speedups, memory and VTune |
 | 6 | [HPC experiments and performance calculation](06_hpc_experiments_and_performance.md) | per experiment | speedup / efficiency / Karp–Flatt table + passed quality gate |
 | – | [HPC techniques plan (course week → technique → stage)](HPC_TECHNIQUES_PLAN.md) | | plan only |
+| – | [Next optimisations for the full augmented run (28 Nov)](OPTIMISATION_PLAN_AUGMENTED.md) | | Phase A measured: 7,557 → 3,236 s (29 Nov) |
 | – | [Phase 0 commands: step by step](PHASE0_COMMANDS.md) | ~3 h (80 min unattended) | E0 median + bottleneck memo |
 | – | [Troubleshooting](07_troubleshooting.md) | | |
 | – | [RESULTS_LOG.md](RESULTS_LOG.md) | | record of every rerun and experiment |

@@ -108,6 +108,9 @@ class SVCConfig:
     probability: bool = True
     class_weight: str | None = "balanced"
     cache_size: float = 200.0  # MB, sklearn default (HPC knob, E3b)
+    # Phase A (runbook/OPTIMISATION_PLAN_AUGMENTED.md); the defaults keep the Sem-1 behaviour:
+    cv_probability: bool = True  # false: CV folds skip libsvm's internal calibration (A1 = E3c)
+    final_cache_size: float | None = None  # MB for the final fit only; null = cache_size (A7)
 
 
 @dataclass
@@ -122,6 +125,7 @@ class TrainingConfig:
     cv_folds: int = 5
     cv_scoring: str = "f1_weighted"
     cv_n_jobs: int | None = -1  # HPC knob (E3/E4)
+    schedule: str = "sequential"  # concurrent: all CV folds + final fits as one task list (A2)
     use_pca: bool = True
     pca_variance: float = 0.95
     feature_selection: FeatureSelectionConfig = field(default_factory=FeatureSelectionConfig)
@@ -133,6 +137,7 @@ class TrainingConfig:
 class InferenceConfig:
     apply_margin_rule: bool = True
     min_confidence_margin: float = 0.45  # top1 - top2 <= margin -> Background (Sem-1 rule)
+    n_jobs: int | None = None  # worker processes for chunked inference; null = 1 (A3)
 
 
 @dataclass
@@ -141,6 +146,7 @@ class MarkerConfig:
     alpha: int = 140
     font_size: int = 40
     draw_cell_numbers: bool = True
+    n_jobs: int | None = None  # worker processes, one image per task; null = 1 (A4)
 
 
 @dataclass
@@ -150,6 +156,8 @@ class FeaturesConfig:
     storage: str = "csv"     # feature tables: csv (Sem-1 baseline) | npz (binary, E1b)
     prefetch: int = 0        # images decoded + resized ahead in background threads (0 = off)
     cache: bool = False      # reuse per-image features from paths.cache across runs
+    opencv_threads: int | None = None  # during extraction; null = OpenCV default, 0 = serial (A5)
+    overlap_python: bool = False  # cpp: edge + shape descriptors in the load step (A6)
 
 
 @dataclass
@@ -258,11 +266,19 @@ class AppConfig:
             (self.features.storage == "csv" or self.storage.format == "csv",
              "choose one binary feature-table format: features.storage=npz or storage.format=npy, "
              "not both"),
+            (t.schedule in {"sequential", "concurrent"},
+             "training.schedule must be sequential|concurrent"),
+            (t.models.svc.final_cache_size is None or t.models.svc.final_cache_size > 0,
+             "training.models.svc.final_cache_size must be > 0 (or null)"),
+            (self.features.opencv_threads is None or self.features.opencv_threads >= 0,
+             "features.opencv_threads must be >= 0 (0 = serial) or null"),
         ]
         for n_jobs_name, n_jobs in (
             ("training.cv_n_jobs", t.cv_n_jobs),
             ("training.feature_selection.rfe_n_jobs", fs.rfe_n_jobs),
             ("training.models.random_forest.n_jobs", t.models.random_forest.n_jobs),
+            ("inference.n_jobs", self.inference.n_jobs),
+            ("marker.n_jobs", self.marker.n_jobs),
         ):
             checks.append((n_jobs != 0, f"{n_jobs_name} must not be 0 (use null, -1 or >= 1)"))
         for ok, message in checks:

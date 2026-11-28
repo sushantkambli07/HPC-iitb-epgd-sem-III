@@ -70,7 +70,8 @@ Predictions, grids and the submission file stay CSV in both formats.
 | `test_size` | `0.2` | Hold-out fraction (stratified) |
 | `cv_folds` | `5` | Stratified K-fold |
 | `cv_scoring` | `f1_weighted` | CV metric used to pick the best model |
-| `cv_n_jobs` | `-1` | Parallel CV folds (processes). **E3/E4 knob**; nests with RF `n_jobs` |
+| `cv_n_jobs` | `-1` | Parallel CV folds (processes). **E3/E4 knob**; nests with RF `n_jobs`. With `schedule: concurrent`, the number of worker processes for all training tasks |
+| `schedule` | `sequential` | `sequential`: each model's CV, then its final fit (Sem-1). `concurrent` (**A2**): every CV fold and the final fit of every model start together as one task list, and the loser's fit is discarded; one stage `train.models` replaces `train.cv.*` / `train.fit.*`. Same scores and model. [Plan](../runbook/OPTIMISATION_PLAN_AUGMENTED.md) |
 | `use_pca` | `true` | Apply PCA after scaling |
 | `pca_variance` | `0.95` | Fraction of variance kept |
 | `feature_selection.method` | `hybrid` | `hybrid` (SelectKBest → RFE), `univariate`, `rfe`, `none` |
@@ -93,13 +94,15 @@ Predictions, grids and the submission file stay CSV in both formats.
 | `models.svc.probability` | `true` | Needed for the margin rule; costs an internal 5-fold CV per fit. **E3c** |
 | `models.svc.class_weight` | `balanced` | |
 | `models.svc.cache_size` | `200` | Kernel cache in MB. **E3b knob** |
+| `models.svc.cv_probability` | `true` | `false` (**A1 = E3c**): the CV folds skip libsvm's internal calibration, about 3–4× less work per fold. The CV scores use `predict`, so they stay identical; the final fit keeps `probability` |
+| `models.svc.final_cache_size` | `null` | Kernel cache in MB for the final fit only (**A7**); `null` = `cache_size`. Speed only, same solution |
 
 `n_jobs` values: `null` = library default (1 for scikit-learn), `-1` = all logical cores, `k ≥ 1` = k workers. `0` is rejected.
 
 ### `features`
 
 Feature extraction backend and its HPC options. Every default is the Sem-1 baseline; see
-[docs/hpc/OPTIMISATION_REPORT.md](hpc/OPTIMISATION_REPORT.md) for measurements.
+[runbook/RESULTS_LOG.md](../runbook/RESULTS_LOG.md) for measurements.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -108,9 +111,13 @@ Feature extraction backend and its HPC options. Every default is the Sem-1 basel
 | `storage` | `csv` | Feature tables: `csv` or `npz` (binary, bit-exact, ~18× faster write). **E1b knob**. Not together with `storage.format: npy` (see [`storage`](#storage)); `storage.dtype` applies to it |
 | `prefetch` | `0` | Images decoded and resized ahead in background threads; `0` = off, 2 is enough. **E1d knob** |
 | `cache` | `false` | Reuse per-image features from `paths.cache` across runs. Keep off for benchmarks. **E1d knob** |
+| `opencv_threads` | `null` | OpenCV's thread count during extraction (**A5**): `null` = OpenCV default, `0` = serial. Its per-tile calls are too small for its pool, whose threads then spin (VTune, 28 Nov). Same features |
+| `overlap_python` | `false` | `cpp` only (**A6**): the edge and shape descriptors, which stay in Python, run in the prefetch loaders instead of on the main thread, overlapping the C++ core. Same features. Needs `prefetch` > 0 to overlap; choose `n_threads` / `prefetch` with `tools/profiling/extraction_split.py` |
 
 Ready-made presets with every adopted optimisation: `configs/experiments/optimised.yaml` (full data) and
 `configs/experiments/smoke_optimised.yaml` (smoke subset, separate output folders).
+`configs/experiments/augmented_optimised.yaml` extends `optimised.yaml`. Since 28 Nov they also set the Phase A keys
+of the [plan](../runbook/OPTIMISATION_PLAN_AUGMENTED.md) (A1–A5, A7), except `overlap_python` (A6), which waits for its measurement.
 
 ### `inference`
 
@@ -118,6 +125,7 @@ Ready-made presets with every adopted optimisation: `configs/experiments/optimis
 |---|---|---|
 | `apply_margin_rule` | `true` | Enable the Sem-1 low-confidence rule |
 | `min_confidence_margin` | `0.45` | If `P(top1) - P(top2) <= margin` → Background |
+| `n_jobs` | `null` | Worker processes for inference (**A3**): the tiles are predicted in contiguous chunks and concatenated in order. `null` = one process. Same labels and probabilities. Models with their own thread pool (RandomForest) keep using it. Also used for the hold-out prediction in `train.evaluate` |
 
 ### `marker`
 
@@ -127,6 +135,7 @@ Ready-made presets with every adopted optimisation: `configs/experiments/optimis
 | `alpha` | `140` | Fill transparency (0–255) |
 | `font_size` | `40` | Cell-number font size |
 | `draw_cell_numbers` | `true` | Draw 1–64 on cells |
+| `n_jobs` | `null` | Worker processes, one overlay image per task (**A4**); `null` = one process. Same files |
 
 ### `runtime`
 
