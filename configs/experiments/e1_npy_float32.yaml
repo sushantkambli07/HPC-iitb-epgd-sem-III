@@ -1,0 +1,19 @@
+# HPC E1a + E1b: float32 feature matrix stored as .npy instead of float64 CSV text.
+#
+#   cricket-detector run-all --augmented --img all -c configs/experiments/e1_npy_float32.yaml
+#   cricket-detector run-all --default             -c configs/experiments/e1_npy_float32.yaml   # quality gate vs F1 0.9014
+#
+# Same as the overrides `-o storage.format=npy -o storage.dtype=float32`.
+# Files per table: features_train.npy (the matrix) + features_train.meta.npz (image, tile_i, tile_j[, y],
+# feature names). train_labeled.npy is a hard link to features_train.npy when no rows were dropped, so the
+# labelled copy costs no disk space. Measured on the augmented set (27 Nov 2026): CSV text is 3.74 MB per
+# image; float32 binary is 0.84 MB (4.4x smaller), and the labelled CSV copy (another 8.5 GB) disappears.
+# The F1 gate (within 0.01 of the float64 baseline) decides whether float32 is acceptable (E1a).
+extends: ../default.yaml
+
+paths:
+  root: ../..
+
+storage:
+  format: npy
+  dtype: float32

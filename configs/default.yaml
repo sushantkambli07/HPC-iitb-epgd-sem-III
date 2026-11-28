@@ -5,6 +5,10 @@
 #   cricket-detector train -o training.feature_selection.rfe_n_jobs=4
 # or create configs/experiments/<id>.yaml with `extends: ../default.yaml`.
 # All relative paths are resolved against `paths.root` (relative to this file).
+#
+# Datasets: `--default` (these paths) or `--augmented` (data/raw/augmented/...), size with
+# `--img N|all`, e.g. `cricket-detector run-all --augmented --img 500`. Every dataset + size
+# other than the full default set writes to `<processed|artifacts|results>/<dataset>_<size>`.
 # =============================================================================
 
 random_state: 42
@@ -18,11 +22,16 @@ paths:
   processed: data/processed         # feature tables
   artifacts: artifacts              # trained model bundle + training report
   results: results                  # predictions, evaluation, grid CSV, run records
+  final: final                      # RESULTS.md + run_history.jsonl, updated after every run
 
 data:
   image_extensions: [".png", ".jpg", ".jpeg", ".webp"]
   train_subset: null                # int -> first N labelled images (smoke / weak scaling)
   test_subset: null
+
+storage:                            # feature tables (features_*, train_labeled)
+  format: csv                       # Sem-1 value. npy: binary matrix + small .meta.npz (HPC E1b)
+  dtype: float64                    # Sem-1 value. float32: half the memory and disk (HPC E1a)
 
 training:
   test_size: 0.2
@@ -73,3 +82,4 @@ runtime:
   log_level: INFO
   record_runs: true                 # write results/runs/<run_id>/run.json
   progress_every: 10                # log extraction progress every N images
+  final_report: true                # after each run: runs/<id>/summary.md + final/RESULTS.md

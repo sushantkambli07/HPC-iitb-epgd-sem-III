@@ -5,6 +5,11 @@ a short entry per rerun. Times are wall-clock seconds. *Indicative* means a sing
 state (see [step 4.1](04_measure_baseline.md#41-put-the-machine-in-benchmark-condition)). Only *controlled* numbers
 (1 warm-up + 3 repeats, median, `preflight.py` clean) go into the report.
 
+**Since 27 Nov 2026 the numbers of every run are recorded automatically** in [`final/RESULTS.md`](../final/RESULTS.md)
+(rebuilt after each run from `final/run_history.jsonl`), with the dataset (`--default` / `--augmented`), the image count
+and the profiler. This log keeps what a run record cannot know: the purpose of a run, the machine state, and the
+experiment decisions.
+
 ## Experiment tracker
 
 | Date | ID | Change | Stage | T_ref (s) | T_new (s) | Speedup | F1 | Gate | Status | Notes |
@@ -18,12 +23,24 @@ state (see [step 4.1](04_measure_baseline.md#41-put-the-machine-in-benchmark-con
 | | E3d | `OMP_NUM_THREADS` 1→12 | TOTAL (train) | | | | | | to do | |
 | | E4 | cv_n_jobs × rf n_jobs | train.cv.RandomForest | | | | | | to do | |
 | | E1c | descriptor loop-invariant hoisting | extract.train | | | | | | needs code | step 6.3 |
-| | E1a | float32 feature matrix | extract/label/train | | | | | | needs code | |
-| | E1b | `.npy` storage instead of CSV | *.write / *.read | | | | | | needs code | |
+| | E1a | float32 feature matrix | extract/label/train | | | | | | code ready (28 Nov), to measure | `-o storage.dtype=float32` |
+| | E1b | `.npy` storage instead of CSV | *.write / *.read | | | | | | code ready (28 Nov), to measure | `-o storage.format=npy`; both: `-c configs/experiments/e1_npy_float32.yaml` |
 | | E2 | process-pool extraction | extract.train | | | | | | needs code | |
 | | E7 | strong / weak scaling | extract.train | | | | | | needs E2 | |
 | | E6a/E6b | MPI extraction / HP search | | | | | | | needs code + MS-MPI | |
 | | E5 | best configuration end to end | TOTAL | | | | | | after the above | step 6.7 |
+
+## 2026-11-27/28: `--augmented --img all` failed twice: disk full
+
+| Run | Command | Result |
+|---|---|---|
+| `20261127-193120-run-all-cd2837` | `run-all --augmented --img all --profiler vtune` | failed after 3,406 s in `label.write`: `No space left on device` |
+| `20261127-233133-run-all-43f873` | `run-all --augmented --img all` | failed after 2,446 s in `extract.train.write`, same error (the 8.5 GB file of the first attempt was still on disk) |
+
+**Cause:** CSV text takes 3.74 MB per image. The full set needs about 19.3 GB of feature files, and only 1.9 GB was free.
+**Actions (28 Nov):** freed 15 GB (failed-run outputs, the partial VTune result, the pip cache; 16 GB free afterwards). Implemented
+E1a + E1b (`configs/experiments/e1_npy_float32.yaml`), which should need about 2.4 GB for the full set. Not measured yet.
+Learnings: [final/RESULTS.md](../final/RESULTS.md) section 6; hardware: [final/HARDWARE.md](../final/HARDWARE.md).
 
 ## 2026-11-22: full rerun of the project (v1.0, branch `sushant`)
 

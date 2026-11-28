@@ -30,6 +30,12 @@ HPC rule: **never edit `configs/default.yaml` for an experiment.** Use `-o`, or 
 | `processed` | `data/processed` | Feature tables |
 | `artifacts` | `artifacts` | Model bundle, training report |
 | `results` | `results` | Predictions, evaluation, grid CSV, `runs/` |
+| `final` | `final` | `RESULTS.md` (the cumulative results document) and `run_history.jsonl` (one line per run). Committed. `RESULTS.md` links `HARDWARE.md` when that hand-written page is there |
+
+The CLI options `--default` / `--augmented` replace `train_images`, `test_images` and `annotations` with the dataset's folders, and
+`--img N|all` sets `data.train_subset` / `data.test_subset` (split in the dataset's train : test ratio). Every dataset + size except the
+full default set appends `/<dataset>_<size>` (e.g. `augmented_500`) to `processed`, `artifacts` and `results`. `cricket-detector info --augmented --img 500`
+shows the result without running anything. See [runbook/03_run_pipeline.md, 3.4](../runbook/03_run_pipeline.md#34-pick-the-dataset-and-size---default---augmented---img).
 
 ### `data`
 
@@ -38,6 +44,19 @@ HPC rule: **never edit `configs/default.yaml` for an experiment.** Use `-o`, or 
 | `image_extensions` | `[.png, .jpg, .jpeg, .webp]` | Accepted image files |
 | `train_subset` | `null` | Use only the first N labelled images (smoke tests, data-size scaling) |
 | `test_subset` | `null` | Use only the first N test images |
+
+### `storage`
+
+How the feature tables (`features_train`, `features_test`, `train_labeled`) are kept on disk and in memory. The defaults
+reproduce the baseline. `configs/experiments/e1_npy_float32.yaml` sets both HPC values.
+
+| Key | Default (Sem-1) | Meaning / HPC relevance |
+|---|---|---|
+| `format` | `csv` | `csv`: one text table per file. `npy` (**E1b**): `<name>.npy` holds the feature matrix and `<name>.meta.npz` holds `image`, `tile_i`, `tile_j`, `y` and the feature names. No text conversion. `train_labeled.npy` is a hard link to `features_train.npy` when the label step drops no rows, so it costs no extra disk space. The extension of the file names follows this key |
+| `dtype` | `float64` | Dtype of the feature matrix in memory and in `npy` files. `float32` (**E1a**) halves memory and disk. Results can change slightly, so check the F1 gate |
+
+Measured on the augmented images: CSV text takes 3.74 MB per image, float64 binary 1.68 MB, float32 binary 0.84 MB.
+Predictions, grids and the submission file stay CSV in both formats.
 
 ### `training`
 
@@ -95,11 +114,13 @@ HPC rule: **never edit `configs/default.yaml` for an experiment.** Use `-o`, or 
 | `log_level` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` (`--log-level` overrides) |
 | `record_runs` | `true` | Write `results/runs/<id>/run.json` and `run.log` |
 | `progress_every` | `10` | Extraction progress log interval (images); `0` disables |
+| `final_report` | `true` | After each recorded run, write `runs/<id>/summary.md`, add the run to `final/run_history.jsonl` and rebuild `final/RESULTS.md` |
 
 ## Environment variables
 
 | Variable | Effect |
 |---|---|
 | `CRICKET_DETECTOR_CONFIG` | Default config path when `-c` is not given |
+| `CRICKET_PROFILER` | Profiler label stored in `run.json` and `final/RESULTS.md` (`--profiler` overrides it). The wrappers in `tools/profiling/` and `tools/monitoring/` set it |
 | `OMP_NUM_THREADS`, `MKL_NUM_THREADS`, `OPENBLAS_NUM_THREADS` | Native thread pools (BLAS / OpenMP). Unset means all cores. **Record them in every benchmark** (`run.json` does this automatically) |
 | `LOKY_MAX_CPU_COUNT` | Upper bound for joblib/loky worker processes |

@@ -11,11 +11,13 @@ applies the gate from docs/hpc/BENCHMARKING_METHODOLOGY.md section 4:
 
 The reference is either saved by you (``--save-reference`` after a trusted
 baseline run, stored in <results>/reference/) or the built-in baseline value
-for the config (default.yaml 0.9014, smoke.yaml 0.8652).
+for the config (default.yaml 0.9014, smoke.yaml 0.8652). Augmented runs and
+other sizes have no built-in value: the F1 gate is skipped until you save one.
 
 Usage (from the repository root, venv active):
     python runbook/scripts/check_run.py                          # newest run-all, default config
     python runbook/scripts/check_run.py -c configs/smoke.yaml    # newest smoke run-all
+    python runbook/scripts/check_run.py --augmented --img 500    # newest run-all --augmented --img 500
     python runbook/scripts/check_run.py --command train          # newest `train` run (E3/E4 sweeps)
     python runbook/scripts/check_run.py --run results/runs/<id>/run.json
     python runbook/scripts/check_run.py --save-reference         # freeze this run as the reference
@@ -34,7 +36,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from cricket_detector.config import load_config
+from cricket_detector.datasets import load_run_config, parse_img
 
 # Hold-out weighted F1 of the reference runs (full precision in runbook/RESULTS_LOG.md).
 BUILTIN_REFERENCE_F1 = {"default": 0.9014058134159993, "smoke": 0.8651806759603959}
@@ -71,13 +73,19 @@ def reference_dir(config) -> Path:
     return config.paths.results / "reference"
 
 
-def load_reference_f1(config, config_path: str) -> tuple[float, str]:
+def load_reference_f1(config, config_path: str) -> tuple[float | None, str]:
     saved = reference_dir(config) / "reference.json"
     if saved.is_file():
         data = json.loads(saved.read_text(encoding="utf-8"))
         return float(data["holdout_f1_weighted"]), f"saved reference ({data.get('run_id')})"
-    key = "smoke" if Path(config_path).stem == "smoke" else "default"
-    return BUILTIN_REFERENCE_F1[key], f"built-in {key} baseline"
+    dataset = config.dataset or {}
+    if dataset.get("output_suffix"):  # --augmented, or a size other than the config's own
+        return None, (f"no reference for {dataset.get('tag')} yet: run once with --save-reference "
+                      "after a trusted run")
+    stem = Path(config_path).stem
+    if stem in BUILTIN_REFERENCE_F1 and dataset.get("name", "default") == "default":
+        return BUILTIN_REFERENCE_F1[stem], f"built-in {stem} baseline"
+    return None, "no built-in reference for this config: run once with --save-reference"
 
 
 def compare_grids(current: Path, reference: Path) -> tuple[bool, str]:
@@ -103,6 +111,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("-c", "--config", default="configs/default.yaml")
+    pick = parser.add_mutually_exclusive_group()
+    pick.add_argument("--default", dest="dataset", action="store_const", const="default",
+                      help="same meaning as for cricket-detector (selects the matching results folder)")
+    pick.add_argument("--augmented", dest="dataset", action="store_const", const="augmented")
+    parser.add_argument("--img", type=parse_img, default=None, metavar="N|all")
     parser.add_argument("--command", default="run-all", help="command whose newest run to read")
     parser.add_argument("--run", type=Path, help="explicit run.json (overrides --command)")
     parser.add_argument("--reference-f1", type=float, help="override the reference F1")
@@ -114,7 +127,7 @@ def main() -> int:
     parser.add_argument("--top", type=int, default=8, help="slowest stages to list")
     args = parser.parse_args()
 
-    config = load_config(args.config)
+    config = load_run_config(args.config, (), args.dataset, args.img)
     run_path = args.run or newest_run(config.runs_dir, args.command)
     if run_path.is_dir():  # accept the run folder as well as its run.json
         run_path = run_path / "run.json"
@@ -136,12 +149,15 @@ def main() -> int:
             ref, source = args.reference_f1, "--reference-f1"
         else:
             ref, source = load_reference_f1(config, args.config)
-        delta = f1 - ref
-        passed = abs(delta) <= args.tolerance
-        ok &= passed
-        print(f"  reference           : {ref:.4f} ({source})")
-        print(f"  [{'PASS' if passed else 'FAIL'}] F1 gate: dF1 = {delta:+.4f} "
-              f"(tolerance +/-{args.tolerance})")
+        if ref is None:
+            print(f"  [SKIP] F1 gate: {source}")
+        else:
+            delta = f1 - ref
+            passed = abs(delta) <= args.tolerance
+            ok &= passed
+            print(f"  reference           : {ref:.4f} ({source})")
+            print(f"  [{'PASS' if passed else 'FAIL'}] F1 gate: dF1 = {delta:+.4f} "
+                  f"(tolerance +/-{args.tolerance})")
 
     if args.compare_reference:
         same, detail = compare_grids(config.output_grid_file, reference_dir(config) / config.output_grid_file.name)

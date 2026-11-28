@@ -89,4 +89,4 @@ $total = [math]::Round(((Get-Date) - $t0).TotalMinutes, 1)
 Write-Host ""
 Write-Host "=== Summary ($total min) ===" -ForegroundColor Cyan
 $script:summary | ForEach-Object { Write-Host $_ }
-Write-Host "Record the numbers in runbook/RESULTS_LOG.md (see runbook/03_run_pipeline.md, section 6)."
+Write-Host "Every run is already in final/RESULTS.md; add the machine state to runbook/RESULTS_LOG.md (see runbook/03_run_pipeline.md, section 3.7)."

@@ -60,8 +60,8 @@ Work order, driven by Amdahl's law (step 4.5): remove serial waste first, then p
 | Order | ID | Change | Where | Gate |
 |---|---|---|---|---|
 | 1 | **E1c** | Hoist loop-invariant work in descriptors (Gabor kernels once, uint8 and HSV once per image) | `features/descriptors.py`, `features/extractor.py` | features **bit-identical** (`np.array_equal`) |
-| 2 | **E1a** | Contiguous float32 feature matrix | `features/extractor.py`, `data/io.py`, `modeling/trainer.py` | `np.allclose(rtol=1e-6)`, F1 within ±0.01 |
-| 3 | **E1b** | Binary storage (`.npy` + small metadata CSV) instead of the 1.2 GB CSV | `data/io.py`, `config.py`, `pipeline.py`, `data/labeling.py` | identical features after reload, identical grid |
+| 2 | **E1a** | Contiguous float32 feature matrix (**code ready**: `storage.dtype=float32`) | `features/extractor.py`, `data/io.py`, `modeling/trainer.py` | `np.allclose(rtol=1e-6)`, F1 within ±0.01 |
+| 3 | **E1b** | Binary storage (`.npy` + small `.meta.npz`) instead of the 1.2 GB CSV (**code ready**: `storage.format=npy`) | `data/io.py`, `config.py`, `pipeline.py`, `data/labeling.py` | identical features after reload, identical grid |
 | 4 | **E2** | Process-pool parallel extraction (workers, static/dynamic schedule, chunksize) | new `features/parallel.py`, `pipeline.run_extract` | features identical to serial |
 | 5 | **E7** | Strong + weak scaling of the best extraction backend | uses E2 / E6a | – |
 | 6 | **E3c** | `probability=True` only for the final SVC refit | `modeling/trainer.py` | identical CV scores, same bundle behaviour |

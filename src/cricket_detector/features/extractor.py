@@ -48,27 +48,33 @@ class ExtractionReport:
 
 
 def extract_dataset(
-    image_paths: Sequence[Path], *, progress_every: int = 10
+    image_paths: Sequence[Path], *, progress_every: int = 10, dtype: str = "float64"
 ) -> tuple[pd.DataFrame, ExtractionReport]:
     """Extract features of all images **serially** (baseline backend).
 
     Returns a table with columns ``image, tile_i, tile_j, x_hog_0, ...``.
     Unreadable images are skipped and listed in the report (Sem-1 behaviour:
     print and continue).
+
+    The descriptors are computed in float64; each image's block is copied into one
+    preallocated matrix of ``dtype`` (E1a: ``float32`` halves it). This keeps a single copy of
+    the matrix in memory instead of a list of blocks plus their stacked copy.
     """
     report = ExtractionReport(n_images_requested=len(image_paths))
-    blocks: list[np.ndarray] = []
+    matrix = np.empty((len(image_paths) * TILES_PER_IMAGE, N_FEATURES), dtype=dtype)
     names: list[str] = []
     start = time.perf_counter()
 
     for index, path in enumerate(image_paths, start=1):
         try:
-            blocks.append(extract_image_features(path))
-            names.append(path.name)
+            block = extract_image_features(path)
         except ImageReadError as exc:
             logger.warning("Skipping image: %s", exc)
             report.failed_images.append(path.name)
             continue
+        row = len(names) * TILES_PER_IMAGE
+        matrix[row:row + TILES_PER_IMAGE] = block
+        names.append(path.name)
         if progress_every and (index % progress_every == 0 or index == len(image_paths)):
             elapsed = time.perf_counter() - start
             logger.info(
@@ -77,18 +83,14 @@ def extract_dataset(
 
     report.wall_seconds = time.perf_counter() - start
     report.n_images_ok = len(names)
-    return _to_table(names, blocks), report
+    return _to_table(names, matrix[: len(names) * TILES_PER_IMAGE]), report
 
 
-def _to_table(names: list[str], blocks: list[np.ndarray]) -> pd.DataFrame:
+def _to_table(names: list[str], matrix: np.ndarray) -> pd.DataFrame:
+    """Wrap the matrix without copying it and put the identifier columns in front."""
     tile_i, tile_j = np.divmod(np.arange(TILES_PER_IMAGE), GRID_SIZE)
-    meta = pd.DataFrame(
-        {
-            METADATA_COLUMNS[0]: np.repeat(np.asarray(names, dtype=object), TILES_PER_IMAGE),
-            METADATA_COLUMNS[1]: np.tile(tile_i, len(names)),
-            METADATA_COLUMNS[2]: np.tile(tile_j, len(names)),
-        }
-    )
-    matrix = np.vstack(blocks) if blocks else np.empty((0, N_FEATURES))
-    features = pd.DataFrame(matrix, columns=feature_columns())
-    return pd.concat([meta, features], axis=1)
+    table = pd.DataFrame(matrix, columns=feature_columns(), copy=False)
+    table.insert(0, METADATA_COLUMNS[0], np.repeat(np.asarray(names, dtype=object), TILES_PER_IMAGE))
+    table.insert(1, METADATA_COLUMNS[1], np.tile(tile_i, len(names)))
+    table.insert(2, METADATA_COLUMNS[2], np.tile(tile_j, len(names)))
+    return table

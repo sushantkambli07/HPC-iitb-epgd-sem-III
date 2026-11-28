@@ -42,6 +42,7 @@ class PathsConfig:
     processed: Path = Path("data/processed")
     artifacts: Path = Path("artifacts")
     results: Path = Path("results")
+    final: Path = Path("final")  # cumulative results document + run ledger (committed)
 
     def resolved(self, base: Path) -> PathsConfig:
         root = self.root if self.root.is_absolute() else (base / self.root)
@@ -60,6 +61,14 @@ class DataConfig:
     image_extensions: tuple[str, ...] = DEFAULT_IMAGE_EXTENSIONS
     train_subset: int | None = None  # use only the first N labelled images (smoke / scaling)
     test_subset: int | None = None
+
+
+@dataclass
+class StorageConfig:
+    """How the feature tables are kept on disk and in memory (HPC items E1a / E1b)."""
+
+    format: str = "csv"  # csv (Sem-1 baseline) | npy: binary matrix + small .meta.npz (E1b)
+    dtype: str = "float64"  # float64 (baseline) | float32: half the memory and disk (E1a)
 
 
 @dataclass
@@ -138,6 +147,7 @@ class RuntimeConfig:
     log_level: str = "INFO"
     record_runs: bool = True
     progress_every: int = 10
+    final_report: bool = True  # after each recorded run: summary.md + update final/RESULTS.md
 
 
 @dataclass
@@ -145,21 +155,23 @@ class AppConfig:
     random_state: int = 42
     paths: PathsConfig = field(default_factory=PathsConfig)
     data: DataConfig = field(default_factory=DataConfig)
+    storage: StorageConfig = field(default_factory=StorageConfig)
     training: TrainingConfig = field(default_factory=TrainingConfig)
     inference: InferenceConfig = field(default_factory=InferenceConfig)
     marker: MarkerConfig = field(default_factory=MarkerConfig)
     runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
-    # Filled in by load_config (not settable from YAML):
+    # Filled in by load_config / datasets.apply_dataset (not settable from YAML):
     source_file: Path | None = field(default=None, init=False)
     overrides: tuple[str, ...] = field(default=(), init=False)
+    dataset: dict[str, Any] | None = field(default=None, init=False)  # --default/--augmented/--img
 
     # ------------------------------------------------------------ derived paths
     def features_file(self, split: str) -> Path:
-        return self.paths.processed / f"features_{split}.csv"
+        return self.paths.processed / f"features_{split}.{self.storage.format}"
 
     @property
     def labelled_train_file(self) -> Path:
-        return self.paths.processed / "train_labeled.csv"
+        return self.paths.processed / f"train_labeled.{self.storage.format}"
 
     @property
     def model_bundle_file(self) -> Path:
@@ -197,6 +209,8 @@ class AppConfig:
         t = self.training
         fs = t.feature_selection
         checks = [
+            (self.storage.format in {"csv", "npy"}, "storage.format must be csv|npy"),
+            (self.storage.dtype in {"float64", "float32"}, "storage.dtype must be float64|float32"),
             (0.0 < t.test_size < 1.0, "training.test_size must be in (0, 1)"),
             (t.cv_folds >= 2, "training.cv_folds must be >= 2"),
             (0.0 < t.pca_variance <= 1.0, "training.pca_variance must be in (0, 1]"),

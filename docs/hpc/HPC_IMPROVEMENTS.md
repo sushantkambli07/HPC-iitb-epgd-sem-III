@@ -113,6 +113,9 @@ described. **Effort:** S < ½ day, M ≈ 1 day, L ≈ 2 days. Priority follows t
 
 ### E1a: contiguous float32 feature matrix
 
+> **Status 28 Nov 2026: implemented, not measured yet.** `storage.dtype: float32` (default `float64`). Extraction fills one
+> preallocated matrix of that dtype, and the tables are read in it. Training still receives a DataFrame.
+
 * **Evidence:** the feature table is float64 (20,864 × 3,290 × 8 B ≈ 549 MB in RAM); pandas parsing needs several times that at peak.
 * **Concept:** halving the bytes halves memory traffic and cache footprint; contiguous NumPy arrays avoid per-object overhead.
 * **Where:** `features/extractor.py::extract_image_features` / `_to_table`, `data/io.py`, `modeling/trainer.py` (`X` dtype).
@@ -123,6 +126,12 @@ described. **Effort:** S < ½ day, M ≈ 1 day, L ≈ 2 days. Priority follows t
 * **Risk:** f_classif / RFE ties can reorder near-equal features. Accept if F1 is within ±0.01, otherwise keep float64 storage and float32 transport only.
 
 ### E1b: binary feature storage instead of CSV
+
+> **Status 28 Nov 2026: implemented, not measured yet.** `storage.format: npy` (default `csv`): `<name>.npy` (matrix) +
+> `<name>.meta.npz` (identifier columns, `y`, feature names) in `data/io.py`. Instead of rewriting only a metadata file, `label`
+> hard-links the training matrix into `train_labeled.npy` when no rows are dropped, so the matrix is never written twice. Both
+> settings: `configs/experiments/e1_npy_float32.yaml`. This was needed for `--augmented --img all`, which failed twice with a
+> full disk on CSV (19.3 GB of feature files; see `final/RESULTS.md` section 6).
 
 * **Evidence:** 1.20 GB CSV; write 91 s, parse 13 s, rewrite 86 s, parse 13 s, which is **≈ 200 s of serialization** in the training path. CPU/wall ≈ 0.95 and ≈ 13 MB/s against a disk that
   takes ≈ 400 MB/s show the limit is text conversion on one core, not the disk.
@@ -140,7 +149,7 @@ described. **Effort:** S < ½ day, M ≈ 1 day, L ≈ 2 days. Priority follows t
       return read_table(stem.with_suffix(".meta.csv")), np.load(stem.with_suffix(".npy"), mmap_mode="r")
   ```
   `label` then only reads and writes the small `.meta.csv` (adds `y`); the 275 MB matrix is never rewritten.
-* **Measure:** `run_benchmark.py --experiment E1b --command run-all --sweep storage.format=csv,npy` (after the knob exists); compare `*.write`/`*.read` stages and file MB.
+* **Measure:** `run_benchmark.py --experiment E1b --command run-all --sweep storage.format=csv,npy`; compare `*.write`/`*.read` stages and file MB.
 * **Expected:** I/O stages drop from minutes to seconds; file 4.4× smaller (1,202 MB → 275 MB).
 * **Risk:** keep CSV export for the submission/humans (`--format csv`); the grid CSV is unaffected.
 

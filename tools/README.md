@@ -43,11 +43,12 @@ python tools/system/check_environment.py
 python tools/benchmarking/run_benchmark.py --catalog E0
 python tools/analysis/stage_breakdown.py --latest run-all --plot
 
-# 2. Find the bottleneck  (report: Performance Analysis - pre-analysis)
-python tools/profiling/descriptor_benchmark.py --images 4
-python tools/profiling/profile_cprofile.py --name extract20 -- extract --split train -o data.train_subset=20
-.\tools\profiling\profile_pyspy.ps1 -Name train -CliArgs "train"
-python tools/monitoring/resource_monitor.py --name e0_train -- cricket-detector train
+# 2. Find the bottleneck on the augmented images  (report: Performance Analysis - pre-analysis)
+cricket-detector run-all --augmented --img 500        # unprofiled reference + inputs for `train` below
+python tools/profiling/descriptor_benchmark.py --images 4 --augmented
+python tools/profiling/profile_cprofile.py --name aug_extract25 -- extract --augmented --img 25
+.\tools\profiling\profile_pyspy.ps1 -Name aug_train500 -CliArgs "train --augmented --img 500"
+python tools/monitoring/resource_monitor.py --name aug_train500 -- cricket-detector train --augmented --img 500
 python tools/analysis/amdahl_calculator.py --run results/runs/<baseline>/run.json --parallel "extract.train,extract.test,train.selection"
 
 # 3. Try an approach, measure it  (report: Approaches Attempted / post-modification)
@@ -62,8 +63,13 @@ python tools/analysis/scaling_analysis.py --experiment E3a --stage train.selecti
 * Same machine for all numbers you compare; record it with `collect_system_info.py`.
 * 1 warm-up + 3 repeats, report the **median** and the spread (`run_benchmark.py` does this).
 * Interleave sweep points (default) so thermal throttling does not bias one setting.
-* Profilers add overhead - never report a profiled run as a benchmark time.
+* Profilers add overhead - never report a profiled run as a benchmark time. The wrappers label their runs
+  (`cprofile`, `py-spy`, `tracemalloc`, `resource-monitor`; VTune: add `--profiler vtune`), so `final/RESULTS.md`
+  keeps them apart from the unprofiled runs and shows each profiler's overhead.
 * Experiments `E3*`/`E4` run the `train` command and need `data/processed/train_labeled.csv`
-  (run `cricket-detector run-all` or `extract` + `label` once first).
+  (run `cricket-detector run-all` or `extract` + `label` once first). With `--augmented --img N` in
+  `--command`, they need the features of that size (`data/processed/augmented_N`).
+* Every `cricket-detector` run, including each benchmark repeat, adds a line to `final/run_history.jsonl`
+  and rebuilds `final/RESULTS.md`.
 
 Full method: [`docs/hpc/BENCHMARKING_METHODOLOGY.md`](../docs/hpc/BENCHMARKING_METHODOLOGY.md).

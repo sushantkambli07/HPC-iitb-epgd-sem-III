@@ -1,10 +1,10 @@
 # Step 5b: cProfile, line_profiler and py-spy, step by step (end to end included)
 
-**Time:** about 45 min hands-on plus 20 min unattended (the end-to-end py-spy run). Reading the results about 30 min.
-**Done when:** you have, in one session folder, the cProfile reports for `extract20` and `train`, the line profile of the
-extraction hot path, and py-spy flame graphs for `extract20`, `train` and the **full end-to-end run** (`run-all`). You can then write
-one line per stage in the bottleneck memo ([5.9](05_profiling.md#59-write-the-bottleneck-memo-one-page)) that names the function,
-the line and the tool that showed it.
+**Time:** about 45 min hands-on, plus about 20 min unattended for the reference run and 20 min for the end-to-end py-spy run. Reading the results takes about 30 min.
+**Done when:** you have, in one session folder, the cProfile reports for `aug_extract25` and `aug_train500`, the line profile of the
+extraction hot path, and py-spy flame graphs for `aug_extract25`, `aug_train500` and the **end-to-end run** (`aug_e2e500`), all on the
+augmented images. You can then write one line per stage in the bottleneck memo ([5.9](05_profiling.md#59-write-the-bottleneck-memo-one-page)) that names the function,
+the line and the tool that showed it. Every profiled run is also listed, with its overhead, in [`final/RESULTS.md`](../final/RESULTS.md).
 
 Step 5 (5.4–5.6) has the short form of each command. This page is the full procedure: one session folder, the end-to-end run,
 and how to read each output. These three tools are the core of the profiling evidence. VTune ([step 5a](05a_vtune.md)) is optional.
@@ -40,9 +40,10 @@ $PY = (Resolve-Path .\.venv\Scripts\python.exe).Path
 
 Checked on 26 Nov 2026: py-spy 0.4.4, line_profiler 5.1.0, snakeviz 2.2.2. If one is missing: `& $PY -m pip install -r requirements-hpc.txt`.
 
-**What has been run.** The single-command profiles (5b.4–5b.6) ran on 23 Nov with the default output folder (`results\profiles`). The numbers
-quoted below come from those files. On 26 Nov, the end-to-end py-spy wrapper with the three output overrides ran at smoke size (`e2e_smoke`, 248 s, exit 0)
-and wrote nothing to the baseline folders. So did the `print_callers` one-liner. The full-size `e2e_full` has not been run yet.
+**What has been run.** On the *original photos*, the single-command profiles (`extract20`, `train`) ran on 23 Nov into `results\profiles`, and
+the numbers quoted below come from those files. On 26 Nov the end-to-end py-spy wrapper ran at smoke size (`e2e_smoke`, 248 s, exit 0).
+**None of the augmented workloads on this page has been run yet.** The commands were checked with `cricket-detector info`, which resolves the
+dataset and size without running anything (`--augmented --img 25` → 20 + 5 images, `--img 500` → 399 + 101).
 
 ## 5b.3 Prepare the session
 
@@ -52,34 +53,45 @@ other programs closed. Profiles are less sensitive to noise than timings, but a 
 ```powershell
 $ErrorActionPreference = "Continue"          # Python writes its progress log to stderr
 $env:PATH = "$((Resolve-Path .\.venv\Scripts).Path);$env:PATH"     # py-spy, snakeviz; PATH changes last only for this window
-$S  = "results\profiling\$(Get-Date -Format yyyyMMdd-HHmm)-base"   # or the folder of an existing session, e.g. the VTune one
-New-Item -ItemType Directory -Force "$S\02_cprofile", "$S\03_pyspy", "$S\04_line_profiler", "$S\runs" | Out-Null
+$S  = "results\profiling\$(Get-Date -Format yyyyMMdd-HHmm)-aug"    # or the folder of an existing session, e.g. the VTune one
+New-Item -ItemType Directory -Force "$S\02_cprofile", "$S\03_pyspy", "$S\04_line_profiler" | Out-Null
 $PY = (Resolve-Path .\.venv\Scripts\python.exe).Path
 & $PY runbook/scripts/preflight.py | Out-File -Encoding utf8 "$S\preflight.txt"
+& $PY -m cricket_detector info --augmented --img 500 2>$null | Out-File -Encoding utf8 "$S\dataset_500.json"   # what --img 500 selects
 ```
 
 The folder numbers follow the order of step 5 (5.4 cProfile, 5.5 py-spy, 5.6 line_profiler). VTune uses `08_vtune`.
 `results/`, `data/processed/` and `artifacts/` are Git-ignored, so nothing here is committed by accident.
 **The session path must not contain spaces.** The py-spy wrapper splits its `-CliArgs` string at spaces.
 
-**The workloads:**
+**The workloads** (all on the augmented images; each size writes to its own folders, [5.2](05_profiling.md#52-outputs-are-kept-apart-automatically)):
 
 | Name | `cricket-detector` arguments | Used by | Why this size |
 |---|---|---|---|
-| `extract20` | `extract --split train -c configs/smoke.yaml -o data.train_subset=20 -o paths.processed=data/processed/profiling` | cProfile, py-spy | every image is independent and has the same size (800×600, 64 tiles), so 20 images behave like 326. The output goes to a scratch folder, so the baseline and smoke features are untouched ([5.2](05_profiling.md#52-do-not-overwrite-the-baseline-outputs)) |
-| `train` | `train` (default config) | cProfile, py-spy | RFE and CV cost depend on the full feature matrix, so do not shrink it. Training is deterministic and rewrites an identical model bundle |
-| 5 images | `profile_lines.py --images 5` (no CLI command) | line_profiler | calls the extraction functions directly and writes only its report |
-| `e2e_smoke` | `run-all -c configs/smoke.yaml` + output overrides | py-spy | 60 + 6 images, about 4 min: checks the end-to-end command before the long run |
-| `e2e_full` | `run-all` + output overrides | py-spy | the whole pipeline at full size, about 20 min |
+| `aug_extract25` | `extract --augmented --img 25` | cProfile, py-spy | 20 + 5 images. Every image is independent and has the same size (800×600, 64 tiles), so 25 images show the same per-image hotspots as 2,858 |
+| `aug_train500` | `train --augmented --img 500` | cProfile, py-spy | 399 training images = 25,536 tiles, 1.2× the default set. RFE and CV cost depend on the size of the feature matrix, so it must not be tiny. Needs the reference run below |
+| 5 images | `profile_lines.py --images 5 --augmented` (no CLI command) | line_profiler | calls the extraction functions directly and writes only its report |
+| `aug_e2e100` | `run-all --augmented --img 100` | py-spy | 80 + 20 images, about 4 min: checks the end-to-end command before the long run |
+| `aug_e2e500` | `run-all --augmented --img 500` | py-spy | the whole pipeline at 500 images, about 20 min with py-spy |
+
+**Reference runs without a profiler (once, before profiling).** They create the inputs of `aug_train500` and give `final/RESULTS.md` the
+unprofiled times it divides by to get each profiler's overhead:
+
+```powershell
+& $PY -m cricket_detector run-all --augmented --img 500     # ≈ 15–20 min, writes data/processed/augmented_500 + artifacts/augmented_500
+& $PY -m cricket_detector extract --augmented --img 25      # ≈ 20 s
+& $PY -m cricket_detector run-all --augmented --img 100     # ≈ 3–4 min, reference for aug_e2e100
+```
 
 ## 5b.4 cProfile: which functions, how many calls
 
 ```powershell
-& $PY tools/profiling/profile_cprofile.py --name extract20 --out "$S\02_cprofile" -- extract --split train -c configs/smoke.yaml -o data.train_subset=20 -o paths.processed=data/processed/profiling
-& $PY tools/profiling/profile_cprofile.py --name train     --out "$S\02_cprofile" -- train
+& $PY tools/profiling/profile_cprofile.py --name aug_extract25 --out "$S\02_cprofile" -- extract --augmented --img 25
+& $PY tools/profiling/profile_cprofile.py --name aug_train500  --out "$S\02_cprofile" -- train --augmented --img 500
 ```
 
-About 20 s and about 4–5 min (23 Nov: 20.0 s and 249.7 s, profiler overhead included). Each run writes three files:
+About 25 s and about 5–7 min (23 Nov on the original photos: 20.0 s for 20 images and 249.7 s for `train` at 326 images, profiler overhead included).
+Each run writes three files:
 
 | File | What it is |
 |---|---|
@@ -90,17 +102,18 @@ About 20 s and about 4–5 min (23 Nov: 20.0 s and 249.7 s, profiler overhead in
 Interactive view (opens the browser; press Ctrl+C in PowerShell when done):
 
 ```powershell
-snakeviz "$S\02_cprofile\extract20.prof"
+snakeviz "$S\02_cprofile\aug_extract25.prof"
 ```
 
 **Who calls a hot function?** The text reports show *what* is hot, not *why*. `print_callers` answers that.
 This example lists the callers of NumPy's `astype`:
 
 ```powershell
-& $PY -c "import pstats; pstats.Stats(r'$S\02_cprofile\extract20.prof').strip_dirs().sort_stats('tottime').print_callers('astype')"
+& $PY -c "import pstats; pstats.Stats(r'$S\02_cprofile\aug_extract25.prof').strip_dirs().sort_stats('tottime').print_callers('astype')"
 ```
 
-**What to read** (23 Nov profiles, for orientation; your numbers will differ a little):
+**What to read** (23 Nov profiles of the original photos, `extract20` = 20 training images and `train` = 326, for orientation. `aug_extract25` has
+25 images, so expect call counts about 25/20 of these. `aug_train500` has 1.2× the tiles, and RFE and CV grow faster than that):
 
 * **`extract20_tottime.txt`** (20 images): scikit-image `local_binary_pattern` 2.7 s (2,560 calls = 20 images × 64 tiles × 2 scales),
   NumPy `astype` 2.0 s, the resize (`zoom_shift`) 1.2 s, OpenCV `filter2D` 1.2 s (10,240 calls = 20 × 64 × 8 Gabor filters),
@@ -118,11 +131,11 @@ This example lists the callers of NumPy's `astype`:
 ## 5b.5 line_profiler: which lines inside the extraction code
 
 ```powershell
-& $PY tools/profiling/profile_lines.py --images 5 --out "$S\04_line_profiler\lines_extract.txt"
+& $PY tools/profiling/profile_lines.py --images 5 --augmented --out "$S\04_line_profiler\lines_extract.txt"
 ```
 
-Under a minute (23 Nov: 3.1 s for 5 images with instrumentation, plus start-up). The script reads 5 training images and writes only the
-report, so no pipeline output changes. It instruments `extract_image_features`, the tiling helpers `load_rgb` and `preprocess`,
+Under a minute (23 Nov: 3.1 s for 5 original photos with instrumentation, plus start-up). The script reads the first 5 augmented training images
+(`image3000.png` and four of its copies) and writes only the report, so no pipeline output changes. It creates no `run.json` and does not appear in `final/RESULTS.md`. It instruments `extract_image_features`, the tiling helpers `load_rgb` and `preprocess`,
 `tile_feature_vector`, and all 7 descriptors.
 
 **How to read the report.** There is one block per function: `Total time`, then one row per line with `Hits` (how often it ran),
@@ -152,50 +165,47 @@ report, so no pipeline output changes. It instruments `extract_image_features`, 
 ### Single commands
 
 ```powershell
-.\tools\profiling\profile_pyspy.ps1 -Name extract20 -OutDir "$S\03_pyspy" -CliArgs "extract --split train -c configs/smoke.yaml -o data.train_subset=20 -o paths.processed=data/processed/profiling"
-.\tools\profiling\profile_pyspy.ps1 -Name train     -OutDir "$S\03_pyspy" -CliArgs "train"
+.\tools\profiling\profile_pyspy.ps1 -Name aug_extract25 -OutDir "$S\03_pyspy" -CliArgs "extract --augmented --img 25"
+.\tools\profiling\profile_pyspy.ps1 -Name aug_train500  -OutDir "$S\03_pyspy" -CliArgs "train --augmented --img 500"
 ```
 
-Under a minute and 4–6 min. Each writes `<name>.pyspy.svg`. Open it in a browser (double-click). Click a box to zoom in, use the
+Under a minute and about 5–8 min. Each writes `<name>.pyspy.svg`. Open it in a browser (double-click). Click a box to zoom in, use the
 search button (top right) to highlight a function, for example `filter2D` or `RFE`.
 
 ### End to end: the whole pipeline (`run-all`)
 
-`run-all` runs `extract` → `label` → `train` → `predict` → `mark`. Under the default config it would **rewrite the baseline outputs**.
-They would be identical (the pipeline is deterministic), but a profiled or interrupted run should not touch them, and its
-`run.json` should not mix with the benchmark runs in `results/runs/`. So all three output folders are redirected:
+`run-all` runs `extract` → `label` → `train` → `predict` → `mark`. With `--augmented --img N` it writes only to the folders of that size
+(`data/processed/augmented_N`, `artifacts/augmented_N`, `results/augmented_N`), so the baseline outputs are never touched and no output
+overrides are needed. Its `run.json` is labelled `profiler = py-spy`, so it never mixes with the unprofiled runs in `final/RESULTS.md`.
+It does rewrite the outputs of the unprofiled reference run of the same size. They come out identical, because the pipeline is deterministic.
 
-| Override | Goes to | Size at full scale |
-|---|---|---|
-| `paths.processed=data/processed/profiling` | feature tables (scratch, shared with the `extract20` runs of 5b and 5a) | about 2.6 GB (smoke: 0.44 GB) |
-| `paths.artifacts=artifacts/profiling` | model bundle and training report (scratch) | small |
-| `paths.results=$S\e2e_full` | predictions, grid CSV, overlays **and `runs\<id>\run.json`**, kept in the session folder | about 40 MB (smoke: 4 MB) |
-
-Run the smoke size first. It checks the command in about 4 minutes (26 Nov: 248 s, 38,710 samples), before you spend 20 minutes on the full run:
+Run the small size first. It checks the command in about 4 minutes, before you spend 20 minutes on the larger run:
 
 ```powershell
-.\tools\profiling\profile_pyspy.ps1 -Name e2e_smoke -OutDir "$S\03_pyspy" -CliArgs "run-all -c configs/smoke.yaml -o paths.processed=data/processed/profiling -o paths.artifacts=artifacts/profiling -o paths.results=$S\e2e_smoke"
-.\tools\profiling\profile_pyspy.ps1 -Name e2e_full  -OutDir "$S\03_pyspy" -CliArgs "run-all -o paths.processed=data/processed/profiling -o paths.artifacts=artifacts/profiling -o paths.results=$S\e2e_full"
+.\tools\profiling\profile_pyspy.ps1 -Name aug_e2e100 -OutDir "$S\03_pyspy" -CliArgs "run-all --augmented --img 100"
+.\tools\profiling\profile_pyspy.ps1 -Name aug_e2e500 -OutDir "$S\03_pyspy" -CliArgs "run-all --augmented --img 500"
 ```
 
-The full run took 1,010–1,184 s without a profiler (21 and 22 Nov), so expect about 20 minutes. Leave the machine alone meanwhile, and
+The unprofiled `--img 500` reference run gives the time to expect: py-spy adds 1–5 %. Leave the machine alone meanwhile, and
 **do not run two profiles at the same time** (for example py-spy here and a VTune collection in another window). They compete for the
 cores, the caches and the turbo budget, and both profiles are then distorted.
 
-In the 26 Nov `e2e_smoke` graph the main process splits into `run_extract` 35 % (`tile_feature_vector` 25 %, `write_table` 6 %),
+For orientation, here is the 26 Nov `e2e_smoke` graph (60 + 6 original photos). The main process splits into `run_extract` 35 % (`tile_feature_vector` 25 %, `write_table` 6 %),
 `run_label` 5 %, `run_train` 4.5 % (RFE 3 %), `run_predict` 1.4 % and `run_mark` 0.3 %. The 12 CV worker processes hold 45 % of the samples,
-and most of the rest is start-up (imports). At full size RFE and the CSV passes grow much more than at smoke size, so use `e2e_full` for the memo.
+and most of the rest is start-up (imports). At larger sizes RFE and the CSV passes grow much more than at small sizes, so use `aug_e2e500` for the memo.
+To see the growth itself, add `aug_e2e1000` (`run-all --augmented --img 1000`, about 40–55 min with py-spy) after an unprofiled run of that size.
 
 Optional, for a **timeline**: a flame graph merges all samples, so it cannot show *when* something ran. Add `-Format speedscope`
-(with a new `-Name`, for example `e2e_full_timeline`) to write a `.json` file instead. Open it at <https://www.speedscope.app>
+(with a new `-Name`, for example `aug_e2e500_timeline`) to write a `.json` file instead. Open it at <https://www.speedscope.app>
 (the file is read in the browser, not uploaded). Its *Time Order* view shows the stages one after the other, one tab per process.
 It costs a second 20-minute run, so do it only if you want the timeline for a slide.
 
-Then get the wall-time stage table of the profiled run, to read next to the flame graph:
+Then read the wall-time stage table of the profiled run next to the flame graph. It is in that run's `summary.md`:
 
 ```powershell
-$RUN = Get-ChildItem "$S\e2e_full\runs" -Directory | Sort-Object Name | Select-Object -Last 1
-& $PY tools/analysis/stage_breakdown.py "$($RUN.FullName)\run.json"
+$RUN = Get-ChildItem "results\augmented_500\runs" -Directory | Sort-Object Name | Select-Object -Last 1
+Get-Content "$($RUN.FullName)\summary.md"                          # dataset, profiler, stages with share and CPU/wall
+& $PY tools/analysis/stage_breakdown.py "$($RUN.FullName)\run.json"  # the same table as plain text
 ```
 
 ### What to read in a flame graph
@@ -207,7 +217,7 @@ $RUN = Get-ChildItem "$S\e2e_full\runs" -Directory | Sort-Object Name | Select-O
   the Python stack and one box per worker process. Worker boxes show `...\Python313\python.exe -c "from joblib.externals.loky.backend.popen_loky_win32 import main"`.
   The two small `resource_tracker` boxes are loky's bookkeeping. Ignore them.
 * **The x-axis is not time order.** Boxes are sorted alphabetically within each level. Only width matters.
-* **In `e2e_full`,** search for the pipeline stages: `run_extract`, `run_label`, `run_train`, `run_predict`, `run_mark`. Below them:
+* **In `aug_e2e500`,** search for the pipeline stages: `run_extract`, `run_label`, `run_train`, `run_predict`, `run_mark`. Below them:
   `extract_image_features` and the descriptors, `write_table` / `read_table` (pandas CSV), `RFE.fit`, the CV workers.
 
 **Compare the flame graph with the stage table.** This is the most useful reading of the end-to-end run:
@@ -219,8 +229,9 @@ $RUN = Get-ChildItem "$S\e2e_full\runs" -Directory | Sort-Object Name | Select-O
 | short stage | wide, spread over worker boxes | already parallel. Check for oversubscription (E4) |
 | `*.write` / `*.read` long, CPU/wall ≈ 0.95 | wide `to_csv` / `read_csv` boxes | CPU-bound text conversion, not disk: E1b |
 
-The 22 Nov run for orientation: `extract.train` 35 %, `train.selection` (RFE) 25 %, CSV write/read of the train tables about 18 %,
-`extract.test` 7.5 %, `train.cv.SVC-RBF` 4 % (worker processes).
+The 22 Nov run of the original photos for orientation: `extract.train` 35 %, `train.selection` (RFE) 25 %, CSV write/read of the train tables about 18 %,
+`extract.test` 7.5 %, `train.cv.SVC-RBF` 4 % (worker processes). The current shares of every dataset and size are in sections 2 and 3 of
+`final/RESULTS.md`.
 
 ## 5b.7 Cross-check the tools
 
@@ -228,32 +239,37 @@ Before you write the memo, check that the tools agree on the main points:
 
 | Claim | cProfile | py-spy | line_profiler / micro-benchmark |
 |---|---|---|---|
-| Extraction is dominated by LBP, HSV, HOG, Gabor | `extract20_tottime.txt` | `extract20.pyspy.svg`, under `tile_feature_vector` | `lines_extract.txt`, `descriptor_benchmark.md` |
+| Extraction is dominated by LBP, HSV, HOG, Gabor | `aug_extract25_tottime.txt` | `aug_extract25.pyspy.svg`, under `tile_feature_vector` | `lines_extract.txt`, `descriptor_benchmark.md` |
 | Writing the feature CSV is a large cost | `_save_chunk`, `astype` via `get_values_for_csv` | `write_table` box | – |
 | RFE is the main serial cost of `train` | `_classes.py:_fit` under `_rfe.py:_fit` | `RFE.fit` in the main process | – |
 | CV runs in worker processes | waiting time only (`time.sleep`, wrong attribution) | worker boxes | – |
 
 Expect small differences in ranking. Instrumentation (cProfile, line_profiler) charges a fixed cost per call or per line, so functions
-called very often look worse than they are: HOG's `_hog_normalize_block` has 112,640 calls in `extract20`. Sampling (py-spy) does not
+called very often look worse than they are: HOG's `_hog_normalize_block` had 112,640 calls for 20 images (23 Nov). Sampling (py-spy) does not
 have that bias. A large disagreement means one of the tools is wrong for that row: the matplotlib row in 5b.4 is the example.
 
 ## 5b.8 Record
 
-Copy the `run.json` of the commands profiled from `results/runs/` into the session folder (the end-to-end runs already wrote theirs into `$S`):
+**The runs record themselves.** Every profiled command wrote `run.json` and `summary.md` to `results\augmented_<N>\runs\<run_id>\` and added a line to
+`final\run_history.jsonl`. [`final/RESULTS.md`](../final/RESULTS.md) now lists them in section 4, *Profiled runs*, with each profiler's overhead against the unprofiled
+reference run of the same workload, and in section 7, the history. Nothing needs to be copied by hand. To keep the records of this session next to the profiles anyway:
 
 ```powershell
+New-Item -ItemType Directory -Force "$S\runs" | Out-Null
 $T0 = (Get-Item $S).CreationTime
-Get-ChildItem results\runs -Directory | Where-Object { $_.CreationTime -ge $T0 } | ForEach-Object { Copy-Item -Recurse $_.FullName "$S\runs\" }
+Get-ChildItem results\augmented_*\runs -Directory | Where-Object { $_.CreationTime -ge $T0 } | ForEach-Object { Copy-Item -Recurse $_.FullName "$S\runs\" }
 ```
 
 * **Session folder:** `02_cprofile/` (`.prof` + two text reports per command), `03_pyspy/` (`.svg` flame graphs), `04_line_profiler/`
-  (`lines_extract.txt`), `e2e_smoke/` and `e2e_full/` (outputs and `run.json` of the profiled end-to-end runs), `runs/`, `preflight.txt`.
+  (`lines_extract.txt`), `dataset_500.json`, `preflight.txt`, and `runs/` if you copied them.
 * **Bottleneck memo (5.9):** one line per stage with the evidence, for example *"`extract.train` 35 % of wall: per-tile descriptors, LBP
-  `local_binary_pattern` largest (cProfile, line_profiler); serial (py-spy: main process only)"*.
-* **Slides:** a screenshot of `e2e_full.pyspy.svg` with the five stages visible, and one zoomed into `tile_feature_vector`.
-* **Results log:** add an entry to [RESULTS_LOG.md](RESULTS_LOG.md) with the date, the session folder and what was collected.
-* **Clean up** when the memo is written: `Remove-Item -Recurse data\processed\profiling, artifacts\profiling` frees about 2.6 GB.
-  Keep the session folder.
+  `local_binary_pattern` largest (cProfile, line_profiler); serial (py-spy: main process only)"*. Take the shares from the run's `summary.md`
+  or section 3 of `final/RESULTS.md`.
+* **Learnings:** write the conclusions in section 6 of `final/RESULTS.md`, between the `learnings` markers. That text is kept when the file is rebuilt after the next run.
+* **Slides:** a screenshot of `aug_e2e500.pyspy.svg` with the five stages visible, one zoomed into `tile_feature_vector`, and the tables of `final/RESULTS.md`.
+* **Results log:** add an entry to [RESULTS_LOG.md](RESULTS_LOG.md) with the date, the session folder and the machine state (the numbers are in `final/RESULTS.md`).
+* **Clean up** when the memo is written: `Remove-Item -Recurse data\processed\augmented_25, data\processed\augmented_100` frees the small sizes.
+  Keep `data\processed\augmented_500` (about 3.1 GB) as long as you still profile `train` at that size. Keep the session folder.
 
 ## 5b.9 Troubleshooting
 
@@ -267,8 +283,11 @@ Get-ChildItem results\runs -Directory | Where-Object { $_.CreationTime -ge $T0 }
 | `snakeviz` keeps the window busy | it is a small web server. Press Ctrl+C after closing the browser tab |
 | `line_profiler missing` | `& $PY -m pip install -r requirements-hpc.txt` |
 | An `-o` override seems ignored, or the run fails on a path | a path with spaces in `-CliArgs`. The wrapper splits at spaces. Use a session path without spaces |
-| Disk full during `e2e_full` | it needs about 2.6 GB in `data\processed\profiling`. Free space, or delete that folder from earlier runs |
-| Baseline `features_train.csv` changed | an `extract` ran without the `paths.processed` override. Rerun `cricket-detector run-all --stages extract,label` and check with `check_run.py` |
+| `train --augmented --img 500` fails with `FileNotFoundError ... train_labeled.csv` | the features of that size do not exist yet. Run `cricket-detector run-all --augmented --img 500` (or `--stages extract,label`) first, with the same flags |
+| `Configuration error: --augmented: Augmented image folder not found` | the augmented images are not in `data\raw\augmented\train` and `\test`. Move them there, or create them with `python tools/data/augment_dataset.py` |
+| Disk full during `aug_e2e500` | it needs about 3.1 GB in `data\processed\augmented_500` (`--img 1000`: about 6.3 GB). Delete the folders of sizes you no longer use |
+| A profiled run shows `profiler: none` in `final/RESULTS.md` | it was started without a wrapper. Add `--profiler <name>` to the `cricket-detector` command, or set `$env:CRICKET_PROFILER` in that window |
+| Baseline `features_train.csv` changed | an `extract` ran without `--augmented`/`--img` and with the default config. Rerun `cricket-detector run-all --stages extract,label` and check with `check_run.py` |
 
 ## References
 

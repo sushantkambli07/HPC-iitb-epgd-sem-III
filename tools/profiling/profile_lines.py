@@ -7,7 +7,8 @@ after cProfile / py-spy have shown that extraction dominates, to see exactly
 which statements (HOG call, Gabor filter2D, rgb2hsv, ...) cost the most.
 
 Usage:
-    python tools/profiling/profile_lines.py --images 5
+    python tools/profiling/profile_lines.py --images 5                 # original photos
+    python tools/profiling/profile_lines.py --images 5 --augmented     # augmented images
 Output: results/profiles/lines_extract.txt
 """
 
@@ -24,6 +25,11 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", type=Path, default=Path("configs/default.yaml"))
     parser.add_argument("--images", type=int, default=5, help="number of training images")
+    pick = parser.add_mutually_exclusive_group()
+    pick.add_argument("--default", dest="dataset", action="store_const", const="default",
+                      help="original photos (data/raw/train)")
+    pick.add_argument("--augmented", dest="dataset", action="store_const", const="augmented",
+                      help="augmented images (data/raw/augmented/train)")
     parser.add_argument("--out", type=Path, default=Path("results/profiles/lines_extract.txt"))
     args = parser.parse_args()
 
@@ -33,12 +39,12 @@ def main() -> int:
         print("line_profiler missing: pip install -r requirements-hpc.txt")
         return 1
 
-    from cricket_detector.config import load_config
     from cricket_detector.data.annotations import load_annotations
     from cricket_detector.data.images import train_images
+    from cricket_detector.datasets import load_run_config
     from cricket_detector.features import descriptors, extractor, tiling
 
-    cfg = load_config(args.config)
+    cfg = load_run_config(args.config, (), args.dataset)
     paths = train_images(cfg.paths.train_images, load_annotations(cfg.paths.annotations),
                          cfg.data.image_extensions, args.images)
 

@@ -5,14 +5,18 @@ Stage contracts (inputs -> outputs):
 =========  ==========================================  ==================================
 stage      reads                                       writes
 =========  ==========================================  ==================================
-extract    data/raw/{train,test}, data/annotations     data/processed/features_{split}.csv
-label      features_train.csv, data/annotations        data/processed/train_labeled.csv
-train      train_labeled.csv                           artifacts/model_bundle.joblib,
+extract    data/raw/{train,test}, data/annotations     data/processed/features_{split}.<fmt>
+label      features_train.<fmt>, data/annotations      data/processed/train_labeled.<fmt>
+train      train_labeled.<fmt>                         artifacts/model_bundle.joblib,
                                                        artifacts/training_report.json
-predict    features_*.csv / train_labeled.csv, bundle  results/predictions/*, evaluation/*,
+predict    features_*.<fmt> / train_labeled, bundle    results/predictions/*, evaluation/*,
                                                        results/group_03_output.csv
 mark       group_03_output.csv, raw images             results/marked/{split}/*.png
 =========  ==========================================  ==================================
+
+``<fmt>`` is ``storage.format``: ``csv`` (baseline) or ``npy`` (binary matrix + ``.meta.npz``, E1b).
+``storage.dtype`` (``float64`` baseline, ``float32`` for E1a) is the dtype of the feature matrix in
+memory and in ``npy`` files. See ``data/io.py``.
 """
 
 from __future__ import annotations
@@ -26,7 +30,13 @@ from cricket_detector.config import AppConfig
 from cricket_detector.constants import LABEL_COLUMN, SPLITS
 from cricket_detector.data import images as image_index
 from cricket_detector.data.annotations import load_annotations
-from cricket_detector.data.io import read_table, write_json, write_table
+from cricket_detector.data.io import (
+    read_features,
+    read_table,
+    write_features,
+    write_json,
+    write_table,
+)
 from cricket_detector.data.labeling import attach_labels
 from cricket_detector.features.extractor import extract_dataset
 from cricket_detector.inference import evaluation
@@ -66,7 +76,8 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
                 paths = image_index.test_images(
                     config.paths.test_images, config.data.image_extensions, config.data.test_subset
                 )
-            table, report = extract_dataset(paths, progress_every=config.runtime.progress_every)
+            table, report = extract_dataset(paths, progress_every=config.runtime.progress_every,
+                                            dtype=config.storage.dtype)
             st.update(
                 n_images=report.n_images_ok,
                 n_failed=len(report.failed_images),
@@ -74,9 +85,11 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
                 compute_s=round(report.wall_seconds, 4),
                 images_per_s=round(report.images_per_second, 4),
             )
-        with recorder.stage(f"extract.{name}.write", format="csv") as st:
-            path = write_table(table, config.features_file(name))
-            st.update(path=str(path), file_mb=round(path.stat().st_size / 1024**2, 1))
+        with recorder.stage(f"extract.{name}.write", format=config.storage.format,
+                            dtype=config.storage.dtype) as st:
+            written = write_features(table, config.features_file(name))
+            st.update(path=str(written.path), file_mb=round(written.bytes / 1024**2, 1))
+        del table  # free the matrix before the next split is extracted
         if report.failed_images:
             logger.warning("%s: %d image(s) failed: %s", name, len(report.failed_images),
                            report.failed_images[:5])
@@ -84,9 +97,9 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
 
 # --------------------------------------------------------------------------- label
 def run_label(config: AppConfig, recorder: RunRecorder) -> None:
-    """Join annotations onto the training features -> ``train_labeled.csv``."""
+    """Join annotations onto the training features -> ``train_labeled.<fmt>``."""
     with recorder.stage("label.read") as st:
-        features = read_table(config.features_file("train"))
+        features = read_features(config.features_file("train"), config.storage.dtype)
         st["rows"] = len(features)
     with recorder.stage("label.merge") as st:
         annotations = load_annotations(config.paths.annotations)
@@ -94,16 +107,18 @@ def run_label(config: AppConfig, recorder: RunRecorder) -> None:
         counts = labelled[LABEL_COLUMN].value_counts().sort_index()
         st["class_counts"] = {int(k): int(v) for k, v in counts.items()}
         logger.info("Label distribution: %s", st["class_counts"])
-    with recorder.stage("label.write", format="csv") as st:
-        path = write_table(labelled, config.labelled_train_file)
-        st["file_mb"] = round(path.stat().st_size / 1024**2, 1)
+    with recorder.stage("label.write", format=config.storage.format) as st:
+        # same rows as the features (nothing dropped): npy hard-links the matrix instead of copying it
+        same = config.features_file("train") if len(labelled) == len(features) else None
+        written = write_features(labelled, config.labelled_train_file, same_matrix_as=same)
+        st.update(file_mb=round(written.bytes / 1024**2, 1), linked=written.linked)
 
 
 # --------------------------------------------------------------------------- train
 def run_train(config: AppConfig, recorder: RunRecorder) -> None:
     """Train candidate models, keep the best, write bundle + training report."""
     with recorder.stage("train.read") as st:
-        table = read_table(config.labelled_train_file)
+        table = read_features(config.labelled_train_file, config.storage.dtype)
         st["rows"] = len(table)
     result = train_model(table, config, recorder)
     with recorder.stage("train.save"):
@@ -143,7 +158,7 @@ def run_predict(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
     for name in resolve_splits(split):
         source = config.labelled_train_file if name == "train" else config.features_file(name)
         with recorder.stage(f"predict.{name}.read") as st:
-            features = read_table(source)
+            features = read_features(source, config.storage.dtype)
             st["rows"] = len(features)
         with recorder.stage(f"predict.{name}.infer") as st:
             result = predictor.predict(features)

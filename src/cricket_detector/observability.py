@@ -12,7 +12,10 @@ wrapped in ``recorder.stage(name)``, which measures:
 
 plus any metrics the stage adds (e.g. ``n_images``, ``images_per_s``).
 The record is written to ``results/runs/<run_id>/run.json`` and is the input of
-the HPC benchmarking/analysis tools in ``tools/``.
+the HPC benchmarking/analysis tools in ``tools/``. It also carries the command line,
+the profiler label and the dataset selection (``--default``/``--augmented``/``--img``).
+The CLI then writes ``summary.md`` next to it and updates ``final/RESULTS.md``
+(:mod:`cricket_detector.reporting`).
 """
 
 from __future__ import annotations
@@ -150,6 +153,7 @@ class RunRecorder:
         runs_dir: Path,
         config_snapshot: dict[str, Any] | None = None,
         enabled: bool = True,
+        metadata: dict[str, Any] | None = None,
     ) -> None:
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         self.run_id = f"{stamp}-{command}-{uuid.uuid4().hex[:6]}"
@@ -158,6 +162,9 @@ class RunRecorder:
         self.run_dir = runs_dir / self.run_id
         self.stages: list[dict[str, Any]] = []
         self.metrics: dict[str, Any] = {}
+        # cli, profiler, dataset, config_file, overrides: top-level keys of run.json
+        self.metadata: dict[str, Any] = dict(metadata or {})
+        self.record: dict[str, Any] | None = None  # the payload written by finalize()
         self._config = config_snapshot or {}
         self._started_utc = datetime.now(UTC).isoformat(timespec="seconds")
         self._t0 = time.perf_counter()
@@ -193,6 +200,7 @@ class RunRecorder:
             "run_id": self.run_id,
             "command": self.command,
             "argv": sys.argv,
+            **self.metadata,
             "status": status,
             "error": error,
             "started_utc": self._started_utc,
@@ -206,4 +214,5 @@ class RunRecorder:
         self.run_dir.mkdir(parents=True, exist_ok=True)
         path = self.run_dir / "run.json"
         path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+        self.record = json.loads(json.dumps(payload, default=str))  # JSON-normalised copy
         return path

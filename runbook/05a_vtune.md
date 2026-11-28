@@ -25,6 +25,9 @@ Why Part B needs Memory Integrity off: Windows 11 runs Memory Integrity (HVCI) u
 Intel's *Profiling on Hyper-V* page says that with HVCI or Credential Guard enabled, the driver's access to the CPU's
 non-architectural performance counters faults, so driver-based sampling fails. Checked on the reference laptop on 25 Nov 2026:
 virtualization-based security **running**, Memory Integrity **running**, Credential Guard **not running**.
+Checked again on 27 Nov 2026 with VTune 2026.7: the sampling driver is **installed and loaded** (`sepdrv5` and `sepdal` running),
+and Memory Integrity is still running. Turning Memory Integrity off is the only step left before Part B
+(see [final/HARDWARE.md](../final/HARDWARE.md), 3.10).
 
 Check the state yourself:
 
@@ -74,12 +77,15 @@ vtune -version | Out-File -Encoding utf8 "$VT\vtune_version.txt"
 
 `results/` is Git-ignored, so nothing here is committed by accident.
 
-**The two workloads** are the same ones step 5 uses:
+**The two workloads** are the same ones step 5 uses, on the augmented images ([5.0](05_profiling.md#50-dataset-size-and-the-record-of-every-run)):
 
 | Name | `cricket-detector` arguments | Why this size |
 |---|---|---|
-| `extract20` | `extract --split train -c configs/smoke.yaml -o data.train_subset=20 -o paths.processed=data/processed/profiling` | Every image is independent and has the same size (800×600, 64 tiles), so 20 images behave like 326. The output goes to a scratch folder, so the baseline and smoke features are untouched ([5.2](05_profiling.md#52-do-not-overwrite-the-baseline-outputs)) |
-| `train` | `train` (default config) | Memory behaviour depends on the size of the feature matrix (about 550 MB as float64), so do not shrink it. Training is deterministic and rewrites an identical model bundle |
+| `aug_extract25` | `extract --augmented --img 25 --profiler vtune` | 20 + 5 images. Every image is independent and has the same size (800×600, 64 tiles), so 25 images show the same per-image hotspots as 2,858. Writes only to the `augmented_25` folders ([5.2](05_profiling.md#52-outputs-are-kept-apart-automatically)) |
+| `aug_train500` | `train --augmented --img 500 --profiler vtune` | Memory behaviour depends on the size of the feature matrix: 25,536 tiles × 3,290 features ≈ 670 MB as float64, 1.2× the default set. Needs the unprofiled `cricket-detector run-all --augmented --img 500` once first (its features, and the reference time) |
+
+`--profiler vtune` only labels the run. Its `run.json`, `summary.md` and the *Profiled runs* table of [`final/RESULTS.md`](../final/RESULTS.md)
+show it as a VTune run, with its overhead against the unprofiled run of the same workload.
 
 **The venv's `python.exe` is a launcher.** It starts the base interpreter
 (`...\Python313\python.exe`) as a child process. VTune follows child processes, so the work appears under the child
@@ -88,14 +94,14 @@ vtune -version | Out-File -Encoding utf8 "$VT\vtune_version.txt"
 ## 5a.4 Part A: Hotspots with software sampling (Memory Integrity stays on)
 
 ```powershell
-vtune -collect hotspots -knob sampling-mode=sw -result-dir "$VT\hs_extract20" -- $PY -m cricket_detector extract --split train -c configs/smoke.yaml -o data.train_subset=20 -o paths.processed=data/processed/profiling
-vtune -collect hotspots -knob sampling-mode=sw -result-dir "$VT\hs_train" -- $PY -m cricket_detector train
+vtune -collect hotspots -knob sampling-mode=sw -result-dir "$VT\hs_aug_extract25" -- $PY -m cricket_detector extract --augmented --img 25 --profiler vtune
+vtune -collect hotspots -knob sampling-mode=sw -result-dir "$VT\hs_aug_train500"  -- $PY -m cricket_detector train --augmented --img 500 --profiler vtune
 ```
 
-About 1 min and 6–8 min. Then export the reports as text and CSV:
+About 1 min and 7–10 min. Then export the reports as text and CSV:
 
 ```powershell
-foreach ($r in "hs_extract20", "hs_train") {
+foreach ($r in "hs_aug_extract25", "hs_aug_train500") {
     vtune -report summary  -r "$VT\$r" -format text -report-output "$VT\${r}_summary.txt"
     vtune -report hotspots -r "$VT\$r" -group-by function -format csv -csv-delimiter comma -report-output "$VT\${r}_functions.csv"
     vtune -report hotspots -r "$VT\$r" -group-by module   -format csv -csv-delimiter comma -report-output "$VT\${r}_modules.csv"
@@ -118,10 +124,13 @@ foreach ($r in "hs_extract20", "hs_train") {
 * Optional: Python's debug symbols make the frames inside `python313.dll` readable (*Settings → Apps → Python 3.13 → Modify →
   Download debugging symbols*). Not required.
 
-Copy the `run.json` of the two profiled commands into the session folder (they are always written to `results/runs/`):
+The two profiled commands recorded themselves: `run.json` + `summary.md` in `results\augmented_25\runs\` and `results\augmented_500\runs\`,
+and a line each in `final/RESULTS.md` (section 4, *Profiled runs*). To keep copies in the session folder as well:
 
 ```powershell
-Get-ChildItem results\runs -Directory | Sort-Object Name | Select-Object -Last 2 | ForEach-Object { Copy-Item -Recurse $_.FullName "$S\runs\" }
+foreach ($size in "augmented_25", "augmented_500") {
+    Get-ChildItem "results\$size\runs" -Directory | Sort-Object Name | Select-Object -Last 1 | ForEach-Object { Copy-Item -Recurse $_.FullName "$S\runs\" }
+}
 ```
 
 ## 5a.5 Part B: hardware counters (Memory Integrity off, for this session only)
@@ -130,6 +139,8 @@ Get-ChildItem results\runs -Directory | Sort-Object Name | Select-Object -Last 2
 > session. Do not install software or browse while it is off, and turn it back on at the end (5a.6). Whether to do this at all is your decision.
 > Without Part B you still have Part A and step 5. Only the compute- vs memory-bound evidence is missing.
 
+0. Check free disk space: `Get-PSDrive C`. Hardware sampling writes hundreds of MB to a few GB per result. Keep at least
+   10 GB free. On 27 Nov 2026 the full augmented run filled the disk ([final/HARDWARE.md](../final/HARDWARE.md), 3.7).
 1. *Windows Security → Device security → Core isolation details → Memory integrity: **Off***, then restart.
 2. Check that it is off. The list must **not** contain 2 (and not 1):
 
@@ -152,8 +163,8 @@ Get-ChildItem results\runs -Directory | Sort-Object Name | Select-Object -Last 2
 5. Collect:
 
    ```powershell
-   vtune -collect uarch-exploration -result-dir "$VT\ue_extract20" -- $PY -m cricket_detector extract --split train -c configs/smoke.yaml -o data.train_subset=20 -o paths.processed=data/processed/profiling
-   vtune -collect uarch-exploration -result-dir "$VT\ue_train" -- $PY -m cricket_detector train
+   vtune -collect uarch-exploration -result-dir "$VT\ue_aug_extract25" -- $PY -m cricket_detector extract --augmented --img 25 --profiler vtune
+   vtune -collect uarch-exploration -result-dir "$VT\ue_aug_train500"  -- $PY -m cricket_detector train --augmented --img 500 --profiler vtune
    ```
 
    Hardware sampling produces data quickly. On `train`, VTune may stop collecting when it reaches its data limit (it prints a message)
@@ -164,20 +175,21 @@ Get-ChildItem results\runs -Directory | Sort-Object Name | Select-Object -Last 2
 
    ```powershell
    # more precise hotspots with call stacks
-   vtune -collect hotspots -knob sampling-mode=hw -knob enable-stack-collection=true -result-dir "$VT\hshw_extract20" -- $PY -m cricket_detector extract --split train -c configs/smoke.yaml -o data.train_subset=20 -o paths.processed=data/processed/profiling
+   vtune -collect hotspots -knob sampling-mode=hw -knob enable-stack-collection=true -result-dir "$VT\hshw_aug_extract25" -- $PY -m cricket_detector extract --augmented --img 25 --profiler vtune
    # memory bandwidth actually used, compared with what the platform can deliver
-   vtune -collect memory-access -result-dir "$VT\ma_train" -- $PY -m cricket_detector train
+   vtune -collect memory-access -result-dir "$VT\ma_aug_train500" -- $PY -m cricket_detector train --augmented --img 500 --profiler vtune
    ```
 
 6. Export the reports:
 
    ```powershell
-   foreach ($r in "ue_extract20", "ue_train") {
+   foreach ($r in "ue_aug_extract25", "ue_aug_train500") {
        vtune -report summary  -r "$VT\$r" -format text -report-output "$VT\${r}_summary.txt"
        vtune -report hotspots -r "$VT\$r" -group-by function -format csv -csv-delimiter comma -report-output "$VT\${r}_functions.csv"
    }
-   Get-ChildItem results\runs -Directory | Sort-Object Name | Select-Object -Last 2 | ForEach-Object { Copy-Item -Recurse $_.FullName "$S\runs\" }
    ```
+
+   The runs are already in `final/RESULTS.md` (section 4). Copy their `run.json` into `$S\runs` as in Part A if you want them in the session folder.
 
 **What to read in `ue_*_summary.txt`.** On a hybrid CPU, VTune reports these metrics separately for P-cores and E-cores. Read level 1,
 then open the largest branch one level down. VTune flags the metrics that exceed its thresholds. Use those flags rather than fixed percentages.
@@ -208,7 +220,9 @@ expected in the E2 / E7 scaling curves after 2 P-cores.
   Keep the raw folders until the report is written. The small exports are what goes into the report.
 * **Bottleneck memo (5.9):** add one line per stage, for example *"`extract`: Retiring x %, Front-End Bound y %, Memory Bound z % (P-cores);
   `python313.dll` w % of CPU time"*.
-* **Screenshots for the slides:** `vtune-gui "$VT\ue_extract20"` opens the result. The top-down summary for both core types makes a good slide.
+* **Screenshots for the slides:** `vtune-gui "$VT\ue_aug_extract25"` opens the result. The top-down summary for both core types makes a good slide.
+* **`final/RESULTS.md`:** the VTune runs appear in section 4 (*Profiled runs*) with their overhead, because of `--profiler vtune`. Put the
+  compute- vs memory-bound conclusion in section 6 (*Learnings*); it is kept when the file is rebuilt.
 * **Results log:** add an entry to [RESULTS_LOG.md](RESULTS_LOG.md) with the date, VTune version, Memory Integrity state, and what was collected.
 
 ## 5a.8 Troubleshooting
@@ -217,10 +231,15 @@ expected in the E2 / E7 scaling curves after 2 P-cores.
 |---|---|
 | `vtune` is not recognised | `bin64` is not on the PATH in this window. A PATH change lasts only for the window it was made in, so a new window needs it again: run the `$env:PATH = ...` line from 5a.3 |
 | Self-checker: driver-based sampling fails | Memory Integrity is still on (5a.5 step 2), or the sampling driver was not installed: rerun the installer as Administrator (*Modify*) |
+| `OSError: [Errno 28] No space left on device`, or VTune stops with a disk error | The disk is full. The pipeline CSVs (about 3.7 MB per image, twice: features + labelled) and the VTune results add up. Free space (`Get-PSDrive C`), or profile a smaller `--img` |
 | Error that the result folder already exists | VTune does not write into an existing result folder. Use a new `-result-dir` name or delete the old folder |
 | Only `python313.dll` functions, no Python function names | VTune is older than 2026.0 (no Python 3.13 support) |
 | Collection stops early with a data-limit message | expected for `train` in Part B (5a.5 step 5) |
-| Baseline `features_train.csv` changed | an `extract` ran without the smoke config and `paths.processed` override. Rerun `cricket-detector extract --split train` and check with `check_run.py` |
+| `vtune: Error: Cannot find application file "-m"` | `$PY` is empty: variables do not carry over to a new PowerShell window, so VTune got `-- -m cricket_detector ...`. Run the session block of 5a.3 again in this window and check that `"PY = $PY"; "VT = $VT"` prints both values. With `$VT` empty, the result folder would land in the drive root (`C:\hs_...`), so delete any such folder |
+| The run log ends with `Results document updated`, but VTune does not finish and `python.exe` keeps one core at 100 % | seen on 27 Nov with software sampling: after the pipeline finished, the target process stayed busy in native exit code, with the interpreter already gone and no new VTune data written. The pipeline's data is complete. From a second window run `vtune -r <result-dir> -command stop`, and if `python.exe` still does not exit, `Stop-Process -Id <pid>`. Then let VTune finalize. The exit spin appears as native time at the end of the timeline; leave it out when you read the hotspots |
+| `FileNotFoundError ... augmented_500\train_labeled.csv` on `aug_train500` | run `cricket-detector run-all --augmented --img 500` once without VTune first (5a.3) |
+| The VTune run shows `profiler: none` in `final/RESULTS.md` | `--profiler vtune` was left off the command. Rerun with it, or ignore that row |
+| Baseline `features_train.csv` changed | an `extract` ran without `--augmented`/`--img` under the default config. Rerun `cricket-detector run-all --stages extract,label` and check with `check_run.py` |
 
 ## References
 

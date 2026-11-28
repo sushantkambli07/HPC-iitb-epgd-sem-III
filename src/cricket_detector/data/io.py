@@ -4,18 +4,38 @@ All writes are *atomic*: data goes to a temporary file in the same folder and
 is then renamed over the target, so an interrupted run never leaves a
 half-written feature file behind (the Sem-1 notebooks overwrote files in place).
 
-Baseline storage format is CSV (as in Sem-1). Switching to a binary format is
-HPC improvement E1b - see docs/hpc/HPC_IMPROVEMENTS.md.
+Feature tables (``features_*``, ``train_labeled``) have two storage formats, chosen by
+``storage.format`` through the file suffix (see docs/hpc/HPC_IMPROVEMENTS.md, E1a / E1b):
+
+* ``.csv``: one text table, as in Sem-1 (the baseline).
+* ``.npy``: the feature values as one binary matrix (``features_train.npy``) plus a small
+  ``features_train.meta.npz`` with the identifier columns (``image``, ``tile_i``, ``tile_j``,
+  ``y``), the feature names and the matrix shape. No text conversion, about 2.2x smaller in
+  float64 and 4.4x in float32. When the labelled table has the same rows as the features,
+  its matrix is a *hard link* to the features matrix, so it costs no disk space.
+
+Every other table (predictions, grids, the submission file) stays CSV.
 """
 
 from __future__ import annotations
 
 import json
 import os
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 import pandas as pd
+
+from cricket_detector.constants import LABEL_COLUMN, METADATA_COLUMNS
+
+#: Columns that are not feature values (kept in the ``.meta.npz`` file in the npy format).
+NON_FEATURE_COLUMNS: tuple[str, ...] = (*METADATA_COLUMNS, LABEL_COLUMN)
+
+
+class FeatureFileError(RuntimeError):
+    """Raised when a binary feature file and its metadata do not match."""
 
 
 def _tmp_path(path: Path) -> Path:
@@ -40,6 +60,151 @@ def read_table(path: Path) -> pd.DataFrame:
     if not path.is_file():
         raise FileNotFoundError(f"Required file not found: {path}")
     return pd.read_csv(path)
+
+
+# --------------------------------------------------------------------------- feature tables
+@dataclass(frozen=True)
+class FeatureWrite:
+    """Result of :func:`write_features`."""
+
+    path: Path
+    bytes: int  # size of the file(s) of this table
+    linked: bool = False  # npy: the matrix is a hard link to an existing matrix (no new disk space)
+
+
+def meta_path(path: Path) -> Path:
+    """``features_train.npy`` -> ``features_train.meta.npz``."""
+    return path.with_name(f"{path.stem}.meta.npz")
+
+
+def feature_file_bytes(path: Path) -> int:
+    """Disk size of a feature table: the CSV, or the matrix plus its metadata file."""
+    if path.suffix == ".npy":
+        return sum(p.stat().st_size for p in (path, meta_path(path)) if p.is_file())
+    return path.stat().st_size if path.is_file() else 0
+
+
+def _split_columns(df: pd.DataFrame) -> tuple[list[str], list[str]]:
+    meta = [c for c in df.columns if c in NON_FEATURE_COLUMNS]
+    features = [c for c in df.columns if c not in NON_FEATURE_COLUMNS]
+    return meta, features
+
+
+def _npy_header(path: Path) -> tuple[tuple[int, ...], np.dtype]:
+    """Shape and dtype of a ``.npy`` file, read from its header only."""
+    with path.open("rb") as handle:
+        major, _ = np.lib.format.read_magic(handle)
+        reader = (np.lib.format.read_array_header_1_0 if major == 1
+                  else np.lib.format.read_array_header_2_0)
+        shape, _, dtype = reader(handle)
+    return tuple(shape), np.dtype(dtype)
+
+
+def _read_meta(path: Path) -> dict[str, Any]:
+    with np.load(path, allow_pickle=False) as meta:
+        meta_columns = meta["meta_columns"].tolist()
+        return {
+            "columns": meta["columns"].tolist(),
+            "meta_columns": meta_columns,
+            "shape": tuple(int(v) for v in meta["shape"]),
+            "values": {c: meta[f"m_{c}"] for c in meta_columns},
+        }
+
+
+def _can_link(source: Path, n_rows: int, columns: list[str], dtype: np.dtype) -> bool:
+    """True when ``source`` holds exactly the matrix that would be written."""
+    try:
+        shape, source_dtype = _npy_header(source)
+        source_meta = _read_meta(meta_path(source))
+    except (OSError, ValueError, KeyError):
+        return False
+    return (shape == (n_rows, len(columns)) == source_meta["shape"]
+            and source_dtype == dtype and source_meta["columns"] == columns)
+
+
+def write_features(df: pd.DataFrame, path: Path, *, same_matrix_as: Path | None = None) -> FeatureWrite:
+    """Write a feature table atomically in the format given by the suffix of ``path``.
+
+    ``same_matrix_as`` (npy only): the caller guarantees that the feature values of ``df`` are
+    the rows of that file, unchanged and in order. If its shape, dtype and feature names match,
+    the matrix is hard-linked instead of written again; otherwise it is written normally.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.suffix == ".csv":
+        write_table(df, path)
+        return FeatureWrite(path, path.stat().st_size)
+    if path.suffix != ".npy":
+        raise ValueError(f"Unknown feature file format: {path.name} (expected .csv or .npy)")
+
+    meta_cols, feature_cols = _split_columns(df)
+    dtype = np.result_type(*set(df.dtypes[feature_cols])) if feature_cols else np.dtype("float64")
+    meta = meta_path(path)
+    tmp_matrix, tmp_meta = _tmp_path(path), _tmp_path(meta)
+    linked = False
+    try:
+        if same_matrix_as is not None and _can_link(same_matrix_as, len(df), feature_cols, dtype):
+            try:
+                os.link(same_matrix_as, tmp_matrix)
+                linked = True
+            except OSError:  # file system without hard links: write the matrix
+                linked = False
+        if not linked:
+            matrix = df[feature_cols].to_numpy(dtype=dtype)
+            with tmp_matrix.open("wb") as handle:
+                np.save(handle, np.ascontiguousarray(matrix), allow_pickle=False)
+            del matrix
+        arrays: dict[str, np.ndarray] = {
+            "columns": np.asarray(feature_cols, dtype=str),
+            "meta_columns": np.asarray(meta_cols, dtype=str),
+            "shape": np.asarray((len(df), len(feature_cols)), dtype=np.int64),
+        }
+        for column in meta_cols:
+            values = df[column].to_numpy()
+            arrays[f"m_{column}"] = values.astype(str) if values.dtype.kind in "OSUT" else values
+        with tmp_meta.open("wb") as handle:
+            np.savez(handle, **arrays)
+        os.replace(tmp_matrix, path)
+        os.replace(tmp_meta, meta)
+    finally:
+        for tmp in (tmp_matrix, tmp_meta):
+            if tmp.exists():
+                tmp.unlink()
+    return FeatureWrite(path, feature_file_bytes(path), linked)
+
+
+def read_features(path: Path, dtype: str | None = None) -> pd.DataFrame:
+    """Read a feature table written by :func:`write_features`.
+
+    ``dtype`` converts the feature columns (``float32`` for E1a); ``None`` keeps them as stored.
+    For CSV and ``float64`` this is exactly ``pd.read_csv``, so the baseline is unchanged.
+    """
+    if path.suffix == ".csv":
+        if not path.is_file():
+            raise FileNotFoundError(f"Required file not found: {path}")
+        if dtype in (None, "float64"):
+            return pd.read_csv(path)
+        header = pd.read_csv(path, nrows=0).columns
+        return pd.read_csv(path, dtype={c: dtype for c in header if c not in NON_FEATURE_COLUMNS})
+    if path.suffix != ".npy":
+        raise ValueError(f"Unknown feature file format: {path.name} (expected .csv or .npy)")
+
+    meta_file = meta_path(path)
+    for required in (path, meta_file):
+        if not required.is_file():
+            raise FileNotFoundError(f"Required file not found: {required}")
+    meta = _read_meta(meta_file)
+    matrix = np.load(path, allow_pickle=False)
+    if matrix.shape != meta["shape"]:
+        raise FeatureFileError(
+            f"{path.name} {matrix.shape} and {meta_file.name} {meta['shape']} do not belong together "
+            "(a write was interrupted?); run the stage that writes them again"
+        )
+    if dtype is not None and matrix.dtype != np.dtype(dtype):
+        matrix = matrix.astype(dtype)
+    table = pd.DataFrame(matrix, columns=meta["columns"], copy=False)
+    for position, column in enumerate(meta["meta_columns"]):
+        table.insert(position, column, meta["values"][column])
+    return table
 
 
 def write_json(data: Any, path: Path) -> Path:

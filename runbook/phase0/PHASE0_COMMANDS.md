@@ -146,29 +146,37 @@ Pop-Location
 ## D. Profiling (P0.2)
 
 Profilers slow the program down, so **never report these times as benchmarks**. Stay plugged in.
-Commands that profile `extract` or `label` use `-c configs/smoke.yaml`, so they write to the smoke folders and leave
-the baseline files untouched. Profiling `train` with the default config is safe, because it rebuilds an identical model.
+The profiles run on the augmented images (`--augmented --img N`, [step 3.4](../03_run_pipeline.md#34-pick-the-dataset-and-size---default---augmented---img)).
+Each size writes to its own folders (`data/processed/augmented_25`, `.../augmented_500`), so no command here touches the baseline files.
+Every run, profiled or not, is recorded in [`final/RESULTS.md`](../../final/RESULTS.md) with its profiler label.
+
+**D0. Reference runs without a profiler** (~20 min). They create the inputs of the `train` profiles and the reference times for the overhead.
+
+```powershell
+cricket-detector run-all --augmented --img 500     # 399 + 101 augmented images
+cricket-detector extract --augmented --img 25      # 20 + 5
+```
 
 **D1. Cost of each descriptor per image** (~1 min). This uses plain timers, with no profiler overhead.
 
 ```powershell
-python tools/profiling/descriptor_benchmark.py --images 4 --repeats 5    # -> results\profiles\descriptor_benchmark.md
+python tools/profiling/descriptor_benchmark.py --images 4 --repeats 5 --augmented    # -> results\profiles\descriptor_benchmark.md
 ```
 
-**D2. Which functions take the time: cProfile, an instrumentation profiler** (~2 min + ~15 min)
+**D2. Which functions take the time: cProfile, an instrumentation profiler** (~1 min + ~7 min)
 
 ```powershell
-python tools/profiling/profile_cprofile.py --name extract20 -- extract --split train -c configs/smoke.yaml -o data.train_subset=20
-python tools/profiling/profile_cprofile.py --name train -- train
-snakeviz results/profiles/extract20.prof     # opens in the browser; press Ctrl+C in PowerShell when you are done
+python tools/profiling/profile_cprofile.py --name aug_extract25 -- extract --augmented --img 25
+python tools/profiling/profile_cprofile.py --name aug_train500 -- train --augmented --img 500
+snakeviz results/profiles/aug_extract25.prof     # opens in the browser; press Ctrl+C in PowerShell when you are done
 ```
 
-Read `results\profiles\train_tottime.txt` and `extract20_tottime.txt`: the top rows are the hotspots.
+Read `results\profiles\aug_train500_tottime.txt` and `aug_extract25_tottime.txt`: the top rows are the hotspots.
 
 **D3. Whole-program view including worker processes: py-spy, a sampling profiler** (~8 min)
 
 ```powershell
-.\tools\profiling\profile_pyspy.ps1 -Name train -CliArgs "train"    # -> results\profiles\train.pyspy.svg
+.\tools\profiling\profile_pyspy.ps1 -Name aug_train500 -CliArgs "train --augmented --img 500"    # -> results\profiles\aug_train500.pyspy.svg
 ```
 
 Open the `.svg` in a browser. The widest boxes are where the time goes.
@@ -176,38 +184,36 @@ Open the `.svg` in a browser. The widest boxes are where the time goes.
 **D4. Which lines inside the descriptors are slow: line_profiler** (~2 min)
 
 ```powershell
-python tools/profiling/profile_lines.py --images 5     # -> results\profiles\lines_extract.txt
+python tools/profiling/profile_lines.py --images 5 --augmented     # -> results\profiles\lines_extract.txt
 ```
 
 **D5. Memory: where it is allocated and the peak** (~3 min)
 
 ```powershell
-python tools/profiling/profile_memory.py --name extract20 -- extract --split train -c configs/smoke.yaml -o data.train_subset=20
-python tools/profiling/profile_memory.py --name label_smoke -- label -c configs/smoke.yaml
+python tools/profiling/profile_memory.py --name aug_extract25 -- extract --augmented --img 25
+cricket-detector extract --augmented --img 100
+python tools/profiling/profile_memory.py --name aug_label100 -- label --augmented --img 100
 ```
 
 **D6. Are the cores busy? CPU per core, threads and RAM over time** (~8 min)
 
 ```powershell
-python tools/monitoring/resource_monitor.py --name e0_train -- python -m cricket_detector train
-python tools/monitoring/resource_monitor.py --name e0_extract_smoke -- python -m cricket_detector extract --split train -c configs/smoke.yaml
+python tools/monitoring/resource_monitor.py --name aug_train500 -- python -m cricket_detector train --augmented --img 500
+python tools/monitoring/resource_monitor.py --name aug_extract25 -- python -m cricket_detector extract --augmented --img 25
 ```
 
-Open `results\monitoring\e0_train\timeline.png`. During RFE, expect one core at 100 % and the rest idle.
+Open `results\monitoring\aug_train500\timeline.png`. During RFE, expect one core at 100 % and the rest idle.
 
-**D7. Restore the smoke folders** (~3 min). D2 and D5 left only 20 images in them.
-
-```powershell
-cricket-detector run-all -c configs/smoke.yaml
-```
+**D7. Check the record.** Open `final/RESULTS.md`: section 4 lists every profiled run of D2–D6 with its overhead against D0, and
+section 3 shows where the time goes. (The old step that restored the smoke folders is no longer needed.)
 
 **D8 (optional): hardware counters with Intel VTune** (P0.4). VTune is a free download from Intel and must be installed first.
 
 ```powershell
-vtune -collect hotspots -result-dir results\vtune\extract20 -- .venv\Scripts\python.exe -m cricket_detector extract --split train -c configs/smoke.yaml -o data.train_subset=20
+vtune -collect hotspots -result-dir results\vtune\aug_extract25 -- .venv\Scripts\python.exe -m cricket_detector extract --augmented --img 25 --profiler vtune
 ```
 
-Open the result in the VTune GUI. Run D7 again afterwards.
+Open the result in the VTune GUI.
 
 ---
 

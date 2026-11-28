@@ -13,11 +13,13 @@ This folder is the *how*. The *why* (architecture, bottleneck analysis, improvem
 |---|---|---|---|
 | 1 | [Set up the environment](01_setup_environment.md) | ~10 min | `check_environment.py`: `0 FAIL` |
 | 2 | [Prepare and verify the data](02_prepare_and_verify_data.md) | ~2 min | `verify-data`: `Dataset matches the manifest` |
-| 3 | [Run the pipeline: tests, smoke, full](03_run_pipeline.md) | ~40 s + ~3 min + ~20 min | `check_run.py`: `Result: OK` |
+| 3 | [Run the pipeline: tests, smoke, full; `--default` / `--augmented` / `--img`](03_run_pipeline.md) | ~45 s + ~3 min + ~20 min | `check_run.py`: `Result: OK` |
 | 4 | [Measure the baseline (E0)](04_measure_baseline.md) | ~1.5 h unattended | E0 median time-to-solution, stage breakdown, Amdahl ceilings |
-| 5 | [Profiling](05_profiling.md) | 30–60 min | bottleneck memo: stage → function → line → bound |
+| 5 | [Profiling (on the augmented images)](05_profiling.md) | 30–60 min + reference run | bottleneck memo: stage → function → line → bound |
 | 5a | [Intel VTune Profiler (optional)](05a_vtune.md) | ~30 min install + ~1 h | native hotspots + compute- vs memory-bound evidence per core type |
-| 5b | [cProfile, line_profiler and py-spy, step by step (end to end included)](05b_python_profilers.md) | ~45 min + ~20 min unattended | session folder with function, line and whole-pipeline profiles |
+| 5b | [cProfile, line_profiler and py-spy, step by step (end to end included)](05b_python_profilers.md) | ~45 min + ~40 min unattended | session folder with function, line and whole-pipeline profiles |
+| – | [**final/RESULTS.md**](../final/RESULTS.md) | automatic | every run in one document: headline per dataset and size, scaling, profiler overheads, learnings |
+| – | [final/HARDWARE.md](../final/HARDWARE.md) | by hand | the reference laptop (2 P + 8 E cores, caches, memory, disk) and what it means for speedups, memory and VTune |
 | 6 | [HPC experiments and performance calculation](06_hpc_experiments_and_performance.md) | per experiment | speedup / efficiency / Karp–Flatt table + passed quality gate |
 | – | [HPC techniques plan (course week → technique → stage)](HPC_TECHNIQUES_PLAN.md) | | plan only |
 | – | [Phase 0 commands: step by step](PHASE0_COMMANDS.md) | ~3 h (80 min unattended) | E0 median + bottleneck memo |
@@ -37,13 +39,17 @@ The same by hand:
 python runbook/scripts/preflight.py              # is the machine in benchmark condition?
 python tools/system/check_environment.py         # 0 FAIL
 cricket-detector verify-data                     # data freeze intact
-python -m pytest -q                              # 30 passed
+python -m pytest -q                              # 57 passed
 cricket-detector run-all -c configs/smoke.yaml   # ~2 min, separate output folders
 python runbook/scripts/check_run.py -c configs/smoke.yaml
-cricket-detector run-all                         # ~17-25 min, the baseline
+cricket-detector run-all                         # ~17-25 min, the baseline (same as --default)
 python runbook/scripts/check_run.py              # time, slowest stages, F1 gate
 python tools/analysis/stage_breakdown.py --latest run-all --plot
+cricket-detector run-all --augmented --img 500   # ~15-20 min, 399 + 101 augmented images -> results/augmented_500
 ```
+
+Every run writes `summary.md` next to its `run.json` and rebuilds [`final/RESULTS.md`](../final/RESULTS.md). That one document
+holds all runs, the default vs augmented comparison, the profiler overheads and your learnings.
 
 ## Reference values (a correct rerun reproduces these)
 

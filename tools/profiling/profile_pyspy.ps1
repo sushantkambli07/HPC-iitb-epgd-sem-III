@@ -9,11 +9,13 @@
   On Windows run the terminal as Administrator if py-spy reports access denied.
 
 .EXAMPLE
-  .\tools\profiling\profile_pyspy.ps1 -Name extract20 -CliArgs "extract --split train -c configs/smoke.yaml -o data.train_subset=20"
-  .\tools\profiling\profile_pyspy.ps1 -Name train -CliArgs "train" -Format speedscope
+  .\tools\profiling\profile_pyspy.ps1 -Name aug_extract25 -CliArgs "extract --augmented --img 25"
+  .\tools\profiling\profile_pyspy.ps1 -Name aug_e2e500 -CliArgs "run-all --augmented --img 500"
+  .\tools\profiling\profile_pyspy.ps1 -Name aug_train500 -CliArgs "train --augmented --img 500" -Format speedscope
 
-  Profile `extract` / `label` with -c configs/smoke.yaml: under the default config they
-  overwrite the full baseline feature CSVs (see runbook/05_profiling.md, section 5.2).
+  Every dataset + size other than the full default set writes to its own folders
+  (e.g. results/augmented_500), so profiling never overwrites the baseline outputs.
+  The run is labelled profiler=py-spy in its run.json, summary.md and final/RESULTS.md.
 #>
 param(
     [Parameter(Mandatory = $true)][string]$Name,
@@ -37,6 +39,14 @@ $argList = @($CliArgs -split " " | Where-Object { $_ })
 Write-Host "py-spy record -> $out"
 # Python logs to stderr; with "Stop", Windows PowerShell 5.1 aborts on the first redirected stderr line.
 $ErrorActionPreference = "Continue"
-py-spy record --rate $Rate --subprocesses --format $Format --output $out -- $python -m cricket_detector @argList
-if ($LASTEXITCODE -ne 0) { Write-Host "py-spy / cricket-detector exited with $LASTEXITCODE"; exit $LASTEXITCODE }
+# The child inherits this: cricket-detector records profiler=py-spy in run.json and final/RESULTS.md.
+$previousProfiler = $env:CRICKET_PROFILER
+$env:CRICKET_PROFILER = "py-spy"
+try {
+    py-spy record --rate $Rate --subprocesses --format $Format --output $out -- $python -m cricket_detector @argList
+    $code = $LASTEXITCODE
+} finally {
+    $env:CRICKET_PROFILER = $previousProfiler
+}
+if ($code -ne 0) { Write-Host "py-spy / cricket-detector exited with $code"; exit $code }
 Write-Host "Done. Open $out in a browser (speedscope: https://www.speedscope.app)."

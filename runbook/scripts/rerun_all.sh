@@ -60,4 +60,4 @@ fi
 
 echo; echo "=== Summary ($(( (SECONDS - T0) / 60 )) min) ==="
 printf '%s\n' "${SUMMARY[@]}"
-echo "Record the numbers in runbook/RESULTS_LOG.md (see runbook/03_run_pipeline.md, section 6)."
+echo "Every run is already in final/RESULTS.md; add the machine state to runbook/RESULTS_LOG.md (see runbook/03_run_pipeline.md, section 3.7)."

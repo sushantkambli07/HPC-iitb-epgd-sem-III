@@ -1,14 +1,19 @@
 # Baseline pipeline on the augmented data: 2,282 train (326 x 7) + 576 test (64 x 9), 80 : 20.
-# Create the data first:  python tools/data/augment_dataset.py
+# Prefer the CLI flags, which do the same and also allow smaller sizes:
+#   cricket-detector run-all --augmented --img all      # -> results/augmented_all
+#   cricket-detector run-all --augmented --img 500      # -> results/augmented_500
+# This file is kept for old commands:
 #   cricket-detector run-all -c configs/experiments/augmented_baseline.yaml
+# The images live in data/raw/augmented/{train,test} (python tools/data/augment_dataset.py).
+# The labels in data/raw/augmented/annotations are rebuilt from data/annotations on every run.
 # Test images have no labels, so they add prediction work only.
 extends: ../default.yaml
 
 paths:
   root: ../..
-  train_images: data/augmented/train
-  annotations: data/augmented/annotations
-  test_images: data/augmented/test
+  train_images: data/raw/augmented/train
+  annotations: data/raw/augmented/annotations
+  test_images: data/raw/augmented/test
   processed: data/processed/augmented_baseline
   artifacts: artifacts/augmented_baseline
   results: results/augmented_baseline
