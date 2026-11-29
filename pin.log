@@ -1,0 +1,4 @@
+[2026-11-28 06:46:24.131500000 UTC] [27192:34416] [PIND]: Pin command line: "C:\Program Files (x86)\Intel\oneAPI\vtune\latest\bin64\pin.exe" -error_file C:\Sushant\Repository\HPC-iitb-epgd-sem-III\results\profiling\20261128-1214-base\08_vtune\hs_aug_all\data.0\pinerr.tpsslog -xyzzy -async-safe-malloc -probe -follow_execv -t "C:\Program Files (x86)\Intel\oneAPI\vtune\latest\bin64\tpsstool.dll" -server_name tpss_ipc.10304 -prd_dir "C:\Program Files (x86)\Intel\oneAPI\vtune\2026.7" -- C:\Sushant\Repository\HPC-iitb-epgd-sem-III\.venv\Scripts\python.exe -m cricket_detector run-all --augmented --img all --profiler vtune 
+[2026-11-28 06:46:24.131602400 UTC] [27192:34416] E: [PIND]: Received CTRL_BREAK_EVENT (Ctrl+Break)
+[2026-11-28 06:46:24.131303400 UTC] [11380:2460] [PIND]: Pin command line: <unavailable>
+[2026-11-28 06:46:24.131438700 UTC] [11380:2460] E: [PIND]: Received CTRL_BREAK_EVENT (Ctrl+Break)

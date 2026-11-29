@@ -5,6 +5,10 @@
 #   cricket-detector train -o training.feature_selection.rfe_n_jobs=4
 # or create configs/experiments/<id>.yaml with `extends: ../default.yaml`.
 # All relative paths are resolved against `paths.root` (relative to this file).
+#
+# Datasets: `--default` (these paths) or `--augmented` (data/raw/augmented/...), size with
+# `--img N|all`, e.g. `cricket-detector run-all --augmented --img 500`. Every dataset + size
+# other than the full default set writes to `<processed|artifacts|results>/<dataset>_<size>`.
 # =============================================================================
 
 random_state: 42
@@ -18,17 +22,23 @@ paths:
   processed: data/processed         # feature tables
   artifacts: artifacts              # trained model bundle + training report
   results: results                  # predictions, evaluation, grid CSV, run records
+  final: final                      # RESULTS.md + run_history.jsonl, updated after every run
 
 data:
   image_extensions: [".png", ".jpg", ".jpeg", ".webp"]
   train_subset: null                # int -> first N labelled images (smoke / weak scaling)
   test_subset: null
 
+storage:                            # feature tables (features_*, train_labeled)
+  format: csv                       # Sem-1 value. npy: binary matrix + small .meta.npz (HPC E1b)
+  dtype: float64                    # Sem-1 value. float32: half the memory and disk (HPC E1a)
+
 training:
   test_size: 0.2
   cv_folds: 5
   cv_scoring: f1_weighted
   cv_n_jobs: -1                     # Sem-1 value. HPC knob: E3/E4 (nested parallelism)
+  schedule: sequential              # sequential = Sem-1 | concurrent: CV folds + final fits as one task list (A2)
   use_pca: true
   pca_variance: 0.95
   feature_selection:
@@ -38,6 +48,7 @@ training:
     rfe_step: 20
     rfe_estimators: 50
     rfe_n_jobs: null                # Sem-1: unset = 1 core. HPC knob: E3a
+    rfe_background_sample: null     # null = all tiles (Sem-1) | N: RFE on every object tile + N background tiles (B3)
   sampling:
     strategy: borderline_smote      # borderline_smote | smote | none
     borderline_kind: borderline-2
@@ -58,16 +69,23 @@ training:
       probability: true             # adds an internal 5-fold CV per fit. HPC knob: E3c
       class_weight: balanced
       cache_size: 200               # MB (sklearn default). HPC knob: E3b
+      cv_probability: true          # false: CV folds skip the calibration; same scores (A1 = E3c)
+      final_cache_size: null        # MB for the final fit only; null = cache_size (A7)
+      calibration: libsvm           # libsvm = Sem-1 | cv_folds: pairwise Platt from the CV folds, plain final fit (B1)
+      engine: libsvm                # libsvm = scikit-learn | sklearnex: Intel oneDAL SVC, optional package (B5)
 
 inference:
   apply_margin_rule: true
   min_confidence_margin: 0.45       # top1 - top2 <= 0.45 -> Background (Sem-1 rule)
+  n_jobs: null                      # worker processes for chunked inference; null = 1 (A3)
+  label_from: predict               # predict = Sem-1 one-vs-one vote | proba: argmax of the probabilities (B2)
 
 marker:
   splits: [test]                    # which splits get overlay images
   alpha: 140
   font_size: 40
   draw_cell_numbers: true
+  n_jobs: null                      # worker processes, one image per task; null = 1 (A4)
 
 features:
   backend: python                   # python = Sem-1 baseline | cpp = C++/OpenMP library in cpp/
@@ -75,8 +93,11 @@ features:
   storage: csv                      # feature tables: csv = Sem-1 baseline | npz = binary (E1b, much faster I/O)
   prefetch: 0                       # images decoded + resized ahead in background threads (0 = off; 1-2 is enough)
   cache: false                      # reuse per-image features across runs (data/cache); keep off for benchmarks
+  opencv_threads: null              # OpenCV threads during extraction; null = OpenCV default, 0 = serial (A5)
+  overlap_python: false             # cpp only: edge + shape descriptors in the prefetch loaders (A6)
 
 runtime:
   log_level: INFO
   record_runs: true                 # write results/runs/<run_id>/run.json
   progress_every: 10                # log extraction progress every N images
+  final_report: true                # after each run: runs/<id>/summary.md + final/RESULTS.md

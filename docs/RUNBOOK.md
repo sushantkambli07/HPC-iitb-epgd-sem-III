@@ -9,7 +9,7 @@ compare. Everything goes through `run.bat` in the repository root.
 |---|---|---|
 | Python environment | none: `run.bat` creates `.conda-env\` (Python 3.13) on first use | needs Anaconda; ~10-15 min the first time |
 | Original images | copy the Sem-1 `input\` folder into the repo root | `run.bat` copies it to `data\raw\` and checks it against `data\manifest.json` |
-| Augmented images | none: created from `data\raw\` on the first `smoke` / `all` run | or run `python tools\data\augment_dataset.py` yourself (2,282 train + 576 test) |
+| Augmented images | none: created in `data\raw\augmented\` from `data\raw\` on the first `smoke` / `all` run | or run `python tools\data\augment_dataset.py` yourself (2,282 train + 576 test) |
 | C++/OpenMP library | none: built on the first `--cpp` run | needs Visual Studio Build Tools ("Desktop development with C++") or MinGW g++; manual build: `cpp\build.bat` |
 
 ## 2. Run matrix
@@ -86,10 +86,35 @@ to about 20 % of its normal clock and every stage ran 3-7x slower. Before timed 
 4. Check the processor runs at full speed (should be close to 100 or above):
    `powershell -c "(Get-Counter '\Processor Information(_Total)\% Processor Performance').CounterSamples.CookedValue"`
 5. Run the setups **back to back** in one sitting, without `--cache`, and with the same mode.
-6. Check the predictions match across setups (the C++ features equal the Python ones, verified by
-   `cpp\tests\test_parity.py`, which `run.bat` runs before every `--cpp` run).
+6. Check the results across setups. The C++ features equal the Python ones to rtol 1e-9 (1e-8 for Gabor), as checked by
+   `cpp\tests\test_parity.py`, which `run.bat` runs before every `--cpp` run. That is close, but not bit for bit: on all
+   augmented images the CV and hold-out F1 were identical, and 8 of 182,912 tiles changed label, all on a decision boundary.
+   Compare a `--cpp` setup with the Python one through the F1 gate, and repeated runs of the same setup bit for bit.
 
-## 5. Measurements so far (smoke size)
+## 5. Measurements so far
+
+### All augmented images (2,282 train + 576 test), all under VTune
+
+28–29 Nov 2026, one run each, so the times include the profiler and are indicative only. The optimised runs used
+`configs\experiments\augmented_optimised.yaml`, which is `--opt` plus the RFE forest on all cores (`--rfe`). Since 29 Nov
+the preset also turns on Phase A of [runbook/OPTIMISATION_PLAN_AUGMENTED.md](../runbook/OPTIMISATION_PLAN_AUGMENTED.md).
+Details: [runbook/RESULTS_LOG.md](../runbook/RESULTS_LOG.md#2026-11-28-vtune-hotspots-on-all-augmented-images-python-vs-copenmp)
+and [the Phase A entry](../runbook/RESULTS_LOG.md#2026-11-29-phase-a-on-all-augmented-images-7557--3236-s-same-results).
+
+| Measure | Python (baseline) | C++/OpenMP + npz + prefetch + RFE on all cores | + Phase A (29 Nov) |
+|---|---|---|---|
+| Train feature extraction | 0.98 images/s (2,326 s) | 5.94 images/s (384 s) | 6.42 images/s (356 s) |
+| Feature files, write + read | 1,637 s, CSV, 18.4 GB | 42 s, `.npz`, 8.3 GB | 55 s, `.npz`, 8.3 GB |
+| Feature selection (RFE) | 3,630 s, 1 core | 693 s, all cores | 695 s, all cores |
+| Model CV + fits | 5,635 s | 5,209 s | 1,652 s |
+| Predict, evaluate, mark | 1,014 s | 1,078 s | 331 s |
+| Whole run | 14,862 s (4.1 h) | **7,557 s (2.1 h), 1.97×** | **3,236 s (0.9 h), 4.59×** (2.34× against the C++ run) |
+| Hold-out F1 | 0.9692 | 0.9692 | 0.9692, bit-identical to the C++ run |
+
+Before Phase A, training and prediction were 83 % of the optimised run. After it, the final SVC fit alone (1,616 s) is half of
+the run, then RFE (21.5 %) and extraction (14.2 %).
+
+### Smoke size
 
 | Measure | Python (baseline) | C++/OpenMP + npz + prefetch |
 |---|---|---|

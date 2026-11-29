@@ -79,7 +79,9 @@ estimate. The correctness gate is "weighted F1 within ±0.01 of 0.9014 under ide
 ## Observations that shape the HPC work
 
 1. One core does almost everything: extraction and RFE together are 65 % of the time at CPU/wall ≈ 1.
-2. A quarter of the run is text I/O of the same matrix. That is pure overhead.
+2. A quarter of the run is text I/O of the same matrix. That is pure overhead, and it is CPU time spent
+   formatting and parsing text (CPU/wall ≈ 0.95), not disk time.
+   Classification per stage: [HPC_IMPROVEMENTS.md](HPC_IMPROVEMENTS.md#bound-classification-evidence).
 3. **Thermal and power drift:** extraction throughput fell from 1.63 img/s (first 60 images) to ≈ 0.95 img/s
    (sustained), and to 0.75 img/s for the test split. The images are identical in size, so this is consistent with
    the 15 W CPU leaving turbo. Every benchmark needs warm-up and interleaving, and the report should mention it.

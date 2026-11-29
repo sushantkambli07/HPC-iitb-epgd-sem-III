@@ -10,7 +10,7 @@
 ## Tests
 
 ```powershell
-pytest                       # all 30 tests (about 20 s; includes a synthetic end-to-end run)
+pytest                       # all 57 tests (about 45 s; includes a synthetic end-to-end run)
 pytest -m "not slow"         # unit tests only (a few seconds)
 pytest tests/test_inference.py -k margin -v
 ```

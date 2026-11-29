@@ -43,6 +43,7 @@ class PathsConfig:
     artifacts: Path = Path("artifacts")
     results: Path = Path("results")
     cache: Path = Path("data/cache")  # features.cache: per-image feature matrices
+    final: Path = Path("final")  # cumulative results document + run ledger (committed)
 
     def resolved(self, base: Path) -> PathsConfig:
         root = self.root if self.root.is_absolute() else (base / self.root)
@@ -64,6 +65,14 @@ class DataConfig:
 
 
 @dataclass
+class StorageConfig:
+    """How the feature tables are kept on disk and in memory (HPC items E1a / E1b)."""
+
+    format: str = "csv"  # csv (Sem-1 baseline) | npy: binary matrix + small .meta.npz (E1b)
+    dtype: str = "float64"  # float64 (baseline) | float32: half the memory and disk (E1a)
+
+
+@dataclass
 class FeatureSelectionConfig:
     method: str = "hybrid"  # hybrid | univariate | rfe | none
     n_features: int = 250
@@ -71,6 +80,7 @@ class FeatureSelectionConfig:
     rfe_step: int = 20
     rfe_estimators: int = 50
     rfe_n_jobs: int | None = None  # Sem-1: unset -> single core (HPC knob, E3a)
+    rfe_background_sample: int | None = None  # B3: RFE fitted on all object tiles + N background tiles
 
 
 @dataclass
@@ -99,6 +109,12 @@ class SVCConfig:
     probability: bool = True
     class_weight: str | None = "balanced"
     cache_size: float = 200.0  # MB, sklearn default (HPC knob, E3b)
+    # Phase A (runbook/OPTIMISATION_PLAN_AUGMENTED.md); the defaults keep the Sem-1 behaviour:
+    cv_probability: bool = True  # false: CV folds skip libsvm's internal calibration (A1 = E3c)
+    final_cache_size: float | None = None  # MB for the final fit only; null = cache_size (A7)
+    # Phase B (results change within the quality gate):
+    calibration: str = "libsvm"  # libsvm (Sem-1) | cv_folds: Platt sigmoids on the CV folds' decision values (B1)
+    engine: str = "libsvm"  # libsvm (scikit-learn) | sklearnex: Intel oneDAL SVC, optional package (B5)
 
 
 @dataclass
@@ -113,6 +129,7 @@ class TrainingConfig:
     cv_folds: int = 5
     cv_scoring: str = "f1_weighted"
     cv_n_jobs: int | None = -1  # HPC knob (E3/E4)
+    schedule: str = "sequential"  # concurrent: all CV folds + final fits as one task list (A2)
     use_pca: bool = True
     pca_variance: float = 0.95
     feature_selection: FeatureSelectionConfig = field(default_factory=FeatureSelectionConfig)
@@ -124,6 +141,8 @@ class TrainingConfig:
 class InferenceConfig:
     apply_margin_rule: bool = True
     min_confidence_margin: float = 0.45  # top1 - top2 <= margin -> Background (Sem-1 rule)
+    n_jobs: int | None = None  # worker processes for chunked inference; null = 1 (A3)
+    label_from: str = "predict"  # predict (Sem-1: one-vs-one vote) | proba: argmax of the probabilities (B2)
 
 
 @dataclass
@@ -132,6 +151,7 @@ class MarkerConfig:
     alpha: int = 140
     font_size: int = 40
     draw_cell_numbers: bool = True
+    n_jobs: int | None = None  # worker processes, one image per task; null = 1 (A4)
 
 
 @dataclass
@@ -141,6 +161,8 @@ class FeaturesConfig:
     storage: str = "csv"     # feature tables: csv (Sem-1 baseline) | npz (binary, E1b)
     prefetch: int = 0        # images decoded + resized ahead in background threads (0 = off)
     cache: bool = False      # reuse per-image features from paths.cache across runs
+    opencv_threads: int | None = None  # during extraction; null = OpenCV default, 0 = serial (A5)
+    overlap_python: bool = False  # cpp: edge + shape descriptors in the load step (A6)
 
 
 @dataclass
@@ -148,6 +170,7 @@ class RuntimeConfig:
     log_level: str = "INFO"
     record_runs: bool = True
     progress_every: int = 10
+    final_report: bool = True  # after each recorded run: summary.md + update final/RESULTS.md
 
 
 @dataclass
@@ -155,19 +178,31 @@ class AppConfig:
     random_state: int = 42
     paths: PathsConfig = field(default_factory=PathsConfig)
     data: DataConfig = field(default_factory=DataConfig)
+    storage: StorageConfig = field(default_factory=StorageConfig)
     features: FeaturesConfig = field(default_factory=FeaturesConfig)
     training: TrainingConfig = field(default_factory=TrainingConfig)
     inference: InferenceConfig = field(default_factory=InferenceConfig)
     marker: MarkerConfig = field(default_factory=MarkerConfig)
     runtime: RuntimeConfig = field(default_factory=RuntimeConfig)
-    # Filled in by load_config (not settable from YAML):
+    # Filled in by load_config / datasets.apply_dataset (not settable from YAML):
     source_file: Path | None = field(default=None, init=False)
     overrides: tuple[str, ...] = field(default=(), init=False)
+    dataset: dict[str, Any] | None = field(default=None, init=False)  # --default/--augmented/--img
 
     # ------------------------------------------------------------ derived paths
     @property
+    def table_format(self) -> str:
+        """File format of the feature tables (``features_*``, ``train_labeled``): csv | npz | npy.
+
+        Two binary formats exist: ``features.storage=npz`` (one ``.npz`` file per table) and
+        ``storage.format=npy`` (``.npy`` matrix + ``.meta.npz``; the labelled matrix is hard-linked).
+        :meth:`validate` allows at most one of them; with neither, the tables are CSV.
+        """
+        return self.features.storage if self.features.storage != "csv" else self.storage.format
+
+    @property
     def _table_suffix(self) -> str:
-        return TABLE_SUFFIXES[self.features.storage]
+        return f".{self.table_format}"
 
     def features_file(self, split: str) -> Path:
         return self.paths.processed / f"features_{split}{self._table_suffix}"
@@ -212,6 +247,8 @@ class AppConfig:
         t = self.training
         fs = t.feature_selection
         checks = [
+            (self.storage.format in {"csv", "npy"}, "storage.format must be csv|npy"),
+            (self.storage.dtype in {"float64", "float32"}, "storage.dtype must be float64|float32"),
             (0.0 < t.test_size < 1.0, "training.test_size must be in (0, 1)"),
             (t.cv_folds >= 2, "training.cv_folds must be >= 2"),
             (0.0 < t.pca_variance <= 1.0, "training.pca_variance must be in (0, 1]"),
@@ -231,11 +268,30 @@ class AppConfig:
             (self.features.prefetch >= 0, "features.prefetch must be >= 0 (0 = off)"),
             (self.features.storage in TABLE_SUFFIXES,
              f"features.storage must be {'|'.join(TABLE_SUFFIXES)}"),
+            (self.features.storage == "csv" or self.storage.format == "csv",
+             "choose one binary feature-table format: features.storage=npz or storage.format=npy, "
+             "not both"),
+            (t.schedule in {"sequential", "concurrent"},
+             "training.schedule must be sequential|concurrent"),
+            (t.models.svc.final_cache_size is None or t.models.svc.final_cache_size > 0,
+             "training.models.svc.final_cache_size must be > 0 (or null)"),
+            (self.features.opencv_threads is None or self.features.opencv_threads >= 0,
+             "features.opencv_threads must be >= 0 (0 = serial) or null"),
+            (t.models.svc.calibration in {"libsvm", "cv_folds"},
+             "training.models.svc.calibration must be libsvm|cv_folds"),
+            (t.models.svc.engine in {"libsvm", "sklearnex"},
+             "training.models.svc.engine must be libsvm|sklearnex"),
+            (fs.rfe_background_sample is None or fs.rfe_background_sample > 0,
+             "training.feature_selection.rfe_background_sample must be > 0 (or null)"),
+            (self.inference.label_from in {"predict", "proba"},
+             "inference.label_from must be predict|proba"),
         ]
         for n_jobs_name, n_jobs in (
             ("training.cv_n_jobs", t.cv_n_jobs),
             ("training.feature_selection.rfe_n_jobs", fs.rfe_n_jobs),
             ("training.models.random_forest.n_jobs", t.models.random_forest.n_jobs),
+            ("inference.n_jobs", self.inference.n_jobs),
+            ("marker.n_jobs", self.marker.n_jobs),
         ):
             checks.append((n_jobs != 0, f"{n_jobs_name} must not be 0 (use null, -1 or >= 1)"))
         for ok, message in checks:

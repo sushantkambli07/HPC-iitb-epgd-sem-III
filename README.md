@@ -33,7 +33,7 @@ keeping model quality the same.
 
 ## One-click runner with optimisation flags (Windows)
 
-`run.bat <mode> [flags]`. The mode picks the images, and the flags pick which optimisations are on.
+`run.bat <mode> [flags]`. The mode picks the images, and the flags pick which optimisations are on. 9eoAy-B26BG-LwMhF-T9518
 
 | Mode | Images | Config |
 |---|---|---|
@@ -106,10 +106,16 @@ Linux / WSL / cluster: `scripts/setup_env.sh` then `scripts/run_pipeline.sh`.
 | `predict --split …` | Predictions, evaluation (labelled splits), submission grid |
 | `mark` | Overlay images |
 | `run-all [--stages …]` | Run the stages in order |
+| `report [--import-runs]` | Rebuild `final/RESULTS.md` from the run ledger (it is also rebuilt after every run) |
 | `annotate` | 8×8 tagging GUI (tkinter) |
 
 All commands accept `-c <config.yaml>` and repeatable `-o key=value` overrides, for example
 `cricket-detector train -o training.feature_selection.rfe_n_jobs=4`.
+
+Pipeline commands also pick the data and its size: `--default` (326 + 64 original photos) or `--augmented`
+(2,282 + 576 augmented copies), and `--img N|all`, for example `cricket-detector run-all --augmented --img 500`.
+Each dataset + size writes to its own folders (`results/augmented_500`, ...). Every run writes `summary.md` and
+updates [`final/RESULTS.md`](final/RESULTS.md), the single document of all runs and learnings.
 
 ## Repository layout
 
@@ -135,6 +141,7 @@ docs/               architecture, user guide, HPC docs, submission guide
 
 | Topic | Document |
 |---|---|
+| **Runbook: rerun, profile and measure, step by step** | [runbook/README.md](runbook/README.md) |
 | Architecture (+ diagram, stage contracts) | [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) |
 | Running the project, troubleshooting | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) |
 | Every configuration key | [docs/CONFIGURATION.md](docs/CONFIGURATION.md) |

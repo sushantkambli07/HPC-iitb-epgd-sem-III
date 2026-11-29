@@ -6,3 +6,5 @@ py-spy>=0.3.14
 line_profiler>=4.1
 snakeviz>=2.2
 mpi4py>=4.0
+# B5: Intel oneDAL SVC for training.models.svc.engine=sklearnex (about 100 MB with dal + tbb)
+scikit-learn-intelex>=2026.3

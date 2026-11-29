@@ -39,7 +39,7 @@ GROUPS = [
     ("Extract (CSV write)", lambda n: n.startswith("extract.") and n.endswith(".write")),
     ("Label", lambda n: n.startswith("label.")),
     ("Train: feature selection", lambda n: n == "train.selection"),
-    ("Train: CV + fit", lambda n: n.startswith(("train.cv", "train.fit"))),
+    ("Train: CV + fit", lambda n: n.startswith(("train.cv", "train.fit", "train.models"))),
     ("Train: other", lambda n: n.startswith("train.")),
     ("Predict", lambda n: n.startswith("predict.")),
     ("Mark", lambda n: n.startswith("mark.")),

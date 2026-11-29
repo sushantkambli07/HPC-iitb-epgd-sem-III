@@ -61,7 +61,7 @@ Evaluation considerations from the guidelines and how we address them:
 
 | Question | Key points of a good answer |
 |---|---|
-| Where does the time go in your pipeline, and how do you know? | Stage table from `run.json` + cProfile/py-spy evidence; extraction (compute) and CSV I/O (I/O-bound) vs training |
+| Where does the time go in your pipeline, and how do you know? | Stage table from `run.json` + cProfile/py-spy evidence; extraction and RFE (serial compute), CSV I/O (CPU-bound serialization, not disk: CPU/wall ≈ 0.95), training (partly parallel) |
 | Why processes and not threads for feature extraction? | Python GIL: descriptor code mixes Python and C, so threads serialise; processes have separate interpreters (spawn on Windows) |
 | Why is your speedup not 12× on 12 logical CPUs? | Amdahl (serial I/O part), only 2 P-cores (+HT) and 8 slower E-cores, 15 W power limit, process start-up and pickling overhead, memory bandwidth; Karp–Flatt shows which |
 | What is the difference between strong and weak scaling? Which did you do? | Fixed problem vs fixed work per worker; Amdahl vs Gustafson; show both plots |

@@ -10,6 +10,7 @@ import logging
 from collections.abc import Sequence
 from pathlib import Path
 
+from joblib import Parallel, delayed, effective_n_jobs
 from PIL import Image, ImageDraw, ImageFont
 
 from cricket_detector.constants import GRID_SIZE
@@ -90,3 +91,20 @@ def draw_prediction_overlay(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     result.convert("RGB").save(output_path)
     return output_path
+
+
+def draw_overlays(
+    jobs: Sequence[tuple[Path, Path, Sequence[int]]],
+    n_jobs: int | None = None,
+    **style,
+) -> list[Path]:
+    """Draw every ``(image_path, output_path, cells)`` job; returns the written paths in order.
+
+    ``n_jobs`` (``marker.n_jobs``, A4): worker processes, one image per task. Each overlay is
+    independent and deterministic, so the files are the same as with one process.
+    """
+    if n_jobs is None or effective_n_jobs(n_jobs) <= 1 or len(jobs) < 2:
+        return [draw_prediction_overlay(src, dst, cells, **style) for src, dst, cells in jobs]
+    return Parallel(n_jobs=n_jobs)(
+        delayed(draw_prediction_overlay)(src, dst, cells, **style) for src, dst, cells in jobs
+    )

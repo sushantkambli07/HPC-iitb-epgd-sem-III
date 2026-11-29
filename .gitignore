@@ -29,6 +29,9 @@ data/augmented/
 artifacts/
 results/*
 !results/README.md
+# final/RESULTS.md and final/run_history.jsonl ARE committed; their temp/backup files are not
+final/*.tmp
+final/*.bak
 *.prof
 *.lprof
 *.joblib

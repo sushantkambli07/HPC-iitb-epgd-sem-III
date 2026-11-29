@@ -6,11 +6,12 @@ overhead). Use it to find *which functions* dominate; use py-spy (sampling)
 to confirm with low overhead and to see worker processes.
 
 Usage (everything after ``--`` is passed to cricket-detector):
-    python tools/profiling/profile_cprofile.py --name extract20 -- \
-        extract --split train -o data.train_subset=20
-    snakeviz results/profiles/extract20.prof          # interactive icicle view
+    python tools/profiling/profile_cprofile.py --name aug_extract25 -- extract --augmented --img 25
+    python tools/profiling/profile_cprofile.py --name aug_train500 -- train --augmented --img 500
+    snakeviz results/profiles/aug_extract25.prof      # interactive icicle view
 
 Outputs in results/profiles/: <name>.prof, <name>_cumulative.txt, <name>_tottime.txt
+The profiled run is labelled ``profiler=cprofile`` in its run.json, summary.md and final/RESULTS.md.
 """
 
 from __future__ import annotations
@@ -18,6 +19,7 @@ from __future__ import annotations
 import argparse
 import cProfile
 import io
+import os
 import pstats
 import sys
 import time
@@ -38,6 +40,7 @@ def main() -> int:
 
     from cricket_detector.cli import main as cli_main
 
+    os.environ.setdefault("CRICKET_PROFILER", "cprofile")  # recorded in run.json / RESULTS.md
     args.out.mkdir(parents=True, exist_ok=True)
     prof_path = args.out / f"{args.name}.prof"
     profiler = cProfile.Profile()

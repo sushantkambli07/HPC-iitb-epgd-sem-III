@@ -6,11 +6,12 @@ as ``data/annotations/``: 326 images become 2,282. Every test image is written o
 64 images become 576, so train : test is 2,282 : 576 = 80 : 20. Test images are unlabelled, so
 they need no annotation file.
 
-    python tools/data/augment_dataset.py                       # -> data/augmented/{train,test}
-    cricket-detector run-all -c configs/experiments/augmented_baseline.yaml
-    cricket-detector run-all -c configs/experiments/augmented_optimised.yaml
+    python tools/data/augment_dataset.py              # -> data/raw/augmented/{train,test,annotations}
+    cricket-detector run-all --augmented --img 500    # 399 train + 101 test augmented images
+    cricket-detector run-all --augmented --img all    # all 2,282 + 576
 
-Labels
+Labels (the mapping lives in ``cricket_detector.data.augmentation``, shared with the pipeline,
+which rebuilds ``data/raw/augmented/annotations/augmented.csv`` on every ``--augmented`` run)
     * Horizontal flip mirrors the tile grid: column j becomes GRID_SIZE - 1 - j, the row is kept.
     * Brightness, contrast, saturation, gamma and noise change pixel values only, so the tags of
       every tile stay the same.
@@ -23,14 +24,13 @@ Caveats (also in the report)
       no labels, so they do not change any reported metric.
     * The output is deterministic: each (image, variant) pair has its own fixed random seed.
 
-``data/raw`` and ``data/manifest.json`` are not touched; the output goes to its own folder,
-which is git-ignored like ``data/raw``.
+The original images in ``data/raw/train`` / ``data/raw/test`` and ``data/manifest.json`` are not
+touched; the output goes to ``data/raw/augmented``, which is git-ignored like the rest of ``data/raw``.
 """
 
 from __future__ import annotations
 
 import argparse
-import csv
 import hashlib
 import json
 import sys
@@ -44,32 +44,15 @@ from PIL import Image, ImageEnhance
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 
-from cricket_detector.constants import GRID_SIZE, TAG_TO_CLASS, TILES_PER_IMAGE  # noqa: E402
 from cricket_detector.data.annotations import load_annotations  # noqa: E402
-
-CLASS_TO_TAG = {c: t for t, c in TAG_TO_CLASS.items()}
-
-# name -> (horizontal flip, photometric recipe or None)
-VARIANTS: dict[str, tuple[bool, str | None]] = {
-    "orig": (False, None),
-    "hflip": (True, None),
-    "light": (False, "light"),          # brightness + contrast
-    "hflip_light": (True, "light"),
-    "colour": (False, "colour"),        # saturation + gamma
-    "hflip_colour": (True, "colour"),
-    "noise": (False, "noise"),          # gaussian sensor noise
-    "hflip_noise": (True, "noise"),
-    "light_colour": (False, "light_colour"),
-}
-TRAIN_VARIANTS = ("orig", "hflip", "light", "hflip_light", "colour", "hflip_colour", "noise")  # x7
-TEST_VARIANTS = (*TRAIN_VARIANTS, "hflip_noise", "light_colour")                            # x9
-
-
-def variant_name(image: str, variant: str) -> str:
-    if variant == "orig":
-        return image
-    stem, ext = image.rsplit(".", 1)
-    return f"{stem}_{variant}.{ext}"
+from cricket_detector.data.augmentation import (  # noqa: E402
+    AUGMENTED_ANNOTATION_FILE,
+    TEST_VARIANTS,
+    TRAIN_VARIANTS,
+    VARIANTS,
+    variant_name,
+    write_augmented_annotations,
+)
 
 
 def seed_for(image: str, variant: str) -> int:
@@ -115,38 +98,11 @@ def make_versions(task: tuple[Path, Path, tuple[str, ...]]) -> int:
     return written
 
 
-def write_annotations(path: Path, images: list[str], labels, variants: tuple[str, ...]) -> int:
-    """Wide-format CSV (same as data/annotations/) for every version of every labelled image."""
-    by_image: dict[str, list[tuple[int, int, int]]] = {}
-    for row in labels.itertuples(index=False):
-        by_image.setdefault(row.image, []).append((int(row.tile_i), int(row.tile_j), int(row.label)))
-
-    header = ["imagename"]
-    for k in range(TILES_PER_IMAGE):
-        header += [f"cell_{k}_row", f"cell_{k}_column", f"cell_{k}_object_tag"]
-
-    rows = 0
-    with path.open("w", newline="", encoding="utf-8") as fh:
-        w = csv.writer(fh)
-        w.writerow(header)
-        for image in images:
-            cells = sorted(by_image.get(image, []))
-            for variant in variants:
-                flip = VARIANTS[variant][0]
-                line = [variant_name(image, variant)]
-                for i, j, label in cells:
-                    line += [i, GRID_SIZE - 1 - j if flip else j, CLASS_TO_TAG[label]]
-                line += [""] * (len(header) - len(line))
-                w.writerow(line)
-                rows += 1
-    return rows
-
-
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--train-dir", type=Path, default=ROOT / "data" / "raw" / "train")
     ap.add_argument("--annotations", type=Path, default=ROOT / "data" / "annotations")
-    ap.add_argument("--out", type=Path, default=ROOT / "data" / "augmented")
+    ap.add_argument("--out", type=Path, default=ROOT / "data" / "raw" / "augmented")
     ap.add_argument("--test-dir", type=Path, default=ROOT / "data" / "raw" / "test")
     ap.add_argument("--split", choices=("train", "test", "all"), default="all")
     ap.add_argument("--train-variants", default=",".join(TRAIN_VARIANTS),
@@ -177,7 +133,7 @@ def main() -> None:
             ann_out.mkdir(parents=True, exist_ok=True)
             tasks = [(args.train_dir / im, img_out, variants) for im in images]
             written = sum(pool.map(make_versions, tasks, chunksize=4))
-            write_annotations(ann_out / "augmented.csv", images, ann.labels, variants)
+            write_augmented_annotations(ann_out / AUGMENTED_ANNOTATION_FILE, ann, variants)
 
             # the result must parse with the pipeline's own reader and class counts scale exactly
             check = load_annotations(ann_out)
