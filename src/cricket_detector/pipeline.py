@@ -196,14 +196,15 @@ def run_predict(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
         bundle = ModelBundle.load(config.model_bundle_file)
     predictor = Predictor(bundle, apply_rule=config.inference.apply_margin_rule,
                           margin=config.inference.min_confidence_margin,
-                          n_jobs=config.inference.n_jobs)
+                          n_jobs=config.inference.n_jobs, label_from=config.inference.label_from)
 
     for name in resolve_splits(split):
         source = config.labelled_train_file if name == "train" else config.features_file(name)
         with recorder.stage(f"predict.{name}.read", format=config.table_format) as st:
             features = read_features(source, config.storage.dtype)
             st["rows"] = len(features)
-        with recorder.stage(f"predict.{name}.infer", n_jobs=config.inference.n_jobs) as st:
+        with recorder.stage(f"predict.{name}.infer", n_jobs=config.inference.n_jobs,
+                            label_from=config.inference.label_from) as st:
             result = predictor.predict(features)
             table = predictions_table(features, result)
             st.update(tiles=len(table), images=int(table["image"].nunique()),

@@ -7,6 +7,12 @@ Every switch has a test that the results stay bit-identical (`tests/test_phase_a
 is implemented but off until `tools/profiling/extraction_split.py` shows which thread split is faster. The keys are in
 [docs/CONFIGURATION.md](../docs/CONFIGURATION.md). Still to do: the controlled timings without VTune (section 6), A6, and Phase B.
 
+**Status (29 Nov 2026): Phase B implemented, not measured yet.** B1–B3 and B5 are new config keys; B4 was ready since
+28 Nov. The defaults keep the Sem-1 behaviour. The presets `augmented_phase_b.yaml` and `smoke_phase_b.yaml` add B1–B4
+to Phase A and write to their own folders, so the Phase A outputs stay as the gate's reference. `tests/test_phase_b.py`
+covers every item (127 tests pass). `tools/analysis/quality_gate.py` checks a run against the gate below. B5's package
+(`scikit-learn-intelex` 2026.3.0) is installed since 29 Nov and works with scikit-learn 1.9.1.
+
 This plan continues [HPC_TECHNIQUES_PLAN.md](HPC_TECHNIQUES_PLAN.md), which was written for the
 326-image default set, where the SVC took about 74 s. On all augmented images (2,282 + 576) the SVC dominates, so the order of
 work changes. The experiment IDs follow the older plan where they fit. **Every time below except the measured 28 Nov times is
@@ -104,6 +110,48 @@ run, and the number of tiles the margin rule moves.
 **Expected after Phase B:** about 1,700–2,200 s, about 3.5–4.5× faster than now and about 7–9× faster than the Python run.
 Model training would still be about half of the run, then extraction and RFE.
 
+**Implemented (29 Nov):**
+
+| ID | Config key (default = Sem-1 → Phase B preset) | Code | Results |
+|---|---|---|---|
+| B1 | `training.models.svc.calibration: libsvm → cv_folds` | `modeling/calibration.py` (`FoldCalibratedSVC`), `trainer._fold_calibrated`, `_cv_with_decisions` | same CV scores and `predict` labels; probabilities move |
+| B2 | `inference.label_from: predict → proba` | `predictor._predict_chunk`, also `train.evaluate` | raw label can change where vote and probabilities disagree |
+| B3 | `training.feature_selection.rfe_background_sample: null → 35000` (smoke: 2,000) | `selection.rfe_rows`, `_fit_rfe` | selected features can change |
+| B4 | `storage.dtype: float64 → float32` | ready since 28 Nov (`data/io.py`, extractor) | small numeric differences |
+| B5 | `training.models.svc.engine: libsvm` (not in the preset) | `models.svc_class` | different solver; needs the package |
+
+* **B1 uses libsvm's own method, not one sigmoid per class.** libsvm fits one Platt sigmoid per *class pair* on out-of-fold
+  one-vs-one decision values, then couples the pairs into class probabilities (Wu, Lin and Weng 2004). `calibration.py`
+  does the same on the model-selection folds. A test feeds libsvm's own `probA_` / `probB_` into this code and gets
+  libsvm's `predict_proba` back to 4e-16, so only the folds differ. A first version with one sigmoid per class
+  (`CalibratedClassifierCV` style) moved the probabilities by up to 0.45 on synthetic test data and was dropped: the 0.45 margin rule
+  was tuned on libsvm's numbers. With the pairwise method the difference on the same data was 0.06.
+* **B1 works with both schedules** (sequential and A2), with the same calibration (tested). The folds return their
+  decision values alongside the score, so the CV costs one extra pass over each held-out fold.
+* **B1 also removes the dependency on `SVC(probability=True)`**, which scikit-learn deprecated in 1.9 and removes in 1.11.
+* **B2** is applied wherever a raw label is made, including the hold-out evaluation, so the gate sees its effect.
+* **B5, installed 29 Nov:** `pip install scikit-learn-intelex` added `scikit-learn-intelex` 2026.3.0, `dal` 2026.3.0,
+  `tbb` 2023.2.0 and `tcmlib` 1.6.0 (about 100 MB) and changed no installed package (checked with `--dry-run` first).
+  It is listed as the optional extra `intel` in `pyproject.toml` and in `requirements-hpc.txt`, not in the lock file.
+  Checks on synthetic data (4,800 × 117, 4 classes, the pipeline's SVC settings, one run each):
+
+  | | libsvm | oneDAL | |
+  |---|---:|---:|---|
+  | fit, `probability=False` | 0.77 s | 0.44 s | 1.8× |
+  | fit, `probability=True` | 4.57 s | 0.88 s | 5.2× |
+  | predict + `predict_proba`, 1,200 rows | 0.27 s | 0.02 s | about 13× |
+  | accuracy, support vectors per class | 0.9367; 838 / 863 / 884 / 854 | the same | |
+
+  * scikit-learn 1.9.1 is supported: every call logged *running accelerated version on CPU*, no fallback to scikit-learn.
+  * The oneDAL SVC subclasses scikit-learn's, so A1, A7 and B1 work unchanged (B1 needs `decision_function_shape="ovo"`,
+    which it supports). The probabilities are the same from run to run; oneDAL ignores `random_state` (the pipeline no
+    longer passes it, which removes a warning per fit). Saved bundles load and predict the same.
+  * It has its own thread pool (`n_jobs`). Inference therefore calls it once instead of splitting the tiles over 12 processes
+    (`predictor.uses_own_threads`). In the A2 task list, each task gets its thread share like the RandomForest does.
+  * To measure: `-o training.models.svc.engine=sklearnex` on top of a preset. Two thread layouts are worth measuring: the
+  concurrent schedule as it is (12 training tasks, 1 oneDAL thread each), and
+  `-o training.schedule=sequential -o training.cv_n_jobs=1` (folds one after another, each fit on all 12 threads).
+
 ## 5. Phase C: stretch, and what the report needs
 
 | ID | Change | Why |
@@ -137,6 +185,19 @@ Model training would still be about half of the run, then extraction and RFE.
   Use `--img all` for the timing runs.
 * **Optional before-evidence for the slides:** VTune of `train` and `predict` on their own with `-data-limit=0`
   ([step 5a.4](05a_vtune.md#profile-the-stages-the-full-run-missed)). It shows the libsvm kernel hotspots that the full-run profile missed.
+* **Phase B commands.** Each item changes the results, so check every run against the Phase A run of the same size:
+
+  ```powershell
+  $PY = ".\.venv\Scripts\python.exe"
+  & $PY -m cricket_detector run-all -c configs/experiments/smoke_phase_b.yaml                                  # functional check, smoke size
+  & $PY -m cricket_detector run-all -c configs/experiments/augmented_optimised.yaml --augmented --img 500    # Phase A reference at 500
+  & $PY -m cricket_detector run-all -c configs/experiments/augmented_phase_b.yaml --augmented --img 500      # all of B1-B4
+  & $PY tools/analysis/quality_gate.py --reference results/augmented_optimised/augmented_500 --candidate results/augmented_phase_b/augmented_500
+  ```
+
+  One item at a time: the preset with the others switched back, for example B1 only:
+  `-o training.feature_selection.rfe_background_sample=null -o inference.label_from=predict -o storage.dtype=float64`.
+  Then the full run (`--img all`, about 45–55 min with Phase A) and the gate against `results/augmented_optimised/augmented_all`.
 * Record every result, including the ones that did not help, in [RESULTS_LOG.md](RESULTS_LOG.md).
 
 ## 7. Schedule (presentation Sun 6 Dec; code freeze Thu 3 Dec)

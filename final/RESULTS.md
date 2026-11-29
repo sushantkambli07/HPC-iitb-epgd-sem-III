@@ -2,7 +2,7 @@
 
 > Rebuilt automatically at the end of every recorded `cricket-detector` run, and by `cricket-detector report`, from [`run_history.jsonl`](run_history.jsonl) (one line per run). Only section 6, **Learnings**, is written by hand. It is kept when the document is rebuilt, and everything else is overwritten.
 
-**Last update:** 2026-11-29 00:58 · **Runs recorded:** 44 (20 × `run-all`) · **Newest:** `20261129-000422-run-all-928c00` (success)
+**Last update:** 2026-11-29 04:19 · **Runs recorded:** 45 (21 × `run-all`) · **Newest:** `20261129-022921-run-all-a667dc` (success)
 
 **Machine:** 10 cores / 12 threads, 15.7 GB RAM, Python 3.13.5 · what the hardware means for these numbers: [HARDWARE.md](HARDWARE.md)
 
@@ -47,22 +47,22 @@ Share of the time: feature extraction 36.4 %, feature selection 28.0 %, file wri
 | `train.fit.SVC-RBF` | 11.4 | 1.7 % | 1.07 | one core busy (serial) |
 | `extract.test.write` | 10.1 | 1.5 % | 1.07 | one core busy (serial) |
 
-### augmented, 2,282 + 576 images (augmented_optimised): run `20261129-000422-run-all-928c00`, 3,235.6 s, under **vtune**
+### augmented, 2,282 + 576 images (augmented_optimised): run `20261129-022921-run-all-a667dc`, 6,595.6 s, under **vtune**
 
-Share of the time: model cv + fits 51.1 %, feature selection 21.5 %, feature extraction 14.2 %, predict, evaluate, mark 10.2 %, file write / read 1.7 %, other 1.2 %.
+Share of the time: model cv + fits 47.2 %, feature selection 24.5 %, predict, evaluate, mark 13.2 %, feature extraction 12.9 %, other 1.2 %, file write / read 1.0 %.
 
 | Stage | Wall (s) | Share | CPU/wall | Reading |
 |---|---:|---:|---:|---|
-| `train.models` | 1,652.4 | 51.1 % | 0.01 | waiting, or work in worker processes |
-| `train.selection` | 695.3 | 21.5 % | 8.92 | multi-threaded native code |
-| `extract.train` | 355.5 | 11.0 % | 8.92 | multi-threaded native code |
-| `predict.train.infer` | 257.7 | 8.0 % | 0.02 | waiting, or work in worker processes |
-| `extract.test` | 104.4 | 3.2 % | 8.03 | multi-threaded native code |
-| `predict.test.infer` | 59.4 | 1.8 % | 0.03 | waiting, or work in worker processes |
-| `train.evaluate` | 28.2 | 0.9 % | 0.02 | waiting, or work in worker processes |
-| `label.write` | 16.0 | 0.5 % | 0.87 | one core busy (serial) |
-| `mark.test` | 12.7 | 0.4 % | 0.18 | waiting, or work in worker processes |
-| `train.sampling` | 7.4 | 0.2 % | 7.90 | multi-threaded native code |
+| `train.models` | 3,114.4 | 47.2 % | 0.02 | waiting, or work in worker processes |
+| `train.selection` | 1,612.9 | 24.5 % | 6.52 | multi-threaded native code |
+| `extract.train` | 660.1 | 10.0 % | 5.93 | multi-threaded native code |
+| `predict.train.infer` | 656.9 | 10.0 % | 0.02 | waiting, or work in worker processes |
+| `extract.test` | 189.3 | 2.9 % | 6.39 | multi-threaded native code |
+| `predict.test.infer` | 166.4 | 2.5 % | 0.02 | waiting, or work in worker processes |
+| `train.evaluate` | 49.4 | 0.7 % | 0.02 | waiting, or work in worker processes |
+| `mark.test` | 37.2 | 0.6 % | 0.14 | waiting, or work in worker processes |
+| `train.sampling` | 23.7 | 0.4 % | 3.78 | multi-threaded native code |
+| `predict.train.read` | 15.7 | 0.2 % | 0.92 | one core busy (serial) |
 
 ## 4. Profiled runs
 
@@ -70,6 +70,7 @@ Profiler times are **not** benchmark times. *Overhead* is the profiled time divi
 
 | Started | Profiler | Command | Dataset | Images | Status | Wall (s) | Same workload, no profiler (s) | Overhead | Run |
 |---|---|---|---|---|---|---:|---:|---:|---|
+| 2026-11-29 02:29 | **vtune** | `cricket-detector run-all -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtu…` | augmented | 2,282 + 576 | success | 6,595.6 | – | – | [`20261129-022921-run-all-a667dc`](../results/augmented_optimised/augmented_all/runs/20261129-022921-run-all-a667dc/summary.md) |
 | 2026-11-29 00:04 | **vtune** | `cricket-detector run-all -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtu…` | augmented | 2,282 + 576 | success | 3,235.6 | – | – | [`20261129-000422-run-all-928c00`](../results/augmented_optimised/augmented_all/runs/20261129-000422-run-all-928c00/summary.md) |
 | 2026-11-28 19:31 | **vtune** | `cricket-detector run-all -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtu…` | augmented | 2,282 + 576 | success | 7,557.0 | – | – | [`20261128-193125-run-all-318c09`](../results/augmented_optimised/augmented_all/runs/20261128-193125-run-all-318c09/summary.md) |
 | 2026-11-28 19:18 | **vtune** | `cricket-detector run-all -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtu…` | augmented | 2,282 + 576 | failed | 0.2 | – | – | [`20261128-191847-run-all-1b2258`](../results/augmented_optimised/augmented_all/runs/20261128-191847-run-all-1b2258/summary.md) |
@@ -165,6 +166,106 @@ _Runs imported from before profilers were recorded show **not recorded**. Runs s
   fell from 10.6 to 8.7 GB only because the final fits moved into workers.
 * Stage tables with each run's percentages, each change against its estimate, and the VTune comparison:
   [runbook/RESULTS_LOG.md](../runbook/RESULTS_LOG.md#2026-11-29-phase-a-on-all-augmented-images-7557--3236-s-same-results).
+* The three full augmented runs side by side, with charts (time per part, method-by-method waterfall, VTune by thread and
+  by library): [PERFORMANCE_REPORT.md](PERFORMANCE_REPORT.md), built by `tools/analysis/performance_report.py`.
+
+### 6.4 What changed at each step: technical and functional (21–29 Nov 2026)
+
+*Technical* means how the computation is done: code, libraries, parallelism, data formats. *Functional* means what a user
+of the pipeline sees: results, outputs, files, commands and settings. Times are for all augmented images (2,282 train +
+576 test), each run under VTune, one run each.
+
+| Step | Time | Technical change | Functional change | Results against the step before |
+|---|---:|---|---|---|
+| **0. Baseline v1.0** (Sem-1 port; augmented data from 27 Nov) | 14,862 s | Python only: one image at a time on one core; RFE on one core; CSV feature tables | `cricket-detector run-all`; every stage timed in `run.json`, `final/run_history.jsonl`, `final/RESULTS.md` | reference (deterministic: same F1 in 9 repeated runs) |
+| **1. C++/OpenMP + `.npz` + prefetch + RFE on all cores** (28 Nov) | 7,557 s (1.97×) | descriptors in a C++ library, tiles in parallel with OpenMP; image loading in background threads; binary feature tables; RFE forest on every logical CPU | new `features.*` and `rfe_n_jobs` settings; optimised presets with their own output folders; `run.bat` flags; a C++ build step; feature files 18.4 → 8.3 GB | features equal to rtol 1e-9, not bit for bit: same CV and hold-out F1, 8 of 182,912 tiles change label |
+| **2. Phase A** (29 Nov) | 3,236 s (2.34×) | less work in the SVC folds (no calibration); one task list for all folds and fits; parallel inference and overlays; OpenCV serial; bigger kernel cache | Phase A settings (off by default, on in the presets); stage `train.models` replaces `train.cv.*` / `train.fit.*`; 12 worker processes during training and inference | **bit-identical** (scores, support vectors, output grid) |
+| **3. Phase B** (implemented 29 Nov, not measured) | expected ≈ 1,700–2,500 s | probabilities from the CV folds, so the final SVC is one plain fit; label from the probabilities; RFE on a sample of the background; float32 tables; optional oneDAL SVC | Phase B settings and presets with their own output folders; a new model class in the bundle; a quality-gate tool | **changes within a gate** (F1 ± 0.01; tile changes reported) |
+
+**Step 0: baseline v1.0 (21–27 Nov)**
+
+* *Technical:* the Sem-1 notebooks as a Python package. Per image: resize, cut into 8 × 8 tiles, 3,290 descriptors per tile
+  (HOG, LBP, HSV colour, statistics, Gabor, edge density, shape) with NumPy, scikit-image and OpenCV on one core. Training:
+  SelectKBest (500) → RFE with a random forest (250 features, one core) → BorderlineSMOTE → RobustScaler → PCA (95 %) →
+  5-fold CV of a random forest and an RBF SVC → final fits. Prediction with the 0.45 confidence-margin rule. Feature
+  tables as CSV text.
+* *Functional:* one command for the whole pipeline; config files with dotted overrides; the submission grid
+  `group_03_output.csv`, predictions, overlays and a model bundle. From 27 Nov: the augmented data set (`--augmented`,
+  `--img N`), automatic run records (`final/RESULTS.md`), and profiler support (cProfile, py-spy, VTune).
+
+**Step 1: C++/OpenMP, `.npz`, prefetch, RFE on all cores (28 Nov)**
+
+* *Technical:*
+  * `cpp/` builds `cricket_features.dll` (v1.1) with MSVC and OpenMP. It computes HOG, LBP, colour, statistics and Gabor
+    for the 64 tiles of an image in parallel (`n_threads: -2` = 10 of 12 logical CPUs). Python calls it through `ctypes`,
+    which releases the GIL; edge and shape stay in Python.
+  * Two prefetch threads decode and resize the next images while the current one is computed.
+  * The feature tables are written as binary `.npz`, with no conversion of floats to text.
+  * The RFE forest runs on every logical CPU (`rfe_n_jobs: -1`).
+  * The merge needed fixes, including a `dtype` NameError in the extractor.
+* *Functional:*
+  * New settings `features.backend`, `n_threads`, `prefetch`, `storage`, and `feature_selection.rfe_n_jobs`.
+  * Presets `optimised.yaml`, `augmented_optimised.yaml` and `smoke_optimised.yaml` write to their own folders.
+  * `run.bat` flags: `--cpp`, `--npz`, `--prefetch`, `--opt`, `--rfe`.
+  * The DLL must be built once (`cpp/build.bat`); `cpp/tests/test_parity.py` checks it against the Python features.
+  * Feature files 18.4 → 8.3 GB; peak memory 9.9 → 10.6 GB.
+  * Results: the features differ from Python by up to rtol 1e-9, so libsvm finds a slightly different SVC (19,356 instead
+    of 19,359 support vectors) and 8 of 182,912 tiles change label. CV and hold-out F1 are identical. From here on,
+    optimised runs are compared with each other bit for bit, and with the Python baseline through the F1 gate.
+
+**Step 2: Phase A (29 Nov)**
+
+* *Technical:*
+  * A1: the SVC's CV folds skip libsvm's internal 5-fold calibration, which their scores never use.
+  * A2: every CV fold and both final fits form one task list on a process pool. The longest task goes first, the final
+    fits run speculatively, and each RandomForest task gets a fixed share of the threads.
+  * A3: inference splits the tiles into chunks on worker processes; libsvm predicts each row on its own, so the result is
+    unchanged.
+  * A4: the overlays are drawn in parallel.
+  * A5: OpenCV runs serially during extraction.
+  * A7: the final SVC fit gets a 2 GB kernel cache.
+  * A6 (edge and shape in the loaders) is implemented but off.
+* *Functional:*
+  * New settings `training.schedule`, `svc.cv_probability`, `svc.final_cache_size`, `inference.n_jobs`, `marker.n_jobs`,
+    `features.opencv_threads` and `features.overlap_python`. They are off by default, so `default.yaml` still reproduces
+    the baseline; the optimised presets turn them on.
+  * One stage, `train.models`, with each model's fit time, slowest fold and worker CPU time, replaces `train.cv.*` and
+    `train.fit.*`.
+  * Training and inference start 12 worker processes. The main process's peak memory fell from 10.6 to 8.7 GB, but the
+    workers' memory is not counted.
+  * New tools: `extraction_split.py` and `performance_report.py`.
+  * **Results bit-identical:** CV and hold-out F1 to every digit, the same 19,356 support vectors, and a byte-identical
+    `group_03_output.csv`. A test proves this for every switch.
+
+**Step 3: Phase B (implemented 29 Nov; to be measured)**
+
+* *Technical:*
+  * B1: each CV fold also returns the one-vs-one decision values of its held-out rows. Pairwise Platt sigmoids are fitted
+    on them and coupled into class probabilities, which is libsvm's own method (tested to 4e-16 against libsvm). The
+    final SVC becomes one plain fit instead of six.
+  * B2: the raw label is the most probable class, so prediction needs one pass over the support vectors instead of two.
+  * B3: the RFE forest sees every object tile but only 35,000 of the 130,151 background tiles.
+  * B4: the feature tables are float32.
+  * B5: an optional Intel oneDAL SVC (`scikit-learn-intelex`, installed 29 Nov). It works with scikit-learn 1.9.1, and on
+    synthetic data it fits 5.2× faster with probabilities, with the same accuracy and support vectors. It has its own
+    thread pool, so inference no longer splits it over processes.
+* *Functional:*
+  * New settings `svc.calibration`, `inference.label_from`, `feature_selection.rfe_background_sample` and `svc.engine`,
+    plus `storage.dtype`. They are off by default.
+  * Presets `augmented_phase_b.yaml` and `smoke_phase_b.yaml` write to their own folders, so the Phase A outputs stay as
+    the reference.
+  * The model bundle holds a `FoldCalibratedSVC`, so code older than Phase B cannot load it. A B5 bundle needs
+    `scikit-learn-intelex` installed to load.
+  * A new optional dependency group `intel` (`pyproject.toml`) for B5; the core environment and lock file are unchanged.
+  * The final model no longer uses scikit-learn's deprecated `probability=True`, which is removed in scikit-learn 1.11.
+  * **Results change:** the CV scores and `predict` labels stay the same under B1, but the probabilities move, so the 0.45
+    margin rule can move tiles. B2 changes tiles where the vote and the probabilities disagree, and B3 can select other
+    features. Every Phase B run must pass `tools/analysis/quality_gate.py` against the Phase A run: CV, hold-out and
+    in-sample F1 within ±0.01, with the tiles that change label, the margin-rule moves and the feature overlap reported.
+
+**What made each step safe to take:** a parity test for the new C++ code (step 1), a bit-identity test for every
+switch (step 2), and a quality gate with an explicit tolerance for changes that alter the results (step 3). In every step
+the defaults kept the previous behaviour, and the new behaviour came from presets with their own output folders.
 
 _Add your own learnings below. This section is kept when the document is rebuilt; everything outside the two markers is overwritten._
 <!-- learnings:end -->
@@ -173,6 +274,7 @@ _Add your own learnings below. This section is kept when the document is rebuilt
 
 | Started | Command | Dataset | Images (train + test) | Profiler | Status | Wall (s) | Hold-out F1 | Run |
 |---|---|---|---|---|---|---:|---:|---|
+| 2026-11-29 02:29 | `cricket-detector run-all -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtu…` | augmented | 2,282 + 576 | vtune | success | 6,595.6 | 0.9692 | [`20261129-022921-run-all-a667dc`](../results/augmented_optimised/augmented_all/runs/20261129-022921-run-all-a667dc/summary.md) |
 | 2026-11-29 00:04 | `cricket-detector run-all -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtu…` | augmented | 2,282 + 576 | vtune | success | 3,235.6 | 0.9692 | [`20261129-000422-run-all-928c00`](../results/augmented_optimised/augmented_all/runs/20261129-000422-run-all-928c00/summary.md) |
 | 2026-11-28 19:31 | `cricket-detector run-all -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtu…` | augmented | 2,282 + 576 | vtune | success | 7,557.0 | 0.9692 | [`20261128-193125-run-all-318c09`](../results/augmented_optimised/augmented_all/runs/20261128-193125-run-all-318c09/summary.md) |
 | 2026-11-28 19:18 | `cricket-detector run-all -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtu…` | augmented | 2,282 + 576 | vtune | failed: NameError: name 'dtype' is not defined | 0.2 | – | [`20261128-191847-run-all-1b2258`](../results/augmented_optimised/augmented_all/runs/20261128-191847-run-all-1b2258/summary.md) |

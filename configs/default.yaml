@@ -48,6 +48,7 @@ training:
     rfe_step: 20
     rfe_estimators: 50
     rfe_n_jobs: null                # Sem-1: unset = 1 core. HPC knob: E3a
+    rfe_background_sample: null     # null = all tiles (Sem-1) | N: RFE on every object tile + N background tiles (B3)
   sampling:
     strategy: borderline_smote      # borderline_smote | smote | none
     borderline_kind: borderline-2
@@ -70,11 +71,14 @@ training:
       cache_size: 200               # MB (sklearn default). HPC knob: E3b
       cv_probability: true          # false: CV folds skip the calibration; same scores (A1 = E3c)
       final_cache_size: null        # MB for the final fit only; null = cache_size (A7)
+      calibration: libsvm           # libsvm = Sem-1 | cv_folds: pairwise Platt from the CV folds, plain final fit (B1)
+      engine: libsvm                # libsvm = scikit-learn | sklearnex: Intel oneDAL SVC, optional package (B5)
 
 inference:
   apply_margin_rule: true
   min_confidence_margin: 0.45       # top1 - top2 <= 0.45 -> Background (Sem-1 rule)
   n_jobs: null                      # worker processes for chunked inference; null = 1 (A3)
+  label_from: predict               # predict = Sem-1 one-vs-one vote | proba: argmax of the probabilities (B2)
 
 marker:
   splits: [test]                    # which splits get overlay images

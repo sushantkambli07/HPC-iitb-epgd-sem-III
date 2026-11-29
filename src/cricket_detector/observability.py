@@ -45,6 +45,7 @@ _LOG_FORMAT = "%(asctime)s | %(levelname)-7s | %(name)s | %(message)s"
 _TRACKED_PACKAGES = (
     "numpy", "pandas", "scikit-learn", "scikit-image", "opencv-python-headless",
     "opencv-python", "imbalanced-learn", "joblib", "threadpoolctl", "scipy",
+    "scikit-learn-intelex", "dal",  # optional: Intel oneDAL SVC (training.models.svc.engine, B5)
 )
 _THREAD_ENV_VARS = (
     "OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS", "NUMEXPR_NUM_THREADS",

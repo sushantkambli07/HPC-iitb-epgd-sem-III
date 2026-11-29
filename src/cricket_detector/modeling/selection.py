@@ -1,4 +1,11 @@
-"""Feature selection (Sem-1 ``advanced_feature_selection``)."""
+"""Feature selection (Sem-1 ``advanced_feature_selection``).
+
+``feature_selection.rfe_background_sample`` (Phase B, item B3): RFE refits a random forest
+13 times on every training tile, and 89 % of the tiles are background. With a value N, the RFE
+forest sees every object tile (ball, bat, stump) plus N background tiles drawn at random
+(seeded). SelectKBest still scores all tiles, and the fitted RFE then transforms all tiles. The
+selected features can differ from the Sem-1 ones, so B3 is gated.
+"""
 
 from __future__ import annotations
 
@@ -16,6 +23,36 @@ logger = logging.getLogger(__name__)
 
 #: A fitted selector: one transformer, or a tuple applied in sequence (hybrid).
 Selector = object | tuple[object, ...] | None
+
+#: The class that ``rfe_background_sample`` thins out (CLASS_NAMES[0]).
+BACKGROUND = 0
+
+
+def rfe_rows(y: pd.Series | np.ndarray, background_sample: int | None, random_state: int) -> np.ndarray | None:
+    """Row positions the RFE forest is fitted on (B3), or ``None`` for all rows.
+
+    All non-background rows, plus ``background_sample`` background rows drawn without
+    replacement with a seeded generator, in their original order.
+    """
+    if background_sample is None:
+        return None
+    labels = np.asarray(y)
+    background = np.flatnonzero(labels == BACKGROUND)
+    if background_sample >= len(background):
+        return None
+    rng = np.random.default_rng(random_state)
+    kept = rng.choice(background, size=background_sample, replace=False)
+    return np.sort(np.concatenate([np.flatnonzero(labels != BACKGROUND), kept]))
+
+
+def _fit_rfe(rfe: RFE, X, y, rows: np.ndarray | None):
+    """Fit ``rfe`` on ``rows`` (all rows when None) and transform every row."""
+    if rows is None:
+        return rfe.fit_transform(X, y)
+    X_fit = X.iloc[rows] if isinstance(X, pd.DataFrame) else X[rows]
+    y_fit = y.iloc[rows] if isinstance(y, pd.Series) else np.asarray(y)[rows]
+    rfe.fit(X_fit, y_fit)
+    return rfe.transform(X)
 
 
 def _rfe(n_features: int, cfg: FeatureSelectionConfig, step: int, random_state: int) -> RFE:
@@ -39,6 +76,10 @@ def select_features(
     * ``none``: no selection.
     """
     n_features = min(cfg.n_features, X.shape[1])
+    rows = rfe_rows(y, cfg.rfe_background_sample, random_state)
+    if rows is not None:
+        logger.info("RFE fitted on %d of %d tiles (all object tiles + %d background, B3)",
+                    len(rows), len(y), cfg.rfe_background_sample)
     with warnings.catch_warnings():
         # Constant HOG/LBP columns make f_classif divide by zero; harmless here.
         warnings.filterwarnings("ignore", message="Features .* are constant", category=UserWarning)
@@ -55,7 +96,7 @@ def select_features(
 
         if cfg.method == "rfe":
             selector = _rfe(n_features, cfg, step=50, random_state=random_state)
-            X_selected = selector.fit_transform(X, y)
+            X_selected = _fit_rfe(selector, X, y, rows)
             logger.info("Selected %d features (RFE)", n_features)
             return X_selected, selector
 
@@ -65,7 +106,7 @@ def select_features(
         X_temp = univariate.fit_transform(X, y)
         n_features = min(n_features, X_temp.shape[1])
         rfe = _rfe(n_features, cfg, step=cfg.rfe_step, random_state=random_state)
-        X_selected = rfe.fit_transform(X_temp, y)
+        X_selected = _fit_rfe(rfe, X_temp, y, rows)
         logger.info("Selected %d features (hybrid: k=%d -> RFE)", n_features, k)
         return X_selected, (univariate, rfe)
 

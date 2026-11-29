@@ -12,6 +12,11 @@ Steps (each timed separately so the HPC analysis can see which one dominates):
 8. ``train.fit.<model>``  - refit on the full training split
 9. ``train.evaluate``     - hold-out metrics of the best (highest mean CV) model
 
+With ``training.models.svc.calibration: cv_folds`` (B1), the SVC folds also return the
+one-vs-one decision values of their held-out rows; pairwise Platt sigmoids fitted on them
+replace libsvm's internal calibration, and the final SVC is a plain fit
+(``modeling/calibration.py``).
+
 With ``training.schedule: concurrent`` (A2), steps 7 and 8 become one stage,
 ``train.models``: every CV fold and every final fit of every model is one task
 on one process pool, so the longest task (the final SVC fit) no longer waits
@@ -46,6 +51,7 @@ from cricket_detector.constants import CLASS_NAMES, LABEL_COLUMN, METADATA_COLUM
 from cricket_detector.inference.evaluation import compute_metrics
 from cricket_detector.inference.predictor import parallel_predict
 from cricket_detector.modeling.artifacts import ModelBundle
+from cricket_detector.modeling.calibration import FoldCalibratedSVC, fit_pairwise_platt
 from cricket_detector.modeling.models import build_candidate_models
 from cricket_detector.modeling.sampling import class_distribution, rebalance
 from cricket_detector.modeling.selection import select_features
@@ -85,7 +91,8 @@ def train_model(df: pd.DataFrame, config: AppConfig, recorder: RunRecorder) -> T
                   images=int(df["image"].nunique()) if "image" in df else None)
         logger.info("Training matrix %s, classes %s", X.shape, class_distribution(y))
 
-    with recorder.stage("train.selection", method=tcfg.feature_selection.method) as st:
+    with recorder.stage("train.selection", method=tcfg.feature_selection.method,
+                        rfe_background_sample=tcfg.feature_selection.rfe_background_sample) as st:
         X_sel, selector = select_features(X, y, tcfg.feature_selection, seed)
         st["n_features_out"] = int(X_sel.shape[1])
 
@@ -128,8 +135,10 @@ def train_model(df: pd.DataFrame, config: AppConfig, recorder: RunRecorder) -> T
     logger.info("Best model: %s (CV %s %.4f)", best_name, tcfg.cv_scoring,
                 cv_results[best_name]["mean"])
 
-    with recorder.stage("train.evaluate", n_jobs=config.inference.n_jobs) as st:
-        y_pred, _ = parallel_predict(best_model, X_test, config.inference.n_jobs, proba=False)
+    with recorder.stage("train.evaluate", n_jobs=config.inference.n_jobs,
+                        label_from=config.inference.label_from) as st:
+        y_pred, _ = parallel_predict(best_model, X_test, config.inference.n_jobs, proba=False,
+                                     label_from=config.inference.label_from)
         holdout = compute_metrics(np.asarray(y_test), y_pred, CLASS_NAMES)
         st.update(f1_weighted=holdout["f1_weighted"], accuracy=holdout["accuracy"])
     logger.info("Hold-out weighted F1 %.4f, accuracy %.4f",
@@ -175,9 +184,35 @@ def _cv_estimator(model, svc: SVCConfig):
     function, not from the probability calibration. With ``svc.cv_probability: false`` the
     folds skip libsvm's internal 5-fold calibration; the scores stay identical.
     """
+    if _fold_calibrated(model, svc):  # B1: plain folds that also report one-vs-one decision values
+        return clone(model).set_params(probability=False, decision_function_shape="ovo")
     if isinstance(model, SVC) and model.probability and not svc.cv_probability:
         return clone(model).set_params(probability=False)
     return model
+
+
+def _fold_calibrated(model, svc: SVCConfig) -> bool:
+    """B1: this model's probabilities come from its CV folds instead of libsvm's internal CV."""
+    return isinstance(model, SVC) and model.probability and svc.calibration == "cv_folds"
+
+
+def _final_estimator(model, svc: SVCConfig):
+    """The estimator of the final fit: with B1 a plain SVC (``probability=False``), one libsvm fit.
+
+    ``decision_function_shape="ovo"`` only changes what ``decision_function`` returns (one value
+    per class pair, which the calibration needs), not the fit or ``predict``.
+    """
+    if _fold_calibrated(model, svc):
+        return clone(model).set_params(probability=False, decision_function_shape="ovo")
+    return model
+
+
+def _calibrated(model, final, oof: np.ndarray, y) -> FoldCalibratedSVC:
+    """Wrap the plain final SVC with pairwise Platt sigmoids fitted on the out-of-fold decision values."""
+    calibrators = fit_pairwise_platt(oof, np.asarray(y), final.classes_)
+    logger.info("Calibrated %s from its CV folds (B1): sigmoid slope A per class pair %s",
+                type(model).__name__, np.round(calibrators[:, 0], 3).tolist())
+    return FoldCalibratedSVC(svc=final, calibrators=calibrators)
 
 
 def _fit_final(model, X, y, final_cache_size: float | None):
@@ -205,26 +240,54 @@ def _cv_and_fit_sequentially(models, X, y, skf, config: AppConfig, recorder: Run
     cv_results: dict[str, dict[str, Any]] = {}
     fitted: dict[str, Any] = {}
     for name, model in models.items():
-        with recorder.stage(f"train.cv.{name}", cv_n_jobs=tcfg.cv_n_jobs) as st:
-            scores = cross_val_score(
-                _cv_estimator(model, svc), X, y, cv=skf, scoring=tcfg.cv_scoring,
-                n_jobs=tcfg.cv_n_jobs,
-            )
+        calibrate = _fold_calibrated(model, svc)
+        oof = None
+        with recorder.stage(f"train.cv.{name}", cv_n_jobs=tcfg.cv_n_jobs,
+                            calibration="cv_folds" if calibrate else None) as st:
+            if calibrate:  # B1: the folds also return their held-out decision values
+                scores, oof = _cv_with_decisions(_cv_estimator(model, svc), X, y, skf,
+                                                 tcfg.cv_scoring, tcfg.cv_n_jobs)
+            else:
+                scores = cross_val_score(
+                    _cv_estimator(model, svc), X, y, cv=skf, scoring=tcfg.cv_scoring,
+                    n_jobs=tcfg.cv_n_jobs,
+                )
             st.update(cv_mean=float(np.mean(scores)), cv_std=float(np.std(scores)))
         logger.info("%s CV %s: %.4f (+/- %.4f)", name, tcfg.cv_scoring,
                     np.mean(scores), np.std(scores))
         with recorder.stage(f"train.fit.{name}"):
-            fitted[name] = _fit_final(model, X, y, svc.final_cache_size)
+            final = _fit_final(_final_estimator(model, svc), X, y, svc.final_cache_size)
+            fitted[name] = _calibrated(model, final, oof, y) if calibrate else final
         cv_results[name] = _cv_summary(scores)
     return cv_results, fitted
 
 
+def _cv_with_decisions(estimator, X, y, skf, scoring: str, n_jobs):
+    """The CV of ``cross_val_score``, plus each held-out row's decision values (B1)."""
+    X = np.asarray(X)
+    y = np.asarray(y)
+    splits = list(skf.split(X, y))
+    outputs = Parallel(n_jobs=n_jobs)(
+        delayed(_run_training_task)(clone(estimator), X, y, train_idx, test_idx, scoring, None, True)
+        for train_idx, test_idx in splits
+    )
+    oof = None
+    scores = []
+    for (_, test_idx), ((score, decision), _, _) in zip(splits, outputs, strict=True):
+        scores.append(score)
+        if oof is None:
+            oof = np.empty((len(y), decision.shape[1]))
+        oof[test_idx] = decision
+    return np.asarray(scores), oof
+
+
 def _run_training_task(estimator, X, y, train_idx, test_idx, scoring: str,
-                       final_cache_size: float | None):
+                       final_cache_size: float | None, with_decision: bool = False):
     """One task of the concurrent schedule: a final fit (no indices) or one CV fold.
 
     A fold does what ``cross_val_score`` does for it: fit a clone on the training rows and
-    score the held-out rows with the same scorer. Returns (fitted model or score, wall, cpu).
+    score the held-out rows with the same scorer. With ``with_decision`` (B1) a fold returns
+    ``(score, decision values of the held-out rows)``. Returns (result, wall, cpu).
     """
     t0, c0 = time.perf_counter(), time.process_time()
     if train_idx is None:
@@ -232,6 +295,8 @@ def _run_training_task(estimator, X, y, train_idx, test_idx, scoring: str,
     else:
         estimator.fit(X[train_idx], y[train_idx])
         result = check_scoring(estimator, scoring=scoring)(estimator, X[test_idx], y[test_idx])
+        if with_decision:
+            result = (result, estimator.decision_function(X[test_idx]))
     return result, time.perf_counter() - t0, time.process_time() - c0
 
 
@@ -259,7 +324,8 @@ def _cv_and_fit_concurrently(models, X, y, skf, config: AppConfig, recorder: Run
             estimator.set_params(n_jobs=threads)
         return estimator
 
-    tasks = [(name, None, with_threads(clone(model)), None, None) for name, model in models.items()]
+    tasks = [(name, None, with_threads(clone(_final_estimator(model, svc))), None, None)
+             for name, model in models.items()]
     for name, model in models.items():
         cv_model = _cv_estimator(model, svc)
         tasks += [(name, k, with_threads(clone(cv_model)), train_idx, test_idx)
@@ -269,11 +335,13 @@ def _cv_and_fit_concurrently(models, X, y, skf, config: AppConfig, recorder: Run
                         threads_per_task=threads) as st:
         logger.info("Training %d model(s): %d tasks (CV folds + final fits) on %d worker(s), "
                     "%d thread(s) per task", len(models), n_tasks, workers, threads)
+        calibrate = {name: _fold_calibrated(model, svc) for name, model in models.items()}
         outputs = Parallel(n_jobs=workers)(
             delayed(_run_training_task)(estimator, X, y, train_idx, test_idx, tcfg.cv_scoring,
-                                        svc.final_cache_size)
-            for _, _, estimator, train_idx, test_idx in tasks
+                                        svc.final_cache_size, calibrate[name])
+            for name, _, estimator, train_idx, test_idx in tasks
         )
+        oof: dict[str, np.ndarray] = {}
         scores: dict[str, list[float]] = {name: [0.0] * len(splits) for name in models}
         fitted: dict[str, Any] = {}
         fit_wall: dict[str, float] = {}
@@ -288,12 +356,20 @@ def _cv_and_fit_concurrently(models, X, y, skf, config: AppConfig, recorder: Run
                 fitted[name] = result
                 fit_wall[name] = round(wall, 2)
             else:
+                if calibrate[name]:
+                    result, decision = result
+                    test_idx = splits[fold][1]
+                    oof.setdefault(name, np.empty((len(y), decision.shape[1])))[test_idx] = decision
                 scores[name][fold] = result
                 fold_wall[name] = max(fold_wall[name], round(wall, 2))
+        for name, decisions in oof.items():
+            fitted[name] = _calibrated(models[name], fitted[name], decisions, y)
         cv_results = {name: _cv_summary(scores[name]) for name in models}
         st.update(cv={n: round(r["mean"], 6) for n, r in cv_results.items()},
                   fit_wall_s=fit_wall, slowest_fold_wall_s=fold_wall,
-                  worker_cpu_s=round(worker_cpu, 1))
+                  worker_cpu_s=round(worker_cpu, 1),
+                  calibration={n: "cv_folds" if c else "libsvm" for n, c in calibrate.items()
+                               if isinstance(models[n], SVC)})
     for name, result in cv_results.items():
         logger.info("%s CV %s: %.4f (+/- %.4f); fit %.1f s, slowest fold %.1f s", name,
                     tcfg.cv_scoring, result["mean"], result["std"], fit_wall[name],

@@ -14,6 +14,11 @@ experiment decisions.
 
 | Date | ID | Change | Stage | T_ref (s) | T_new (s) | Speedup | F1 | Gate | Status | Notes |
 |---|---|---|---|---:|---:|---:|---:|---|---|---|
+| 2026-11-29 | B1 | Phase B: SVC probabilities from the CV folds (pairwise Platt, libsvm's method); final SVC one plain fit | Model CV + fits | 1,652.4 (Phase A) | | | | gate: F1 ± 0.01 | code ready, to measure | `svc.calibration: cv_folds`; same CV scores and `predict` labels |
+| 2026-11-29 | B2 | label = argmax of the probabilities; one kernel pass | predict infer | 317.1 (Phase A) | | | | gate | code ready, to measure | `inference.label_from: proba` |
+| 2026-11-29 | B3 | RFE on every object tile + 35,000 background tiles | train.selection | 695.3 (Phase A) | | | | gate + feature overlap | code ready, to measure | `rfe_background_sample: 35000` |
+| 2026-11-29 | B4 | float32 feature tables (= E1a) | file write / read, memory | 55.0 (Phase A) | | | | gate | code ready, to measure | `storage.dtype: float32` |
+| 2026-11-29 | B5 | Intel oneDAL SVC (scikit-learn-intelex 2026.3.0, installed 29 Nov) | Model CV + fits, predict | | | | | gate | code ready, to measure | works with scikit-learn 1.9.1 (accelerated, no fallback); synthetic fit with probabilities 5.2× faster, same accuracy |
 | 2026-11-29 | A1–A7 | Phase A of [OPTIMISATION_PLAN_AUGMENTED.md](OPTIMISATION_PLAN_AUGMENTED.md): CV without calibration, concurrent training tasks, parallel inference and overlays, OpenCV serial, final-fit cache (A6 off) | TOTAL | 7,557.0 | 3,235.6 | 2.34× | 0.9692 | PASS (bit-identical: CV, hold-out, support vectors, grid MD5) | indicative (both under VTune, 1 run each) | 4.59× against the Python run (14,862.4 s); [entry below](#2026-11-29-phase-a-on-all-augmented-images-7557--3236-s-same-results) |
 | 2026-11-29 | A1 + A2 + A7 | (same run) | Model CV + fits | 5,209.3 | 1,652.4 | 3.15× | | | indicative | critical path now the final SVC fit, 1,616 s |
 | 2026-11-29 | A3 | (same run) | predict infer (train + test) | 1,028.9 | 317.1 | 3.24× | | | indicative | `train.evaluate` only 1.12× (31.5 → 28.2 s) |

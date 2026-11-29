@@ -80,6 +80,7 @@ class FeatureSelectionConfig:
     rfe_step: int = 20
     rfe_estimators: int = 50
     rfe_n_jobs: int | None = None  # Sem-1: unset -> single core (HPC knob, E3a)
+    rfe_background_sample: int | None = None  # B3: RFE fitted on all object tiles + N background tiles
 
 
 @dataclass
@@ -111,6 +112,9 @@ class SVCConfig:
     # Phase A (runbook/OPTIMISATION_PLAN_AUGMENTED.md); the defaults keep the Sem-1 behaviour:
     cv_probability: bool = True  # false: CV folds skip libsvm's internal calibration (A1 = E3c)
     final_cache_size: float | None = None  # MB for the final fit only; null = cache_size (A7)
+    # Phase B (results change within the quality gate):
+    calibration: str = "libsvm"  # libsvm (Sem-1) | cv_folds: Platt sigmoids on the CV folds' decision values (B1)
+    engine: str = "libsvm"  # libsvm (scikit-learn) | sklearnex: Intel oneDAL SVC, optional package (B5)
 
 
 @dataclass
@@ -138,6 +142,7 @@ class InferenceConfig:
     apply_margin_rule: bool = True
     min_confidence_margin: float = 0.45  # top1 - top2 <= margin -> Background (Sem-1 rule)
     n_jobs: int | None = None  # worker processes for chunked inference; null = 1 (A3)
+    label_from: str = "predict"  # predict (Sem-1: one-vs-one vote) | proba: argmax of the probabilities (B2)
 
 
 @dataclass
@@ -272,6 +277,14 @@ class AppConfig:
              "training.models.svc.final_cache_size must be > 0 (or null)"),
             (self.features.opencv_threads is None or self.features.opencv_threads >= 0,
              "features.opencv_threads must be >= 0 (0 = serial) or null"),
+            (t.models.svc.calibration in {"libsvm", "cv_folds"},
+             "training.models.svc.calibration must be libsvm|cv_folds"),
+            (t.models.svc.engine in {"libsvm", "sklearnex"},
+             "training.models.svc.engine must be libsvm|sklearnex"),
+            (fs.rfe_background_sample is None or fs.rfe_background_sample > 0,
+             "training.feature_selection.rfe_background_sample must be > 0 (or null)"),
+            (self.inference.label_from in {"predict", "proba"},
+             "inference.label_from must be predict|proba"),
         ]
         for n_jobs_name, n_jobs in (
             ("training.cv_n_jobs", t.cv_n_jobs),

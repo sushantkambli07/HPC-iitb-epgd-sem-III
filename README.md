@@ -33,7 +33,7 @@ keeping model quality the same.
 
 ## One-click runner with optimisation flags (Windows)
 
-`run.bat <mode> [flags]`. The mode picks the images, and the flags pick which optimisations are on.
+`run.bat <mode> [flags]`. The mode picks the images, and the flags pick which optimisations are on. 9eoAy-B26BG-LwMhF-T9518
 
 | Mode | Images | Config |
 |---|---|---|

@@ -19,10 +19,11 @@ This folder is the *how*. The *why* (architecture, bottleneck analysis, improvem
 | 5a | [Intel VTune Profiler (optional)](05a_vtune.md) | ~30 min install + ~1 h | native hotspots + compute- vs memory-bound evidence per core type |
 | 5b | [cProfile, line_profiler and py-spy, step by step (end to end included)](05b_python_profilers.md) | ~45 min + ~40 min unattended | session folder with function, line and whole-pipeline profiles |
 | – | [**final/RESULTS.md**](../final/RESULTS.md) | automatic | every run in one document: headline per dataset and size, scaling, profiler overheads, learnings |
+| – | [final/PERFORMANCE_REPORT.md](../final/PERFORMANCE_REPORT.md) | `python tools/analysis/performance_report.py --runs ...` | chosen runs side by side with charts: time per part, method-by-method waterfall, VTune by thread and library |
 | – | [final/HARDWARE.md](../final/HARDWARE.md) | by hand | the reference laptop (2 P + 8 E cores, caches, memory, disk) and what it means for speedups, memory and VTune |
 | 6 | [HPC experiments and performance calculation](06_hpc_experiments_and_performance.md) | per experiment | speedup / efficiency / Karp–Flatt table + passed quality gate |
 | – | [HPC techniques plan (course week → technique → stage)](HPC_TECHNIQUES_PLAN.md) | | plan only |
-| – | [Next optimisations for the full augmented run (28 Nov)](OPTIMISATION_PLAN_AUGMENTED.md) | | Phase A measured: 7,557 → 3,236 s (29 Nov) |
+| – | [Next optimisations for the full augmented run (28 Nov)](OPTIMISATION_PLAN_AUGMENTED.md) | | Phase A measured: 7,557 → 3,236 s (29 Nov); Phase B implemented, to measure |
 | – | [Phase 0 commands: step by step](PHASE0_COMMANDS.md) | ~3 h (80 min unattended) | E0 median + bottleneck memo |
 | – | [Troubleshooting](07_troubleshooting.md) | | |
 | – | [RESULTS_LOG.md](RESULTS_LOG.md) | | record of every rerun and experiment |
