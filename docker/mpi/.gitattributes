@@ -1,0 +1,2 @@
+# These files are read inside Linux containers: keep LF line endings on Windows checkouts too.
+* text eol=lf

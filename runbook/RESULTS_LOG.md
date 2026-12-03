@@ -14,10 +14,11 @@ experiment decisions.
 
 | Date | ID | Change | Stage | T_ref (s) | T_new (s) | Speedup | F1 | Gate | Status | Notes |
 |---|---|---|---|---:|---:|---:|---:|---|---|---|
-| 2026-11-29 | B1 | Phase B: SVC probabilities from the CV folds (pairwise Platt, libsvm's method); final SVC one plain fit | Model CV + fits | 1,652.4 (Phase A) | | | | gate: F1 ± 0.01 | code ready, to measure | `svc.calibration: cv_folds`; same CV scores and `predict` labels |
-| 2026-11-29 | B2 | label = argmax of the probabilities; one kernel pass | predict infer | 317.1 (Phase A) | | | | gate | code ready, to measure | `inference.label_from: proba` |
-| 2026-11-29 | B3 | RFE on every object tile + 35,000 background tiles | train.selection | 695.3 (Phase A) | | | | gate + feature overlap | code ready, to measure | `rfe_background_sample: 35000` |
-| 2026-11-29 | B4 | float32 feature tables (= E1a) | file write / read, memory | 55.0 (Phase A) | | | | gate | code ready, to measure | `storage.dtype: float32` |
+| 2026-11-30 | B1–B4 | Phase B of [OPTIMISATION_PLAN_AUGMENTED.md](OPTIMISATION_PLAN_AUGMENTED.md): calibration from the CV folds, label from the probabilities, RFE on a background sample, float32 tables (B5 off) | TOTAL | 3,235.6 | 1,706.2 | 1.90× | 0.9759 | PASS (±0.01: CV −0.0008 / +0.0011, hold-out +0.0067, in-sample +0.0078); 5,500 of 182,912 tiles change label | indicative (under VTune; repeat 1,722.3 s, same scores) | 8.71× against the Python run (14,862.4 s); [entry below](#2026-11-30-phase-b-on-all-augmented-images-3236--1706-s-within-the-gate) |
+| 2026-11-30 | B1 | Phase B: SVC probabilities from the CV folds (pairwise Platt, libsvm's method); final SVC one plain fit | Model CV + fits | 1,652.4 (Phase A) | 890.8 | 1.85× | 0.9759 | PASS (same run) | indicative | `svc.calibration: cv_folds`; final SVC fit 1,616.0 → 442.7 s (3.65×); critical path now the slowest SVC fold, 851.8 s |
+| 2026-11-30 | B2 | label = argmax of the probabilities; one kernel pass | predict infer | 317.1 (Phase A) | 152.2 | 2.08× | | PASS (same run) | indicative | `inference.label_from: proba`; train 2.10×, test 2.00×; margin-rule moves 7,854 → 3,805 |
+| 2026-11-30 | B3 | RFE on every object tile + 35,000 background tiles | train.selection | 695.3 (Phase A) | 158.9 | 4.38× | | PASS; 181 of 250 features kept | indicative | `rfe_background_sample: 35000`: 50,897 of 146,048 tiles; CPU 6,199 → 1,442 s |
+| 2026-11-30 | B4 | float32 feature tables (= E1a) | file write / read, memory | 55.0 (Phase A) | 19.4 | 2.84× | | PASS (same run) | indicative | `storage.dtype: float32`; `features_train.npz` 3.68 → 1.85 GB; peak RSS 8.7 → 7.3 GB |
 | 2026-11-29 | B5 | Intel oneDAL SVC (scikit-learn-intelex 2026.3.0, installed 29 Nov) | Model CV + fits, predict | | | | | gate | code ready, to measure | works with scikit-learn 1.9.1 (accelerated, no fallback); synthetic fit with probabilities 5.2× faster, same accuracy |
 | 2026-11-29 | A1–A7 | Phase A of [OPTIMISATION_PLAN_AUGMENTED.md](OPTIMISATION_PLAN_AUGMENTED.md): CV without calibration, concurrent training tasks, parallel inference and overlays, OpenCV serial, final-fit cache (A6 off) | TOTAL | 7,557.0 | 3,235.6 | 2.34× | 0.9692 | PASS (bit-identical: CV, hold-out, support vectors, grid MD5) | indicative (both under VTune, 1 run each) | 4.59× against the Python run (14,862.4 s); [entry below](#2026-11-29-phase-a-on-all-augmented-images-7557--3236-s-same-results) |
 | 2026-11-29 | A1 + A2 + A7 | (same run) | Model CV + fits | 5,209.3 | 1,652.4 | 3.15× | | | indicative | critical path now the final SVC fit, 1,616 s |
@@ -37,12 +38,156 @@ experiment decisions.
 | | E3d | `OMP_NUM_THREADS` 1→12 | TOTAL (train) | | | | | | to do | |
 | | E4 | cv_n_jobs × rf n_jobs | train.cv.RandomForest | | | | | | to do | |
 | | E1c | descriptor loop-invariant hoisting | extract.train | | | | | | needs code | step 6.3 |
-| | E1a | float32 feature matrix | extract/label/train | | | | | | code ready (28 Nov), to measure | `-o storage.dtype=float32` |
+| | E1a | float32 feature matrix | extract/label/train | | | | | | measured as B4, together with B1–B3 (30 Nov) | `-o storage.dtype=float32`; not measured on its own |
 | | E1b | `.npy` storage instead of CSV | *.write / *.read | | | | | | code ready (28 Nov), to measure | `-o storage.format=npy`; both: `-c configs/experiments/e1_npy_float32.yaml` |
 | | E2 | process-pool extraction | extract.train | | | | | | needs code | |
 | | E7 | strong / weak scaling | extract.train | | | | | | needs E2 | |
-| | E6a/E6b | MPI extraction / HP search | | | | | | | needs code + MS-MPI | |
+| | E6a/E6b | MPI extraction / HP search | | | | | | | needs code + MS-MPI | plan: [MPI_PLAN.md](MPI_PLAN.md) (D0–D10); two laptops: [08_mpi_two_laptops.md](08_mpi_two_laptops.md) |
 | | E5 | best configuration end to end | TOTAL | | | | | | after the above | step 6.7 |
+
+## 2026-11-30: Phase B on all augmented images: 3,236 → 1,706 s, within the gate
+
+**Purpose:** the first full run with Phase B of [OPTIMISATION_PLAN_AUGMENTED.md](OPTIMISATION_PLAN_AUGMENTED.md) (B1–B4 on top
+of Phase A; B5 off), compared with the Phase A run of 29 Nov 00:04 and checked with the quality gate. The preset
+`augmented_phase_b.yaml` writes to its own folders, so the Phase A outputs stayed as the gate's reference.
+
+| | |
+|---|---|
+| Command | `run-all -c configs/experiments/augmented_phase_b.yaml --augmented --img all --profiler vtune` |
+| Run | `20261130-165147-run-all-497ea9`, started 30 Nov 16:51; commit 255693b plus the uncommitted Phase B files (`modeling/calibration.py`, the `*_phase_b.yaml` presets) |
+| Repeats | three, launched from the VTune GUI with the same command and preset, each under a hardware analysis: `20261130-174207-run-all-c19f24` (17:42, HPC Performance Characterization) 1,722 s; `20261130-183028-run-all-670e54` (18:30, Microarchitecture Exploration) 1,767 s; `20261130-194354-run-all-e49a36` (19:43, Performance Snapshot) 2,078 s. All with the same scores to every digit. None of the three recorded CPU-core counter data (Memory Integrity on); details in [PERFORMANCE_REPORT.md](../final/PERFORMANCE_REPORT.md) 3.7, 4.4 and 6.4 |
+| VTune result | `results/profiling/20261130-1649-base/08_vtune/hs_aug_cpp_opt_all`; exports next to it, made 30 Nov 18:06–18:10 from a copy without `data.0`, because the GUI had the result open |
+| Time covered by the profile | first 650 s: extract, label, RFE, sampling / scaling / PCA and the first 27 s of `train.models` (data limit again, after 669 s of collection) |
+| Machine state (`preflight.txt`) | 2 WARN: 15 % background CPU; VS Code (2.3 GB) and Edge open. **On mains power** (battery 13 %), *Balanced* power plan |
+| Quality gate | `results/augmented_phase_b/augmented_all/quality_gate.md` |
+
+Both runs ran under VTune, so the numbers are *indicative*. **The comparison with Phase A is still fair.** Phase B does not
+change extraction, and extraction needed the same CPU time as in the Phase A run: 3,181 against 3,170 CPU-seconds for
+`extract.train`, and 34.5 against 35 s for the same 365,824 `cv::Sobel` calls. The Phase A rerun of 29 Nov 02:29, which
+was 2× slower on the same work, is therefore not the reference here.
+
+**The repeat is a weaker measurement.** Its extraction (17:42–17:50) ran 7 % slower, with 15 % more CPU time (1.63 s per
+image against 1.42 s). Its last 4.5 minutes (18:06–18:10, from the end of `train.models` to `predict.test.infer`) ran alongside
+the VTune report export of the first run. Those stages were 4–9 % slower than in the first run, inside the noise band.
+
+### Stage times and the share of each run (`run.json`)
+
+| Part of the pipeline | Phase A, 29 Nov (s) | Share | Phase B, 30 Nov (s) | Share | Repeat (s) | Phase B vs Phase A | Phase B vs Python |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Model CV + fits | 1,652.4 | 51.1 % | 890.8 | 52.2 % | 839.9 | −46.1 % (1.85×) | −84.2 % (6.33×) |
+| Feature extraction | 459.9 | 14.2 % | 443.1 | 26.0 % | 474.1 | −3.7 % (unchanged) | −84.7 % (6.54×) |
+| Feature selection (RFE) | 695.3 | 21.5 % | 158.9 | 9.3 % | 176.7 | −77.1 % (4.38×) | −95.6 % (22.8×) |
+| Predict, evaluate, mark | 331.5 | 10.2 % | 167.5 | 9.8 % | 175.6 | −49.5 % (1.98×) | −83.5 % (6.06×) |
+| File write / read | 55.0 | 1.7 % | 19.4 | 1.1 % | 27.4 | −64.7 % (2.84×) | −98.8 % (84×) |
+| Other | 39.7 | 1.2 % | 25.7 | 1.5 % | 27.7 | −35.3 % | −44.6 % |
+| **Total** | **3,235.6** (0.90 h) | | **1,706.2** (0.47 h) | | **1,722.3** | **−47.3 % (1.90×)** | **−88.5 % (8.71×)** |
+
+* **Where the 1,529 s saved came from:** the model stage 762 s (50 %), RFE 537 s (35 %), inference and the hold-out
+  evaluation 177 s (12 %), and the rest 55 s.
+* **At the low end of the plan's estimate** of 1,700–2,200 s. Against the Python run 8.71× (plan: about 7–9×); against the
+  first C++/OpenMP run (7,557 s) 4.43× (plan: about 3.5–4.5×).
+
+### Each change
+
+| ID | Stage | Phase A (s) | Phase B (s) | Change | Plan estimate |
+|---|---|---:|---:|---:|---|
+| B1 | final SVC fit: libsvm with its internal 5-fold calibration (6 fits) → one plain fit | 1,616.0 | 442.7 | −72.6 % (3.65×) | 2,002 → ≈ 500 s |
+| B1 (+ A2) | model stage, `train.models` | 1,652.4 | 890.8 | −46.1 % (1.85×) | ≈ 900–1,200 s |
+| – | slowest SVC CV fold, now the critical path | 967.0 | 851.8 | −11.9 % | – |
+| B2 | `predict.train.infer` (146,048 tiles) | 257.7 | 122.5 | −52.5 % (2.10×) | train + test ≈ 300 → 150–200 s |
+| B2 | `predict.test.infer` (36,864 tiles) | 59.4 | 29.7 | −50.0 % (2.00×) | (together: 152 s) |
+| B2 | `train.evaluate` (12,718 tiles) | 28.2 | 16.6 | −41.1 % (1.70×) | – |
+| B3 | `train.selection`: RFE on 50,897 of 146,048 tiles | 695.3 | 158.9 | −77.1 % (4.38×) | ≈ 200–300 s |
+| B4 | feature file write / read | 55.0 | 19.4 | −64.7 % (2.84×) | small |
+| B4 | `features_train.npz` | 3,683 MB | 1,850 MB | −49.8 % | half |
+| B4 + B3 | peak memory, main process (in feature selection) | 8.7 GB | 7.3 GB | −16.9 % | ≈ 6 GB |
+
+### What we learned
+
+1. **B1 took the final fit off the critical path, as planned.** The final SVC fit went from 1,616 to 443 s: one libsvm fit
+   instead of six. The model stage now waits on the slowest SVC CV fold (852 s, 96 % of the stage), as the 29 Nov entry
+   predicted. The workers used 5,552 CPU-seconds in 891 s, so 6.2 of the 12 logical CPUs were busy on average instead of
+   4.2. No single task runs alone at the end any more.
+2. **The slowest fold is now the lever, and it is slower than expected.** A fold fits on 40,696 rows and the final fit on
+   50,870, yet the fold took 1.9× as long (852 against 443 s). Each fold also scores its 10,174 held-out rows twice
+   (`predict` for the score, and B1's decision values), and the 12 tasks share 2 P-cores and 8 E-cores. The run record keeps
+   only the slowest fold, so which of the two explains the gap is not measured. Per-fold times would tell. The next item for
+   this stage is B5 (oneDAL: 1.8× per plain fit on synthetic data).
+3. **B3 cut RFE by more than its share of rows.** RFE saw 35 % of the tiles (50,897 of 146,048) and took 23 % of the time
+   (159 against 695 s), with about 9 logical CPUs busy in both runs. Fitting a tree costs more than linearly in its rows
+   (the sort at every node), so a sample of the background gains more than its size.
+4. **B2 halved inference, as expected.** One pass over the support vectors instead of two: train 2.10×, test 2.00×. The new
+   SVC has 1.2 % more support vectors (19,594 against 19,356), so the gain is not from a smaller model. `train.evaluate`
+   gained less (1.70×). Its fixed start-up cost is still unexplained (29 Nov, point 5).
+5. **B4 halved the files but not the peak memory.** `features_train.npz` went from 3.68 to 1.85 GB, file write / read from
+   55 to 19 s, and the main process's memory after extraction from 4.1 to 2.3 GB. The peak, still in feature selection,
+   fell only from 8.7 to 7.3 GB (plan: about 6 GB). The memory that feature selection adds did not shrink (+2.8 GB in
+   Phase A, +3.2 GB in Phase B), so it does not come from the stored matrix. A float64 copy inside selection is the likely
+   cause; `profile_memory.py` on `train` would show it.
+6. **Extraction is now the second largest part (26 %).** It is unchanged at 443 s. In the profiled window its spin is now
+   the top hotspot (see VTune below), and A6 is the next extraction item.
+7. **Four runs, one answer.** The three repeats gave the same scores to every digit and took 1,722, 1,767 and 2,078 s
+   (median of all four 1,745 s: 8.52× against Python, 1.85× against Phase A). Phase B is as deterministic as Phase A. The
+   2,078 s run kept only 6.8 CPUs busy in extraction (others: 9.1–9.8) at the lowest CPU time per image, so it had fewer
+   cores, not slower ones.
+
+### Results check (`tools/analysis/quality_gate.py`)
+
+Reference: the Phase A outputs in `results/augmented_optimised/augmented_all`, written by the Phase A rerun, whose scores
+equal the Phase A run's to every digit. Candidate: the outputs in `results/augmented_phase_b/augmented_all`, written by the
+repeat, whose scores equal the first Phase B run's to every digit.
+
+| Score | Phase A | Phase B | Difference | Within ±0.01 |
+|---|---:|---:|---:|---|
+| CV F1 RandomForest | 0.923674 | 0.924781 | +0.001107 | yes |
+| CV F1 SVC-RBF | 0.962396 | 0.961595 | −0.000802 | yes |
+| Hold-out F1 | 0.969206 | 0.975928 | +0.006722 | yes |
+| In-sample F1 | 0.970211 | 0.977994 | +0.007783 | yes |
+
+**Gate: PASS.** Reported without a threshold:
+
+* **5,500 of 182,912 tiles (3.0 %) change final label** (train 3,780, test 1,720). 5,421 of them (98.6 %) have Background
+  on one side: 3,603 go from an object class to Background (Bat 2,056, Stump 1,305, Ball 242), and 1,818 go from Background
+  to an object class (Bat 962, Stump 773, Ball 83). Only 79 change between two object classes. In line with this,
+  Background's hold-out recall rose from 0.923 to 0.958 and its precision fell from 0.983 to 0.970.
+* The raw label changes on 6,107 train and 2,789 test tiles. The margin rule moves 2,574 / 1,231 tiles instead of
+  5,264 / 2,590.
+* Probabilities: median change 0.0002 (train) and 0.0004 (test), maximum 0.98 and 0.89.
+* 181 of the 250 selected features are the same (69 swapped); PCA keeps 118 components instead of 117.
+* **B1 alone would keep the CV scores; Phase B as a whole does not.** They moved because B3 selected other features and B4
+  changed the precision. The four items ran together, so which one moved which tiles is not measured. One-item runs at 500
+  images (plan, section 6) would separate them.
+
+### What VTune shows (first 650 s)
+
+| | Phase A, first 1,233 s | Phase B, first 650 s |
+|---|---:|---:|
+| CPU time (s) | 10,172 | 5,613 |
+| Spin (s), share of the CPU time | 1,753 (17 %) | 1,791 (32 %) |
+| Logical CPUs busy (average) | 8.1 | 8.4 |
+| scikit-learn trees (RFE) (s) | 5,961 | 1,386 |
+| C++ descriptors, `cricket_features.dll` (s) | 1,255 | 1,285 |
+| OpenMP workers: CPU / spin (s) | 2,919 / 1,711 | 2,986 / 1,755 |
+| Main thread: edge, shape, matrix assembly (s) | 460 | 389 |
+| scikit-image + scipy.ndimage, prefetch resize (s) | 533 | 530 |
+
+* Both windows cover the same stages. Phase B's took half the time because RFE was 4.4× shorter.
+* RFE's CPU time fell 4.3× and extraction's did not change, so spin became 32 % of the CPU time. `NtDelayExecution` (the
+  OpenMP workers waiting) is now the top function at 28.9 %, ahead of RFE's `_sorting` (10.6 %) and scipy.ndimage's resize
+  (8.8 %). The 9 OpenMP workers spin 59 % of their CPU time, as in Phase A, waiting for the main thread's serial edge
+  and shape step. That step is A6's target.
+* **Every full-run profile stops at the same point, whatever its length.** 908 MB of the 1,000 MB is one stream of the main
+  thread; the details are in [05a_vtune.md](05a_vtune.md#the-phase-b-run-of-30-nov-2026).
+
+### Next
+
+1. **The SVC folds** (852 s, half of the run): B5 (oneDAL) as a one-item run on top of the preset
+   (`-o training.models.svc.engine=sklearnex`), in both thread layouts of the plan.
+2. **A6** for extraction (26 % of the run). First `tools/profiling/extraction_split.py` (about 2 min).
+3. **Controlled timings without VTune:** the Phase A and Phase B presets on mains power in *Best performance* mode, with a
+   clean `preflight.py`, 1 warm-up + 3 repeats. None exist yet.
+4. **Record every fold's time** in `train.models` (only the slowest is kept now), so a slow core can be told from slow work.
+5. **The peak memory in feature selection** (7.3 GB): find the copy with `profile_memory.py` on `train`.
 
 ## 2026-11-29: Phase A on all augmented images: 7,557 → 3,236 s, same results
 

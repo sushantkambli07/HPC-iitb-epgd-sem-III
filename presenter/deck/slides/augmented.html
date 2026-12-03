@@ -1,0 +1,27 @@
+<section id="augmented" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">Baseline · all augmented images, 2,282 + 576</p>
+    <h2 class="title">With 7× the images, training took over</h2>
+  </div>
+  <div class="split">
+    <div class="chart rise" style="--i:1; width:1088px; flex-shrink:0">
+      <div class="chart-head"><p class="lw330">Part of the 14,862 s run</p><p class="f1">Wall time · share of the run</p></div>
+      <div class="bar-row"><p class="bar-label lw330">Model CV + fits</p><div class="bar-track"><div class="bar" style="width:520px"></div><p class="bar-val">5,635 s · 37.9 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw330">Feature selection (RFE)</p><div class="bar-track"><div class="bar" style="width:335px"></div><p class="bar-val">3,630 s · 24.4 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw330">Feature extraction</p><div class="bar-track"><div class="bar" style="width:267px"></div><p class="bar-val">2,898 s · 19.5 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw330">File write / read (CSV)</p><div class="bar-track"><div class="bar" style="width:151px"></div><p class="bar-val">1,637 s · 11.0 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw330">Predict, evaluate, mark</p><div class="bar-track"><div class="bar" style="width:94px"></div><p class="bar-val">1,014 s · 6.8 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw330">Other</p><div class="bar-track"><div class="bar" style="width:4px"></div><p class="bar-val">46 s · 0.3 %</p></div></div>
+      <p class="footnote">Run 20261128-122021, Python pipeline, under VTune. The reference for every speedup in this deck.</p>
+    </div>
+    <div class="stack rise" style="--i:2">
+      <div class="stat hot"><p class="stat-num w200">4.13 h</p><p class="stat-cap">14,862 s end to end for one full run</p></div>
+      <div class="stat"><p class="stat-num w200">5,487 s</p><p class="stat-cap">the SVC alone: CV 3,530 s + final fit 1,957 s</p></div>
+      <div class="stat"><p class="stat-num w200">18.4 GB</p><p class="stat-cap">of CSV feature tables on disk</p></div>
+      <div class="stat"><p class="stat-num w200">9.9 GB</p><p class="stat-cap">peak memory of the main process</p></div>
+    </div>
+  </div>
+  <p class="foot">Source: final/PERFORMANCE_REPORT.md · Cricket detector · HPC for AI/ML · Group 03</p>
+  <div class="pg"></div>
+  <aside>With seven times as many images, the picture changed. This is the Python baseline on all 2,858 augmented images, the reference run for every speedup that follows: 14,862 seconds, a little over four hours. Model cross-validation and fitting is now the largest part at 38 %, almost all of it the SVC: 3,530 seconds of cross-validation plus a 1,957-second final fit. RFE is next at 24 %, extraction 20 %, and the CSV files still cost 11 %, 1,637 seconds, while taking 18.4 GB of disk. Peak memory reached 9.9 GB of the 15.7 available. So on the big data set every part needed work, not just extraction.</aside>
+</section>

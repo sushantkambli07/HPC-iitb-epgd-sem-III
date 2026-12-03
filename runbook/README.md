@@ -22,8 +22,11 @@ This folder is the *how*. The *why* (architecture, bottleneck analysis, improvem
 | – | [final/PERFORMANCE_REPORT.md](../final/PERFORMANCE_REPORT.md) | `python tools/analysis/performance_report.py --runs ...` | chosen runs side by side with charts: time per part, method-by-method waterfall, VTune by thread and library |
 | – | [final/HARDWARE.md](../final/HARDWARE.md) | by hand | the reference laptop (2 P + 8 E cores, caches, memory, disk) and what it means for speedups, memory and VTune |
 | 6 | [HPC experiments and performance calculation](06_hpc_experiments_and_performance.md) | per experiment | speedup / efficiency / Karp–Flatt table + passed quality gate |
+| 8 | [MPI across two laptops: setup, network (Wi-Fi works; no Ethernet port needed), runs, measurements](08_mpi_two_laptops.md) | ~2–3 h setup, then per run | `hello_world` then `mpi_hello` across both laptops: 2 hosts, `-> OK`, collectives OK, ping-pong table saved |
+| 9 | [MPI on one laptop with Docker Desktop: Linux containers as nodes (Open MPI), hello world to distributed extraction](09_mpi_docker_desktop.md) | ~1 h setup, then per run | `hello_world` across 3 containers: `3 host(s) ... -> OK`; Docker MPI outputs identical to the one-container baseline |
 | – | [HPC techniques plan (course week → technique → stage)](HPC_TECHNIQUES_PLAN.md) | | plan only |
-| – | [Next optimisations for the full augmented run (28 Nov)](OPTIMISATION_PLAN_AUGMENTED.md) | | Phase A measured: 7,557 → 3,236 s (29 Nov); Phase B implemented, to measure |
+| – | [Next optimisations for the full augmented run (28 Nov)](OPTIMISATION_PLAN_AUGMENTED.md) | | Phase A measured: 7,557 → 3,236 s (29 Nov); Phase B measured: 3,236 → 1,706 s, quality gate PASS (30 Nov); B5 to measure |
+| – | [MPI plan: distributed memory, Phase D (1 Dec)](MPI_PLAN.md) | | plan only: D0–D10, tiers before and after the freeze, course concept map |
 | – | [Phase 0 commands: step by step](PHASE0_COMMANDS.md) | ~3 h (80 min unattended) | E0 median + bottleneck memo |
 | – | [Troubleshooting](07_troubleshooting.md) | | |
 | – | [RESULTS_LOG.md](RESULTS_LOG.md) | | record of every rerun and experiment |

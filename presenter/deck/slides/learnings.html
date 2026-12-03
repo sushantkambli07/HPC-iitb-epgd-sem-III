@@ -1,0 +1,19 @@
+<section id="learnings" class="dark" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">All the learnings</p>
+    <h2 class="title">What we would tell the next team</h2>
+  </div>
+  <div class="grid4">
+    <div class="dkcard rise" style="--i:1"><h3 class="dk-title">Measure before you optimise</h3><p class="dk-text">Profiling ruled out Gabor hoisting (4.5 %) and found idle OpenCV threads spinning.</p></div>
+    <div class="dkcard rise" style="--i:2"><h3 class="dk-title">Remove work, then add cores</h3><p class="dk-text">A1, B1 and B2 simply do less work. Cores alone stop near 5–7× on this laptop.</p></div>
+    <div class="dkcard rise" style="--i:3"><h3 class="dk-title">Let Amdahl pick the order</h3><p class="dk-text">The critical path kept moving: extraction, SVC CV, the final fit, one CV fold.</p></div>
+    <div class="dkcard rise" style="--i:4"><h3 class="dk-title">Text formats are compute</h3><p class="dk-text">CSV cost 1,637 s on one core and filled the disk; float32 binary takes 19 s.</p></div>
+    <div class="dkcard rise" style="--i:5"><h3 class="dk-title">Set the correctness bar first</h3><p class="dk-text">Pick parity, bit-identical or an F1 gate before each change, not after.</p></div>
+    <div class="dkcard rise" style="--i:6"><h3 class="dk-title">Own every thread pool</h3><p class="dk-text">OpenMP, OpenCV, BLAS and joblib each start threads. Left alone they compete and spin.</p></div>
+    <div class="dkcard rise" style="--i:7"><h3 class="dk-title">A laptop is a noisy lab</h3><p class="dk-text">Battery and open apps changed one run by 2×. Log the machine state; use medians.</p></div>
+    <div class="dkcard rise" style="--i:8"><h3 class="dk-title">Profilers cost time too</h3><p class="dk-text">Our headline runs were all under VTune; clean repeats without it come next.</p></div>
+  </div>
+  <p class="foot">Cricket detector · HPC for AI/ML · Group 03</p>
+  <div class="pg"></div>
+  <aside>If we started again, these are the eight things we would tell ourselves. Measure first: the profiler stopped us from wasting time on an optimisation that could only save 4.5 %, and showed us a problem we would never have guessed, idle threads spinning. Remove work before adding cores: our three biggest single gains came from not doing work twice, and on this laptop parallelism alone stops at 5 to 7×. Let Amdahl’s law choose what to do next: every time we fixed the biggest stage, a different one became the critical path. Text formats are not free: writing CSV was CPU work, and it also filled the disk. Decide how you will prove correctness before you change anything. Take control of every thread pool, because each library starts its own. Treat a laptop as a noisy lab: write down its state and repeat runs. And remember the profiler changes the timing too: all our headline numbers were measured under VTune, so the next job is clean repeated runs without it.</aside>
+</section>

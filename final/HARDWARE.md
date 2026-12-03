@@ -5,7 +5,7 @@ Every run recorded in [`RESULTS.md`](RESULTS.md) so far ran on this one laptop. 
 and all of them match the machine below. This page explains the hardware, so the timings, the speedup ceilings and the
 memory limits in `RESULTS.md` can be read against it.
 
-**Written by hand, measured on 27 Nov 2026.** `cricket-detector report` does not rebuild this page. The commands used are in
+**Written by hand, measured on 27 Nov 2026; the network (section 3.11) on 2 Dec 2026.** `cricket-detector report` does not rebuild this page. The commands used are in
 [section 5](#5-how-it-was-measured). If you run the project on another machine, measure that machine and add a section for it.
 
 ## 1. Summary
@@ -22,6 +22,7 @@ memory limits in `RESULTS.md` can be read against it.
 | **Memory** | 16 GB = 2 × 8 GB **DDR4**, dual channel, rated 3200 MT/s but **running at 2667 MT/s**. Peak bandwidth ≈ **42.7 GB/s**, shared by every core and the GPU (51.2 GB/s at the rated speed). 15.7 GB visible to Windows | measured; the bandwidth is calculated (2,667 MT/s × 8 bytes × 2 channels) |
 | **GPU** | Intel Iris Xe Graphics, integrated (96 execution units, uses the same RAM and L3). **No CUDA** | name and driver measured; the unit count is spec |
 | **Storage** | 512 GB SK hynix BC901 NVMe SSD (C: has 455 GB). **1.9 GB free on 27 Nov 2026**, 16 GB after a cleanup on 28 Nov, see [3.7](#37-storage-the-augmented-set-filled-the-disk) | measured |
+| **Network** | **Wi-Fi only**: Realtek RTL8852BE Wi-Fi 6 (802.11ax). **No Ethernet port, no USB4 / Thunderbolt** (only an Intel USB 3.10 host controller). See [3.11](#311-network-wi-fi-only-for-mpi-across-two-laptops) | measured |
 | **Software** | Windows 11 Home (build 26300), Balanced power plan, Python 3.13.5, VTune 2026.7 | measured |
 
 ## 2. How the chip is laid out
@@ -154,6 +155,28 @@ The steps for a hardware-sampling session are in [runbook step 5a.5](../runbook/
 On this hybrid CPU, Microarchitecture Exploration reports P-cores and E-cores separately. That would measure the P/E
 difference assumed in [3.2](#32-parallel-speedup-will-not-reach-10-or-12).
 
+### 3.11 Network: Wi-Fi only (for MPI across two laptops)
+
+| Part | This machine | Measured or from spec |
+|---|---|---|
+| Ethernet | **none**: no port and no adapter installed | measured (`Get-NetAdapter` lists only Wi-Fi) |
+| USB4 / Thunderbolt | **none**: only an Intel USB 3.10 eXtensible Host Controller | measured |
+| Wi-Fi | Realtek RTL8852BE, Wi-Fi 6 (802.11ax). On 2 Dec 2026: connected to the home router at **5 GHz, 802.11ac, 866.7 Mb/s link rate, 100 % signal**. The driver reports *Hosted network supported: No* | measured |
+
+What it means for MPI across two laptops ([runbook step 8](../runbook/08_mpi_two_laptops.md)):
+
+* **Ranks on this laptop talk through shared memory; ranks on two laptops talk over Wi-Fi.** That is orders of magnitude
+  more latency and less bandwidth. `tools/mpi/mpi_hello.py` measures both (runbook 8, 5.3–5.4). Record the numbers here once measured.
+* **The 866.7 Mb/s link rate is not the speed between the laptops.** Traffic from one Wi-Fi client to another crosses
+  the air twice (laptop → router → laptop). Expect about 20–50 MB/s, and more variation than on a cable.
+* **That is enough for this pipeline.** It sends a few large messages, each behind seconds of computing: about 1 GB of
+  feature rows hidden behind about 200 s of extraction, and the training matrix (24–48 MB) once. Latency hardly matters
+  (runbook 8, 4.6).
+* **If the Wi-Fi numbers are too noisy to present:** a USB 3.0 → gigabit Ethernet adapter on each laptop without a
+  port gives about 100–110 MB/s and below 1 ms. Laptop-to-laptop networking over a USB4 cable is not possible here: it needs
+  USB4 or Thunderbolt on **both** laptops.
+* **Laptop B:** add a section for it (CPU, cores, RAM, Wi-Fi band and link rate) once it is set up.
+
 ## 4. Practical rules from this page
 
 1. Time runs plugged in, in *Best performance* mode, on a quiet machine. Compare medians, not single runs.
@@ -161,7 +184,10 @@ difference assumed in [3.2](#32-parallel-speedup-will-not-reach-10-or-12).
 3. Expect a parallel ceiling of about 5–7× on this chip, not 10–12×.
 4. Run `--augmented --img all` with `-c configs/experiments/e1_npy_float32.yaml` (float32 `.npy`, about 2.4 GB of feature files).
    With CSV it needs about 19.3 GB, plus another copy of any file it overwrites.
-5. Treat MPI on this laptop as practice for a cluster. It cannot beat a process pool on one machine.
+5. Treat MPI on this laptop as practice for a cluster. It cannot beat a process pool on one machine, except where one
+   process has a serial section that several processes can run at once (extraction; [MPI_PLAN.md](../runbook/MPI_PLAN.md) D2).
+6. For MPI across two laptops, use the router's 5 GHz Wi-Fi with Wi-Fi power saving off, and measure the network on the
+   day of the run ([3.11](#311-network-wi-fi-only-for-mpi-across-two-laptops)).
 
 ## 5. How it was measured
 
@@ -177,6 +203,10 @@ powercfg /getactivescheme
 .\.venv\Scripts\python.exe -c "import numpy as np; np.show_runtime()"                                       # SIMD level, OpenBLAS kernels and threads
 Get-CimInstance Win32_SystemDriver | Where-Object Name -match 'sep|vtss'                                       # VTune sampling drivers
 (Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard).SecurityServicesRunning   # 2 = Memory Integrity on
+Get-NetAdapter | Select-Object Name, InterfaceDescription, Status, LinkSpeed                                     # network adapters (3.11)
+Get-PnpDevice -PresentOnly | Where-Object FriendlyName -match "USB4|Thunderbolt|USB 3"                           # USB4 / Thunderbolt controllers
+netsh wlan show interfaces                                                                                     # band, radio type, link rate, signal
+netsh wlan show drivers                                                                                        # supported radio types, hosted network
 ```
 
 The P/E core split, clock speeds, power limits, per-core cache sizes and GPU unit count come from Intel's specification of the

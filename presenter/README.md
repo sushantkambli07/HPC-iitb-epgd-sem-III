@@ -1,0 +1,198 @@
+# Presenter app: the whole HPC capstone in one place
+
+A Streamlit app for walking stakeholders through the project end to end: the problem, how we measured, where the
+time went, the three optimisation steps (14,862 s → 1,706 s, **8.71×**), the evidence (correctness, VTune), a live
+run of the detector, lessons, MPI and next steps. It also shows the presentation deck, with speaker notes.
+
+Every number and chart is computed from the committed run ledger (`final/run_history.jsonl`) and the reports in
+`final/`, so the app shows the same figures as the reports. Nothing is typed in by hand twice.
+
+```powershell
+.\presenter\run.ps1            # then open http://localhost:8501
+```
+
+---
+
+## 1. What you need
+
+| To show | Needs | Where it comes from |
+|---|---|---|
+| Every chart, every number, the deck, the documents | a clone of this repository | committed in Git |
+| Live detector, ground-truth example, before / after gallery | images in `data/raw/`, model bundles in `artifacts/`, run outputs in `results/` | created by the pipeline (sections 3–5); git-ignored |
+| The C++ side of the live race | `cpp/build/…/cricket_features.dll` | `cpp\build.bat` (section 3) |
+| Profiler files, confusion matrices, MPI ping-pong files | `results/profiles/`, `artifacts/*/`, `results/system/` | created by the tools; git-ignored |
+
+The app works with whatever is present. Missing optional files show a short note with the command that creates
+them. The *Reproduce it* page lists, for this machine, what is present and what is missing.
+
+## 2. Start the app (the environment already exists)
+
+| Shell | Command |
+|---|---|
+| PowerShell | `.\presenter\run.ps1` (options: `-Port 8502`, `-Install` to update the packages) |
+| cmd / double-click | `presenter\run.bat` (optional port: `presenter\run.bat 8502`) |
+| Git Bash, Linux, WSL | `./presenter/run.sh` (optional port: `./presenter/run.sh 8502`) |
+
+The launchers use the project's `.venv` and install the app's two extra packages (`streamlit`, `plotly`) into it
+when they are missing. Those two packages add nothing the pipeline imports, so they do not change any timing.
+The launchers start Streamlit from `presenter/`, so it picks up `presenter/.streamlit/config.toml` (light theme,
+brand colour, dark navy navigation sidebar, no usage statistics).
+
+By hand, the same thing:
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r presenter\requirements.txt
+cd presenter
+..\.venv\Scripts\python.exe -m streamlit run app.py --server.port 8501
+```
+
+In Git Bash, call `.venv/Scripts/python.exe` directly. Activating the venv there breaks PATH on this machine.
+
+## 3. From scratch: environment, C++ library, data
+
+Run these from the repository root. They are the same steps as `runbook/01`–`02`.
+
+```powershell
+# Environment: Python 3.11-3.13, creates .venv and installs the pipeline package
+.\scripts\setup_env.ps1
+.\.venv\Scripts\python.exe -m pip install -r presenter\requirements.txt
+
+# C++/OpenMP descriptor library (needs Visual Studio Build Tools). Must print PARITY OK.
+cpp\build.bat
+.\.venv\Scripts\python.exe cpp\tests\test_parity.py
+
+# Data: copy the labelled Sem-1 photos (read-only source), check them against the committed manifest
+.\.venv\Scripts\cricket-detector.exe prepare-data `
+    --train-source <sem1>\group_03\input\train_images `
+    --test-source  <sem1>\group_03\input\test_images
+.\.venv\Scripts\cricket-detector.exe verify-data
+
+# The augmented set used for every headline number: 2,282 train + 576 test images
+.\.venv\Scripts\python.exe tools\data\augment_dataset.py
+```
+
+## 4. Reproduce the four key runs
+
+These are the exact commands recorded in the run ledger. Each run takes from 30 minutes to 4 hours of CPU. Start
+each one on mains power with other apps closed, and run the preflight first: it records the machine state, and a
+WARN means that run's timing is not a benchmark.
+
+```powershell
+.\.venv\Scripts\python.exe runbook\scripts\preflight.py
+
+# Python baseline (about 4 h)
+.\.venv\Scripts\cricket-detector.exe run-all --augmented --img all
+# Step 1 + Phase A: C++/OpenMP, binary tables, parallel RFE, Phase A switches (about 55 min)
+.\.venv\Scripts\cricket-detector.exe run-all -c configs\experiments\augmented_optimised.yaml --augmented --img all
+# Phase B (about 30 min)
+.\.venv\Scripts\cricket-detector.exe run-all -c configs\experiments\augmented_phase_b.yaml --augmented --img all
+```
+
+The headline runs were made under VTune (`--profiler vtune`, see `runbook/05a_vtune.md`). They compare with each
+other, not with unprofiled runs. Every run appends one line to `final/run_history.jsonl` and rebuilds
+`final/RESULTS.md`, and the app picks the new run up on its next start.
+
+Quicker checks: `cricket-detector run-all -c configs\smoke.yaml` (a few minutes), `cricket-detector run-all` (the
+original 326 + 64 photos, about 12 min), `.\.venv\Scripts\python.exe -m pytest -q`.
+
+## 5. Rebuild the reports the app reads
+
+```powershell
+# final/PERFORMANCE_REPORT.md and final/figures/*.png (run comparison, VTune tables)
+.\.venv\Scripts\python.exe tools\analysis\performance_report.py
+# Phase B quality gate: Phase A results as the reference
+.\.venv\Scripts\python.exe tools\analysis\quality_gate.py `
+    --reference results\augmented_optimised\augmented_all `
+    --candidate results\augmented_phase_b\augmented_all `
+    --out results\augmented_phase_b\augmented_all\quality_gate.md
+# final/RESULTS.md from the ledger (also rebuilt after every run)
+.\.venv\Scripts\cricket-detector.exe report
+```
+
+The app only reads files. It never starts a pipeline run or a profiler, so it is safe to keep open while you
+measure. The one exception is the **Live detector** button, which extracts features for a single image, a second
+or two of CPU. Don't press it while a timed run is going.
+
+## 6. The walkthrough
+
+The sidebar follows the story. Each page ends with *previous / next* links, so you can present by clicking *Next*.
+
+| Section | Pages | What to say |
+|---|---|---|
+| **Start here** | Executive summary · Presentation deck | 4.1 h → 28 min, 8.71×, same quality; the deck with speaker notes |
+| **1 · The problem** | Detector & workload · Architecture & code · The laptop | 8 × 8 tiles, 3,290 features, SVC; the code layout; 2 P + 8 E cores at 15 W |
+| **2 · How we measured** | Measurement method · Run ledger | every run records itself; three levels of correctness check; 49 runs |
+| **3 · Baseline & bottlenecks** | Where the time went · Profiler evidence | four parts, one core busy; interactive Amdahl; idle threads spinning |
+| **4 · Optimisation journey** | The journey · Step 1 · Phase A · Phase B · Efficiency & variance | which method saved how much; before → after per stage; noise |
+| **5 · Evidence** | Correctness & quality · VTune deep dive | scores to 10 digits, the quality gate; threads, libraries, spin |
+| **6 · Live demo** | Live detector · Before / after gallery | run one image live, race Python vs C++; overlays from each run |
+| **7 · Lessons & next steps** | Failures & learnings · MPI lab · What's next | what broke; the cost of a message; the 852 s fold |
+| **Reference** | Reproduce it · Document library · Q&A preparation | readiness and commands; every `.md`, searchable; likely questions |
+
+**Suggested cuts.** For 10 minutes: Executive summary → The journey → Live detector → What's next. For 30 minutes:
+add Where the time went, Step 1, Phase A, Phase B and Correctness & quality. For a technical review, show every page.
+
+**Presenting tips**
+
+* **Show talking points** (sidebar toggle) adds a short presenter-notes box at the top of every page. Turn it off
+  when the screen is shared, or keep it on as a script.
+* **Presentation deck → Keyboard deck**: click into the slide, then ← / → (or Space, Page Up / Down) to move,
+  Home / End to jump, **F** for full screen, **N** for the speaker notes. *Slide + speaker notes* shows one slide
+  with its notes below it. *All slides* is a thumbnail grid. *Download offline deck* saves a single HTML file
+  that runs in any browser, with no app needed.
+* **Live detector**: press *Run* once before the audience arrives. The first call loads the model and the C++
+  library, so the warm timings come from the second click. *Race both* times the Sem-1 Python descriptors against
+  the C++/OpenMP library on the same image. On an augmented **training** image the page also checks the result
+  against the hand-made ground truth and against the batch pipeline's own output.
+* **Before / after gallery** → *Most changed first* finds the images where Phase B moved tiles, almost always at
+  an object's edge.
+* **Q&A preparation** → *Ask me a question* gives you a random reviewer question to answer out loud before you
+  reveal the written answer.
+
+## 7. The deck
+
+`presenter/deck/` is a byte-for-byte snapshot of the claude.ai Slides artifact *Cricket Detector — HPC Capstone*
+(23 slides, speaker notes included). The app renders it offline. `presenter/deck/SOURCE.md` records the version,
+how to refresh the snapshot after the deck changes, and how to add an exported PowerPoint or PDF:
+
+1. Open the live deck (link on the *Presentation deck* page) and export it as PPTX or PDF.
+2. Save the file in `presenter/deck/exports/`.
+3. The *Presentation deck* page then offers it for download, and shows a PDF inline.
+
+The cover slide still has the `[Team member names]` placeholder. Fill it in on claude.ai, then refresh the snapshot.
+
+## 8. Troubleshooting
+
+| Symptom | Fix |
+|---|---|
+| `Port 8501 is already in use` | Another Streamlit app is running. Use `.\presenter\run.ps1 -Port 8502`, or stop the other one |
+| `Project venv not found` | Run `.\scripts\setup_env.ps1` (section 3) |
+| A page says a file is missing | Optional run output; the note names the command. *Reproduce it* lists every check |
+| Live detector: C++ marked ⚠️ | Build the library: `cpp\build.bat`. Python extraction still works |
+| Live detector: no model bundles | Run a preset (section 4), or copy `artifacts/` from the machine that ran it |
+| Charts look unstyled or fonts differ | Fonts load from Google Fonts when online; offline they fall back to Segoe UI / Arial |
+| A new run doesn't appear | Restart the app, or press **C** then **Enter** in the app to clear its cache |
+| Git Bash: `streamlit: command not found` | Use `.venv/Scripts/python.exe -m streamlit …` (activation breaks PATH here) |
+
+## 9. How the app is built
+
+```
+presenter/
+  app.py                 entry point: st.navigation over the sections in showcase/registry.py
+  run.ps1 / run.bat / run.sh, requirements.txt, .streamlit/config.toml
+  showcase/
+    paths.py             repository paths; puts src/ on sys.path for the live demo
+    data.py              run ledger, stage maths, method credits, throughput, Markdown section reader
+    charts.py            Plotly figures (one palette: runs = grey + indigo ramp; parts = fixed categorical order)
+    ui.py                page header, KPI tiles, cards, talking points, document expanders, footer links
+    registry.py          the walkthrough: sections, page order, previous / next
+    deck.py              renders the deck snapshot (single slide, keyboard deck, thumbnails, offline HTML)
+    live.py              the live demo: calls cricket_detector's own extractor, predictor and overlay
+    steps.py             before → after block shared by the three step pages
+    readiness.py         what this machine can show
+  views/                 one file per page
+  deck/                  the deck snapshot (see SOURCE.md); exports/ for PPTX / PDF
+```
+
+To add a page, create `views/<name>.py` that ends with `ui.footer(FILE)`, and add it to `showcase/registry.py`.
+The navigation and the previous / next links pick it up from there.

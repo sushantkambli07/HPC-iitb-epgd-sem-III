@@ -1,0 +1,35 @@
+<section id="setbacks" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">Setbacks</p>
+    <h2 class="title">What did not work as planned</h2>
+  </div>
+  <div class="grid3">
+    <div class="wcard rise" style="--i:1">
+      <h3 class="wcard-title">Same code, 2.04× slower</h3>
+      <p class="wcard-text">The Phase A rerun took 6,596 s, not 3,236 s: on battery, 3.4 GB of RAM free, IDEs open. The same work cost 1.7–1.85× more CPU time.</p>
+    </div>
+    <div class="wcard rise" style="--i:2">
+      <h3 class="wcard-title">Spin moved, not removed</h3>
+      <p class="wcard-text">Serial OpenCV cut 892 s of its pool’s spin, but OpenMP spin rose 804 → 1,711 s. The workers still wait on the serial edge + shape step.</p>
+    </div>
+    <div class="wcard rise" style="--i:3">
+      <h3 class="wcard-title">A 23 s fit took 338 s</h3>
+      <p class="wcard-text">Inside the shared task pool the RandomForest final fit ran 15× slower than alone. It stayed off the critical path, so the run did not wait for it.</p>
+    </div>
+    <div class="wcard rise" style="--i:4">
+      <h3 class="wcard-title">First calibration dropped</h3>
+      <p class="wcard-text">One sigmoid per class moved probabilities by up to 0.45. libsvm’s own pairwise method moves them by at most 0.06, so we rebuilt B1 on it.</p>
+    </div>
+    <div class="wcard rise" style="--i:5">
+      <h3 class="wcard-title">Memory fell less than planned</h3>
+      <p class="wcard-text">Float32 tables were expected to bring the peak to ≈ 6 GB. It fell from 8.7 to 7.3 GB: other copies of the data still dominate.</p>
+    </div>
+    <div class="wcard rise" style="--i:6">
+      <h3 class="wcard-title">Faster is not always cheaper</h3>
+      <p class="wcard-text">C++ extraction uses more CPU per image, 1.27 → 1.45 s, and train.evaluate barely moved, 31.5 → 28.2 s.</p>
+    </div>
+  </div>
+  <p class="foot">Sources: runbook/RESULTS_LOG.md (29–30 Nov), final/PERFORMANCE_REPORT.md · Group 03</p>
+  <div class="pg"></div>
+  <aside>Not everything went to plan, and these are worth saying out loud. First, noise: we reran the Phase A preset and it took twice as long, 6,596 seconds instead of 3,236. Nothing in the code changed; the laptop was on battery with 3.4 GB of RAM free and IDEs open, and the same work cost 1.7 to 1.85 times more CPU time. That is why we now record the machine state before each run. Second, spin moved from OpenCV to OpenMP instead of going away, as on the VTune slide. Third, the random forest’s final fit took 338 seconds inside the shared task pool instead of 23 on its own; it did not hurt because it was not on the critical path, but it shows how much the pool’s workers compete. Fourth, our first calibration for B1 fitted one sigmoid per class, and it moved probabilities by up to 0.45, so we threw it away and rebuilt it on libsvm’s own pairwise method. Fifth, memory fell to 7.3 GB, not the 6 GB we planned. And sixth, faster is not cheaper: the C++ path burns more CPU per image, and some stages, like evaluation, barely improved.</aside>
+</section>

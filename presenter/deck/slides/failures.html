@@ -1,0 +1,20 @@
+<section id="failures" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">All the failures</p>
+    <h2 class="title">What broke, and what we changed</h2>
+  </div>
+  <div class="rise" style="--i:1">
+    <table class="mtable">
+      <tr class="hrow"><th style="width:520px">What broke</th><th style="width:600px">Why</th><th>What we changed</th></tr>
+      <tr><td class="warn">Both full augmented runs died, after 3,406 s and 2,446 s</td><td>Disk full: CSV tables need ≈ 19.3 GB, 1.9 GB was free, and atomic writes need room for two copies</td><td>Binary .npz tables, 18.4 → 8.3 GB; later float32</td></tr>
+      <tr><td class="warn">First C++ run stopped at 0.0 s</td><td>CppBackendError: the library had not been built</td><td>Built cricket_features.dll, as the error says</td></tr>
+      <tr><td class="warn">Second C++ run stopped at 0.2 s</td><td>NameError: dtype, left over from merging the C++ branch</td><td>Fixed the merge; the third run took 7,557 s</td></tr>
+      <tr><td class="warn">Every full-run VTune profile stopped early</td><td>1,000 MB data limit; one main-thread stream fills 908–969 MB of it</td><td>Compare shares, not totals; profile long stages alone, -data-limit=0</td></tr>
+      <tr><td class="warn">All hardware counters read 0</td><td>Memory Integrity (HVCI) blocks the VTune sampling driver</td><td>Software sampling only; HVCI off for one session is runbook 5a.5</td></tr>
+      <tr><td class="warn">A 29-minute run profiled for 59 minutes</td><td>The Python process spun at exit and kept VTune collecting: a 13.3 GB result</td><td>Stopped by hand; documented as the exit spin, runbook 5a.8</td></tr>
+    </table>
+  </div>
+  <p class="foot">Sources: final/RESULTS.md §6, final/PERFORMANCE_REPORT.md §6.4 · Group 03</p>
+  <div class="pg"></div>
+  <aside>Here is everything that broke. The first wall was not compute but storage. Both attempts to run all the augmented images died, after 57 and 41 minutes, with a disk-full error. The CSV text tables for the full set need about 19 GB and the laptop had 1.9 GB free; worse, our atomic writer keeps the old file until the new one is complete, so the second attempt, overwriting an 8.5 GB file, needed room for two copies and failed even earlier. Switching to binary tables fixed that and became one of our biggest speedups. The first two C++ runs failed in under a second: once because the library was not built yet, once because of a NameError left over from a merge. Then the tooling failures: every full-run VTune profile stopped at the default 1,000 MB data limit, all hardware counters read zero because Windows Memory Integrity blocks the sampling driver, and one microarchitecture profile ran for 59 minutes on a 29-minute pipeline because the Python process spun on exit. Each of these is written up in the runbook so the next attempt does not repeat it.</aside>
+</section>

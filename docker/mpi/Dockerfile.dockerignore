@@ -1,0 +1,23 @@
+# Build-context filter for docker/mpi/Dockerfile (Docker reads "<Dockerfile name>.dockerignore" next to it).
+# Keeps the images (2.8 GB), the Windows venv, the Windows DLL and generated outputs out of the image.
+.git
+.venv
+.idea
+.vscode
+.claude
+.pytest_cache
+.ruff_cache
+**/__pycache__
+**/*.egg-info
+data/raw
+data/processed
+data/cache
+data/augmented
+processed_images
+artifacts
+results
+cpp/build
+streamlit_ui
+pin.log
+*.prof
+*.lprof

@@ -5,9 +5,15 @@
 Every switch has a test that the results stay bit-identical (`tests/test_phase_a.py`; 113 tests pass). The presets
 `optimised.yaml`, `augmented_optimised.yaml` and `smoke_optimised.yaml` enable A1–A5 and A7. A6 (`features.overlap_python`)
 is implemented but off until `tools/profiling/extraction_split.py` shows which thread split is faster. The keys are in
-[docs/CONFIGURATION.md](../docs/CONFIGURATION.md). Still to do: the controlled timings without VTune (section 6), A6, and Phase B.
+[docs/CONFIGURATION.md](../docs/CONFIGURATION.md). Still to do: the controlled timings without VTune (section 6) and A6.
 
-**Status (29 Nov 2026): Phase B implemented, not measured yet.** B1–B3 and B5 are new config keys; B4 was ready since
+**Status (30 Nov 2026): Phase B measured once, plus a repeat.** B1–B4 together took the full run under VTune from
+**3,236 s to 1,706 s (−47 %, 1.90×; 8.71× against the Python run)**. The repeat took 1,722 s with the same scores. The quality
+gate passes: every F1 is within ±0.01, and 5,500 of 182,912 tiles change label
+(`20261130-165147-run-all-497ea9`; [RESULTS_LOG.md](RESULTS_LOG.md#2026-11-30-phase-b-on-all-augmented-images-3236--1706-s-within-the-gate)).
+B5 is still to measure.
+
+**Status (29 Nov 2026): Phase B implemented.** B1–B3 and B5 are new config keys; B4 was ready since
 28 Nov. The defaults keep the Sem-1 behaviour. The presets `augmented_phase_b.yaml` and `smoke_phase_b.yaml` add B1–B4
 to Phase A and write to their own folders, so the Phase A outputs stay as the gate's reference. `tests/test_phase_b.py`
 covers every item (127 tests pass). `tools/analysis/quality_gate.py` checks a run against the gate below. B5's package
@@ -152,6 +158,21 @@ Model training would still be about half of the run, then extraction and RFE.
   concurrent schedule as it is (12 training tasks, 1 oneDAL thread each), and
   `-o training.schedule=sequential -o training.cv_n_jobs=1` (folds one after another, each fit on all 12 threads).
 
+**Measured on 30 Nov (under VTune; B1–B4 together, so each item is credited with the stages it acts on):** 1,706 s, 1.90×
+faster than the Phase A run and 8.71× faster than the Python run. The repeat took 1,722 s.
+
+| ID | Estimate | Measured |
+|---|---|---|
+| B1 | final fit 2,002 → ≈ 500 s; model stage ≈ 900–1,200 s | final SVC fit 1,616 → 443 s (3.65×); model stage 1,652 → 891 s (1.85×), now bound by the slowest SVC fold (852 s) |
+| B2 | inference ≈ 300 → 150–200 s | 317 → 152 s (train 2.10×, test 2.00×); margin-rule moves halved |
+| B3 | RFE 693 → ≈ 200–300 s | 695 → 159 s (4.38×) on 50,897 of 146,048 tiles; 181 of 250 features unchanged |
+| B4 | peak memory 10.6 → ≈ 6 GB | feature files halved; file write / read 55 → 19 s; peak 8.7 → 7.3 GB, still in feature selection |
+| Gate | F1 within ±0.01 of Phase A | PASS: CV −0.0008 (SVC) / +0.0011 (RF), hold-out +0.0067, in-sample +0.0078; 5,500 tiles (3.0 %) change label, 98.6 % of them to or from Background |
+
+So the slowest SVC CV fold is now the critical path (half of the run), and B5 is the item for it. Extraction (26 %) comes
+next, with A6. The four items were not run one at a time, so their separate effects on the labels are not known.
+Details: [RESULTS_LOG.md](RESULTS_LOG.md#2026-11-30-phase-b-on-all-augmented-images-3236--1706-s-within-the-gate).
+
 ## 5. Phase C: stretch, and what the report needs
 
 | ID | Change | Why |
@@ -211,6 +232,7 @@ Model training would still be about half of the run, then extraction and RFE.
 | Wed 2 Dec | C4 scaling sweeps; E5 vs E0 (controlled) | E5 full run |
 | Thu 3 – Sat 5 Dec | code freeze, slides, rehearsal ([HPC_TECHNIQUES_PLAN.md, section 6](HPC_TECHNIQUES_PLAN.md#6-schedule-and-priorities)) | |
 
-* **Done ahead of the schedule:** the full Phase A run, on the night of 28–29 Nov (under VTune).
+* **Done ahead of the schedule:** the full Phase A run, on the night of 28–29 Nov, and the full Phase B run on Mon 30 Nov
+  (both under VTune). No smoke or 500-image Phase B run, and no one-item run, has been made yet.
 * **Minimum, never cut:** A1 + A3 + one before/after pair of full unprofiled runs.
 * **If behind, cut in this order:** C1–C3 → B5 → B4 → A7 → A4 → A6 → B3 → A2.
