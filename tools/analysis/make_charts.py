@@ -426,6 +426,25 @@ def c9_amdahl(ch: Charts, runs: dict[str, pd.DataFrame]) -> None:
     ch.save(fig, "C9_amdahl")
 
 
+_LABEL_OFFSETS = [(8, 6, "left"), (8, -13, "left"), (-8, 6, "right"), (-8, -13, "right"),
+                  (8, 18, "left"), (8, -25, "left"), (-8, 18, "right"), (-8, -25, "right")]
+
+
+def _place_label(ax, text: str, x: float, y: float, boxes: list) -> None:
+    """Annotate (x, y) at the first offset whose rendered box overlaps no earlier label."""
+    renderer = ax.figure.canvas.get_renderer()
+    ann = None
+    for dx, dy, ha in _LABEL_OFFSETS:
+        if ann is not None:
+            ann.remove()
+        ann = ax.annotate(text, (x, y), xytext=(dx, dy), textcoords="offset points", ha=ha,
+                          fontsize=7.5, color=TEXT)
+        box = ann.get_window_extent(renderer).expanded(1.02, 1.15)
+        if not any(box.overlaps(b) for b in boxes):
+            break
+    boxes.append(ann.get_window_extent(renderer))
+
+
 def c10_roofline(ch: Charts, roofs_path: Path | None, pcm_dir: Path | None) -> None:
     if not roofs_path or not roofs_path.is_file():
         return ch.skip("C10", "no machine_roofs.json")
@@ -456,6 +475,15 @@ def c10_roofline(ch: Charts, roofs_path: Path | None, pcm_dir: Path | None) -> N
         sc = sc[(~sc["low_confidence"].astype(bool)) & (sc["gflops"] > 0) & (sc["dram_gbs"] > 0)]
         sc = sc.sort_values("wall_s", ascending=False).head(10)
         labelled: list[tuple[float, float]] = []
+        boxes: list = []  # rendered label boxes, for collision avoidance
+        ax.set_xscale("log")
+        ax.set_yscale("log")
+        ax.set_xlim(1e-3, 100)
+        ax.set_ylim(1e-2, pia * 3)
+        from matplotlib.transforms import Bbox
+        for _, r in sc.iterrows():  # every point is an obstacle for every label
+            px, py = ax.transData.transform((r["intensity_flop_per_byte"], r["gflops"]))
+            boxes.append(Bbox([[px - 7, py - 7], [px + 7, py + 7]]))
         for _, r in sc.iterrows():
             g = stage_group(r["stage"])
             x, y = r["intensity_flop_per_byte"], r["gflops"]
@@ -466,9 +494,7 @@ def c10_roofline(ch: Charts, roofs_path: Path | None, pcm_dir: Path | None) -> N
                    for lx, ly in labelled):
                 continue
             labelled.append((x, y))
-            above = len(labelled) % 2 == 1  # alternate above / below so neighbours do not collide
-            ax.annotate(f"{r['stage']}  {y:.2f} GFLOP/s", (x, y), xytext=(8, 6 if above else -13),
-                        textcoords="offset points", fontsize=7.5, color=TEXT)
+            _place_label(ax, f"{r['stage']}  {y:.2f} GFLOP/s", x, y, boxes)
         present = [g for g in GROUPS if g in set(sc["stage"].map(stage_group))]
         ax.legend([plt.Line2D([], [], marker="o", linestyle="", color=GROUP_COLOR[g], markersize=7)
                    for g in present], present, loc="upper left", fontsize=8)
@@ -581,12 +607,21 @@ def c13_c14_scaling(ch: Charts, bench: pd.DataFrame | None, experiment: str, sta
     a1.set_ylim(0, max(e.max() * 1.4, 0.05))
     a1.set_xlabel("threads p")
     a1.set_ylabel("Karp–Flatt serial fraction e(p)")
-    trend = "rising: overhead grows with p" if e[-1] > e[0] * 1.15 else (
-        "flat: a fixed serial part" if e[-1] > e[0] * 0.85 else "falling: cache effect / weak baseline")
-    a1.set_title(f"Karp–Flatt: {trend}")
+    steps_up = np.diff(e) > 0
+    if steps_up.all():
+        trend = "rising: overhead grows with p"
+    elif not steps_up.any():
+        trend = "falling: cache effect / weak baseline"
+    elif abs(e[-1] - e[0]) < 0.15 * e[0] and e.max() < 1.3 * e.min():
+        trend = "flat: a fixed serial part"
+    else:
+        trend = f"not monotonic (peak at p = {int(p[mask][int(np.argmax(e))])})"
+    a1.set_title(f"Karp–Flatt: {trend}", fontsize=11)
     xs = np.linspace(1, max(p.max(), 12) * 1.5, 200)
     a2.plot(xs, xs, color=NEUTRAL, linewidth=1.2)
-    a2.plot(xs, amdahl(xs, s_fit), color=SERIES[2], linewidth=1.5, label=f"Amdahl fit, s = {s_fit:.3f}")
+    same = kap < 1e-4 and abs(sig - s_fit) < 0.01  # USL collapses to Amdahl when kappa = 0
+    a2.plot(xs, amdahl(xs, s_fit), color=SERIES[2], linewidth=1.5,
+            label=f"Amdahl fit, s = {s_fit:.3f}" + (" (same curve as USL: κ = 0)" if same else ""))
     a2.plot(xs, usl(xs, sig, kap), color=SERIES[0], label=f"USL fit, σ = {sig:.3f}, κ = {kap:.4f}")
     a2.scatter(p, S, s=60, color=SERIES[0], edgecolor=SURFACE, linewidth=2, zorder=5, label="measured")
     if kap > 0:
@@ -661,7 +696,14 @@ def c16_noise(ch: Charts, bench: pd.DataFrame | None) -> None:
         df = df[df["warmup"].astype(str).isin(["0", "False", "false"])]
     df["wall_s"] = pd.to_numeric(df["wall_s"], errors="coerce")
     df = df.dropna(subset=["wall_s"])
-    df["key"] = df["experiment"].astype(str) + " " + df["point"].astype(str)
+    def describe(params: str) -> str:  # '{"training.feature_selection.rfe_n_jobs": "4"}' -> 'rfe_n_jobs=4'
+        try:
+            items = json.loads(params).items() if isinstance(params, str) else []
+        except json.JSONDecodeError:
+            items = []
+        return ", ".join(f"{k.split('.')[-1]}={v}" for k, v in items) or "baseline"
+
+    df["key"] = df["experiment"].astype(str) + " · " + df["params"].map(describe)
     groups = [(k, g["wall_s"].to_numpy()) for k, g in df.groupby("key") if len(g) >= 2]
     if not groups:
         return ch.skip("C16", "no configuration with >= 2 repeats")

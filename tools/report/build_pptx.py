@@ -88,7 +88,8 @@ def gather(main_run: str, figures: Path) -> dict:
         if summ.is_file():
             s = json.loads(summ.read_text(encoding="utf-8"))
             facts.setdefault("monitor", {})[name.split("/")[1].upper()] = s
-    for name in ("w3", "w2"):
+    # W2 first: its PCM samples cover the whole run; on W3 PCM kept only the last 25 minutes
+    for name in ("w2", "w3"):
         sc = ROOT / "results" / "profiling" / "pcm" / name / "stage_counters.csv"
         if read_csv(sc) is not None:
             facts.setdefault("pcm", read_csv(sc).set_index("stage"))
@@ -249,7 +250,8 @@ def build(facts: dict, out: Path) -> None:
                 f"Front-end bound {ex.frontend:.0f} % of slots: Python interpreter overhead"
                 if "frontend" in pcm.columns else "",
                 "Far below both roofs → parallelism and less Python work, not memory tricks"]
-    chart_slide(prs, "Bound analysis: roofline", "Measured roofs, stage points from AMD uProf PCM counters",
+    chart_slide(prs, "Bound analysis: roofline",
+                "Measured roofs; stage points from AMD uProf PCM counters on the 326-image run (full coverage)",
                 fig / "C10_roofline.png", [t for t in take if t],
                 "PCM's FLOP counter was checked against a GEMM of known speed (61 vs 61.4 GFLOP/s).")
 
@@ -282,7 +284,9 @@ def build(facts: dict, out: Path) -> None:
         (f"Extraction runs at {pcm.loc['extract.train', 'gflops'] / pi1:.0%} of the 1-thread compute roof "
          f"and {pcm.loc['extract.train', 'dram_gbs'] / beta:.0%} of DRAM bandwidth: overhead, not memory"
          if pcm is not None and "extract.train" in pcm.index and pi1 else pending("roofline points")),
-        "Next: remove the CSV text I/O, then parallelise extraction (process pool) and RFE (threads), re-profile",
+        ("Next, in Amdahl order at this data size: " + ", then ".join(
+            g.sort_values("share", ascending=False).head(3).index) + "; re-profile after each change"
+         if g is not None else "Next: attack the largest stage group first, re-profile after each change"),
         "Honest numbers: medians of repeats, noise shown, results checked bit-for-bit"], size=18, bullet=True)
     notes(s, "Close with the before/after slide if the optimised run is ready (backup C17).")
 

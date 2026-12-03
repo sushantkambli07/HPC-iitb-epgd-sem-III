@@ -823,3 +823,43 @@ Differences from the plan:
 - **First W1 findings** (40 images, indicative): mean 1.36 of 12 logical CPUs busy; extraction at
   2.4 GFLOP/s (≈ 4 % of the 1-thread roof) and 3.3 GB/s DRAM (≈ 10 % of β), 46 % of pipeline slots
   front-end bound; CSV writes at ~25 MB/s while the disk reached 630 MB/s.
+
+### 16.1 Results of the 3 Dec baseline profiling (suite: 17 steps, 262 min)
+
+All numbers from `results/` (git-ignored); charts in `docs/submission/figures/`, deck
+`docs/submission/Group03_HPC_Profiling.pptx` (`tools/report/build_pptx.py --main-run W3`).
+Power plan: Balanced (not changed).
+
+| Measurement | W2 (326 train + 64 test) | W3 (2,282 train + 576 test) |
+|---|---|---|
+| Total wall time | median 9 min (3 repeats, spread 22 %); 12 min under the monitor | **139.5 min** (1 run) |
+| Hold-out weighted F1 | (W2 model) | 0.9710 (SVC-RBF) |
+| Largest stage groups | extraction 34 %, RFE 33 %, CSV text I/O 24 %, CV + fits 5 % | **CV + fits 39 %**, RFE 23 %, extraction 16 %, CSV I/O 13 %, inference 8 % |
+| Amdahl: parallel part f → limit | — | f = 0.86 → 7.1× |
+| Mean logical CPUs busy (of 12) | 1.21 | 1.77 |
+| Peak memory | 3.1 GB | 8.0 GB |
+| CSV write rate vs disk | — | ≤ 39 MB/s while the disk reached 792 MB/s (text formatting, not the disk) |
+
+Growth with data (C15, log–log slope from 40 → 2,282 images): extraction 0.85, CSV I/O 1.01,
+RFE 1.23, model CV + fits 1.71, inference 1.81. The superlinear stages (SVC) become the bottleneck at
+full size, so the optimisation order for 2,282 images differs from the order for 326 images.
+
+Strong scaling of RFE (E3a, W2, median of 2): T(1) = 168.9 s; speed-up 1.80× (2 threads),
+2.90× (4), 3.22× (8), 4.75× (12); efficiency 0.90 → 0.40. Karp–Flatt e(p) = 0.109, 0.127, 0.212,
+0.139 (not monotonic); USL fit σ = 0.157, κ ≈ 0 (Amdahl-like contention, no coherency term).
+
+Roofline (C10, PCM on W2; roofs from Phase A: β_DRAM 38 GB/s, π 63 / 192 GFLOP/s): extraction
+2.5 GFLOP/s (4 % of the 1-thread roof) at 1.3 GB/s DRAM (3 % of β), 43 % of slots front-end bound;
+RFE 0.57 GFLOP/s; CSV writes 0.03–0.05 GFLOP/s; SVC cross-validation 14 GFLOP/s (the only multi-core
+stage, clock 3.3 GHz instead of 4.2 GHz).
+
+Problems met and fixed during the run (all committed):
+
+- `resource_monitor.py` died on `OSError [WinError 1455]` (commit limit) during W2 and left the
+  pipeline running next to the next step; now it skips the sample and never orphans the command.
+  The W2 monitored run was repeated.
+- uProf launch mode profiled the venv launcher (`ntdll.dll` only); the five uProf sessions were
+  re-collected with the base interpreter + `__PYVENV_LAUNCHER__` (phase `DU`). Sessions:
+  `results/profiling/D/uprof_*` (open with *Import Session* for screenshots U1–U8).
+- PCM kept only the last 1,332 samples (25 min) of the 2 h 20 min W3 run; the join reports the
+  coverage (18 %) and the roofline uses the W2 counters. The suite now uses `--interval 8000` for W3.
