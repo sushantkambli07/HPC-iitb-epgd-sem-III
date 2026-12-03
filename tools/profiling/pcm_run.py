@@ -18,6 +18,10 @@ not available, so DRAM traffic comes from the core-side "L2 fills from local DRA
     python tools/profiling/pcm_run.py --name w3_selection --duration 120
 
 Outputs in results/profiling/pcm/<name>/: pcm-timeseries.csv, meta.json, pcm.log
+
+Long runs: on a 2 h 20 min run PCM (uProf 6.0) kept only the last 1,332 samples (25 min) at a
+1,120 ms interval. For runs longer than ~20 min pass a larger interval, e.g. --interval 8000
+(about 1,000 samples over 2 h 20 min), so the whole run is covered.
 """
 
 from __future__ import annotations

@@ -152,7 +152,7 @@ Add-Step "F" "W3 full run (2,282 images) under monitor + PCM" {
     $env:CRICKET_WORKLOAD = "W3"
     $stages = if ($SkipW3Extract) { @("--stages", "train,predict,mark") } else { @() }
     & $Py tools/monitoring/resource_monitor.py --name w3 --interval 2 --out results/profiling/F -- `
-        $Py tools/profiling/pcm_run.py --name w3 --metrics "ipc,fp,cache_fills" -- `
+        $Py tools/profiling/pcm_run.py --name w3 --metrics "ipc,fp,cache_fills" --interval 8000 -- `
         cricket-detector run-all @stages @W3
     $run = Get-ChildItem results\runs -Directory | Sort-Object LastWriteTime | Select-Object -Last 1
     & $Py tools/profiling/pcm_stage_join.py results/profiling/pcm/w3 $run.FullName

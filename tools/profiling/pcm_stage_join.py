@@ -64,10 +64,19 @@ def read_pcm(folder: Path) -> tuple[pd.DataFrame, dict]:
     df = df.loc[:, ~df.columns.str.startswith("Unnamed")]
     step = interval_ms / 1000.0
     # PCM starts sampling a few ms after launch; anchor the last sample to the recorded end
-    # when the counts disagree by more than one interval (startup delays), else to the start.
+    # when the counts disagree by more than one interval, else to the start.
+    # Seen on 3 Dec (uProf 6.0): on a 2 h 20 min run PCM wrote only the LAST 1,332 samples
+    # (25 min). Anchoring to the end keeps those samples on the right stages; the earlier stages
+    # get covered_s = 0. For long runs use a larger --interval in pcm_run.py.
     t0 = meta["start_epoch"]
-    if abs((meta["end_epoch"] - t0) - len(df) * step) > step:
+    span = meta["end_epoch"] - t0
+    meta["coverage"] = min(1.0, len(df) * step / span) if span > 0 else 1.0
+    if abs(span - len(df) * step) > step:
         t0 = meta["end_epoch"] - len(df) * step
+    if meta["coverage"] < 0.9:
+        print(f"WARNING: PCM samples cover only {meta['coverage']:.0%} of the run "
+              f"(the last {len(df) * step / 60:.0f} min of {span / 60:.0f} min); "
+              "stages before that have no counters.", file=sys.stderr)
     df["t0"] = t0 + np.arange(len(df)) * step
     df["t1"] = df["t0"] + step
     meta["interval_s"] = step
@@ -120,7 +129,8 @@ def main() -> int:
                         "backend_cpu", "low_confidence") if c in show.columns]
     md = ["# PCM counters per stage", "",
           f"PCM folder `{args.pcm_dir}`, run `{args.run_dir.name}`, sample interval "
-          f"{meta['interval_s']:.3f} s. System-wide counters; see the caveats in pcm_stage_join.py.", "",
+          f"{meta['interval_s']:.3f} s, samples cover {meta['coverage']:.0%} of the run. "
+          "System-wide counters; see the caveats in pcm_stage_join.py.", "",
           markdown_table(show[cols].round(3))]
     (args.pcm_dir / "stage_counters.md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print(show[cols].round(2).to_string(index=False))
