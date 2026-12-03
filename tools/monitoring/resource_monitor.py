@@ -24,6 +24,7 @@ Outputs in results/monitoring/<name>/: samples.csv, summary.json, timeline.png
 from __future__ import annotations
 
 import argparse
+import atexit
 import csv
 import json
 import shutil
@@ -38,7 +39,7 @@ import psutil
 def _tree(proc: psutil.Process) -> list[psutil.Process]:
     try:
         return [proc, *proc.children(recursive=True)]
-    except psutil.Error:
+    except (psutil.Error, OSError):
         return [proc]
 
 
@@ -73,53 +74,73 @@ def main() -> int:
     root = psutil.Process(child.pid)
     cpu_seen: dict[int, psutil.Process] = {}
     rows = []
+    skipped = 0
+
+    def _stop_orphan() -> None:
+        """If the monitor exits while the command still runs, stop it: never leave an orphan
+        pipeline running next to the next measurement."""
+        if child.poll() is None:
+            for p in reversed(_tree(root)):
+                try:
+                    p.kill()
+                except (psutil.Error, OSError):
+                    pass
+
+    atexit.register(_stop_orphan)
     while child.poll() is None:
         time.sleep(args.interval)
-        procs = _tree(root)
-        proc_cpu = rss = threads = 0.0
-        read_b = write_b = 0
-        for p in procs:
-            try:
-                io = p.io_counters()
-                last = io_prev.get(p.pid, (io.read_bytes, io.write_bytes))
-                read_b += io.read_bytes - last[0]
-                write_b += io.write_bytes - last[1]
-                io_prev[p.pid] = (io.read_bytes, io.write_bytes)
-            except (psutil.Error, AttributeError):
-                pass
-            try:
-                if p.pid not in cpu_seen:
-                    cpu_seen[p.pid] = p
-                    p.cpu_percent(None)  # first call primes the counter
+        try:
+            procs = _tree(root)
+            proc_cpu = rss = threads = 0.0
+            read_b = write_b = 0
+            for p in procs:
+                try:
+                    io = p.io_counters()
+                    last = io_prev.get(p.pid, (io.read_bytes, io.write_bytes))
+                    read_b += io.read_bytes - last[0]
+                    write_b += io.write_bytes - last[1]
+                    io_prev[p.pid] = (io.read_bytes, io.write_bytes)
+                except (psutil.Error, AttributeError):
+                    pass
+                try:
+                    if p.pid not in cpu_seen:
+                        cpu_seen[p.pid] = p
+                        p.cpu_percent(None)  # first call primes the counter
+                        continue
+                    proc_cpu += cpu_seen[p.pid].cpu_percent(None)
+                    mem = p.memory_info()
+                    rss += mem.rss
+                    threads += p.num_threads()
+                except (psutil.Error, OSError):
                     continue
-                proc_cpu += cpu_seen[p.pid].cpu_percent(None)
-                mem = p.memory_info()
-                rss += mem.rss
-                threads += p.num_threads()
-            except psutil.Error:
-                continue
-        per_core = psutil.cpu_percent(percpu=True)
-        now = time.perf_counter()
-        dt = max(now - t_prev, 1e-6)
-        t_prev = now
-        disk1 = psutil.disk_io_counters()
-        disk_r = (disk1.read_bytes - disk0.read_bytes) / dt / 1e6 if disk0 and disk1 else 0.0
-        disk_w = (disk1.write_bytes - disk0.write_bytes) / dt / 1e6 if disk0 and disk1 else 0.0
-        disk0 = disk1
-        rows.append({
-            "t_s": round(now - start, 2),
-            "epoch": round(start_epoch + (now - start), 3),
-            "tree_read_mbs": round(read_b / dt / 1e6, 2),
-            "tree_write_mbs": round(write_b / dt / 1e6, 2),
-            "disk_read_mbs": round(disk_r, 2),
-            "disk_write_mbs": round(disk_w, 2),
-            "processes": len(procs),
-            "threads": int(threads),
-            "tree_cpu_pct": round(proc_cpu, 1),          # 100 = one full core
-            "tree_rss_mb": round(rss / 1024**2, 1),
-            "system_cpu_pct": round(sum(per_core) / len(per_core), 1),
-            **{f"core{i}": v for i, v in enumerate(per_core)},
-        })
+            per_core = psutil.cpu_percent(percpu=True)
+            now = time.perf_counter()
+            dt = max(now - t_prev, 1e-6)
+            t_prev = now
+            disk1 = psutil.disk_io_counters()
+            disk_r = (disk1.read_bytes - disk0.read_bytes) / dt / 1e6 if disk0 and disk1 else 0.0
+            disk_w = (disk1.write_bytes - disk0.write_bytes) / dt / 1e6 if disk0 and disk1 else 0.0
+            disk0 = disk1
+            rows.append({
+                "t_s": round(now - start, 2),
+                "epoch": round(start_epoch + (now - start), 3),
+                "tree_read_mbs": round(read_b / dt / 1e6, 2),
+                "tree_write_mbs": round(write_b / dt / 1e6, 2),
+                "disk_read_mbs": round(disk_r, 2),
+                "disk_write_mbs": round(disk_w, 2),
+                "processes": len(procs),
+                "threads": int(threads),
+                "tree_cpu_pct": round(proc_cpu, 1),          # 100 = one full core
+                "tree_rss_mb": round(rss / 1024**2, 1),
+                "system_cpu_pct": round(sum(per_core) / len(per_core), 1),
+                **{f"core{i}": v for i, v in enumerate(per_core)},
+            })
+        except (psutil.Error, OSError) as exc:
+            # e.g. WinError 1455 (commit limit reached) while the pipeline loads a big CSV:
+            # skip this sample, never let the monitor die and orphan the pipeline
+            skipped += 1
+            if skipped <= 3:
+                print(f"[monitor] sample skipped: {exc}", file=sys.stderr)
     wall = time.perf_counter() - start
 
     with (out_dir / "samples.csv").open("w", newline="") as handle:
@@ -147,6 +168,7 @@ def main() -> int:
         "mean_system_cpu_pct": _mean("system_cpu_pct"),
         "peak_tree_write_mbs": max((r["tree_write_mbs"] for r in rows), default=0),
         "peak_disk_write_mbs": max((r["disk_write_mbs"] for r in rows), default=0),
+        "skipped_samples": skipped,
     }
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(json.dumps(summary, indent=2))
