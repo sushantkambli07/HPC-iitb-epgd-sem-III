@@ -7,6 +7,11 @@ This is the "is the machine actually busy?" tool. It shows:
 * process-tree CPU %    -> includes worker processes (pool / MPI ranks)
 * process-tree RSS      -> memory cost of parallelism and of big CSV loads
 * thread count          -> detects oversubscription (threads >> cores)
+* disk MB/s             -> process-tree and whole-disk read/write rates: is a CSV stage
+                           waiting for the disk, or busy formatting text (USE method)?
+
+Every sample also carries ``epoch`` (wall-clock seconds), so samples can be lined up with the
+stages of ``results/runs/<id>/steps.csv`` (docs/hpc/PROFILING_PLAN.md, charts C4/C5).
 
 Usage (everything after -- is the command to run):
     python tools/monitoring/resource_monitor.py --name e0_extract -- \
@@ -45,7 +50,9 @@ def main() -> int:
     parser.add_argument("--no-plot", action="store_true")
     parser.add_argument("command", nargs=argparse.REMAINDER)
     args = parser.parse_args()
-    command = [a for a in args.command if a != "--"]
+    # strip only the separator in front of the command: a nested command (e.g. pcm_run.py ...
+    # -- cricket-detector ...) keeps its own "--"
+    command = args.command[1:] if args.command[:1] == ["--"] else list(args.command)
     if not command:
         parser.error("pass the command to monitor after --")
     exe = shutil.which(command[0])
@@ -58,6 +65,10 @@ def main() -> int:
     psutil.cpu_percent(percpu=True)  # prime the per-core counters
 
     start = time.perf_counter()
+    start_epoch = time.time()
+    disk0 = psutil.disk_io_counters()
+    io_prev: dict[int, tuple[int, int]] = {}
+    t_prev = start
     child = subprocess.Popen(command)
     root = psutil.Process(child.pid)
     cpu_seen: dict[int, psutil.Process] = {}
@@ -66,7 +77,16 @@ def main() -> int:
         time.sleep(args.interval)
         procs = _tree(root)
         proc_cpu = rss = threads = 0.0
+        read_b = write_b = 0
         for p in procs:
+            try:
+                io = p.io_counters()
+                last = io_prev.get(p.pid, (io.read_bytes, io.write_bytes))
+                read_b += io.read_bytes - last[0]
+                write_b += io.write_bytes - last[1]
+                io_prev[p.pid] = (io.read_bytes, io.write_bytes)
+            except (psutil.Error, AttributeError):
+                pass
             try:
                 if p.pid not in cpu_seen:
                     cpu_seen[p.pid] = p
@@ -79,8 +99,20 @@ def main() -> int:
             except psutil.Error:
                 continue
         per_core = psutil.cpu_percent(percpu=True)
+        now = time.perf_counter()
+        dt = max(now - t_prev, 1e-6)
+        t_prev = now
+        disk1 = psutil.disk_io_counters()
+        disk_r = (disk1.read_bytes - disk0.read_bytes) / dt / 1e6 if disk0 and disk1 else 0.0
+        disk_w = (disk1.write_bytes - disk0.write_bytes) / dt / 1e6 if disk0 and disk1 else 0.0
+        disk0 = disk1
         rows.append({
-            "t_s": round(time.perf_counter() - start, 2),
+            "t_s": round(now - start, 2),
+            "epoch": round(start_epoch + (now - start), 3),
+            "tree_read_mbs": round(read_b / dt / 1e6, 2),
+            "tree_write_mbs": round(write_b / dt / 1e6, 2),
+            "disk_read_mbs": round(disk_r, 2),
+            "disk_write_mbs": round(disk_w, 2),
             "processes": len(procs),
             "threads": int(threads),
             "tree_cpu_pct": round(proc_cpu, 1),          # 100 = one full core
@@ -101,6 +133,7 @@ def main() -> int:
 
     summary = {
         "command": command,
+        "started_epoch": round(start_epoch, 3),
         "exit_code": child.returncode,
         "wall_s": round(wall, 2),
         "samples": len(rows),
@@ -112,6 +145,8 @@ def main() -> int:
         "peak_processes": max((r["processes"] for r in rows), default=0),
         "peak_threads": max((r["threads"] for r in rows), default=0),
         "mean_system_cpu_pct": _mean("system_cpu_pct"),
+        "peak_tree_write_mbs": max((r["tree_write_mbs"] for r in rows), default=0),
+        "peak_disk_write_mbs": max((r["disk_write_mbs"] for r in rows), default=0),
     }
     (out_dir / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
     print(json.dumps(summary, indent=2))
