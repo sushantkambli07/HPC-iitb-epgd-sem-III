@@ -1,0 +1,25 @@
+<section id="techniques" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">All the techniques</p>
+    <h2 class="title">What we applied, mapped to the course</h2>
+  </div>
+  <div class="rise" style="--i:1">
+    <table class="mtable">
+      <tr class="hrow"><th style="width:680px">Technique</th><th style="width:464px">Course idea (week)</th><th style="width:270px">Applied to</th><th>Gain</th></tr>
+      <tr><td>C++/OpenMP descriptors, prefetch threads</td><td>W3–4 OpenMP, loop scheduling</td><td>Extraction</td><td class="hot">5.88×</td></tr>
+      <tr><td>Binary .npz tables, later float32</td><td>W1 I/O-bound; W3 precision</td><td>Feature files</td><td class="hot">39×, then 2.84×</td></tr>
+      <tr><td>RFE trees on all cores; OpenCV serial</td><td>W3 controlling threads</td><td>RFE, extraction</td><td class="hot">5.24×, 1.07×</td></tr>
+      <tr><td>No calibration inside the SVC CV folds</td><td>W3 remove work first</td><td>SVC CV</td><td class="hot">3.20× per fold</td></tr>
+      <tr><td>One task list for all folds and final fits</td><td>W3 tasking, W12 critical path</td><td>Model stage</td><td class="hot">3.15×</td></tr>
+      <tr><td>Chunked inference, parallel overlays</td><td>W1 embarrassingly parallel</td><td>Predict, mark</td><td class="hot">3.24×, 3.70×</td></tr>
+      <tr><td>2 GB libsvm kernel cache</td><td>W1 memory hierarchy</td><td>Final SVC fit</td><td class="hot">1.24×</td></tr>
+      <tr><td>Calibrate from the CV folds (pairwise Platt)</td><td>W3 remove redundant work</td><td>Final SVC fit</td><td class="hot">3.65×</td></tr>
+      <tr><td>Label from probabilities: one kernel pass</td><td>W3 remove redundant work</td><td>Inference</td><td class="hot">2.08×</td></tr>
+      <tr><td>RFE on a sample of background tiles</td><td>W1 problem size vs accuracy</td><td>RFE</td><td class="hot">4.38×</td></tr>
+    </table>
+  </div>
+  <p class="footnote">Gains are stage speedups from single runs under VTune. Also used: profilers (W6), Amdahl and noise (W2, W12), MPI collectives (W9–11, in progress).</p>
+  <p class="foot">Sources: runbook/HPC_TECHNIQUES_PLAN.md, runbook/OPTIMISATION_PLAN_AUGMENTED.md · Group 03</p>
+  <div class="pg"></div>
+  <aside>This is the full list of techniques that made it into the pipeline, each with the course idea behind it. From weeks 3 and 4 on OpenMP: the C++ descriptor library with an OpenMP loop over tiles, explicit control of library thread pools, and tasking, where we flattened all cross-validation folds and final fits into one task list. From week 1: binary storage instead of text, a bigger kernel cache, and embarrassingly parallel chunks for inference and overlays. And from the optimisation checklist, the most important idea of all: remove work before you parallelise it. Three of the biggest gains, no calibration inside the CV folds, calibration from the folds instead, and one kernel pass at prediction, are all about doing less work, not about more cores. Each technique was a separate switch in the configuration, off by default, so the baseline could always be reproduced.</aside>
+</section>

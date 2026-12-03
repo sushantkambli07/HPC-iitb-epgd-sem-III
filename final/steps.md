@@ -3,12 +3,15 @@
 This is the short version. For the full procedure, how to read each metric, what it means for this project's experiments and fixes
 for common errors, see [runbook/05a_vtune.md](../runbook/05a_vtune.md).
 
-**Status (29 Nov 2026):** the small workloads below (`aug_extract25`, `aug_train500`) have not been run yet. Hotspots of the
-**full** augmented run were collected for the Python and the optimised C++/OpenMP pipeline (28 Nov), and for the optimised
-pipeline with Phase A (29 Nov). All three stopped at VTune's default 1,000 MB data limit, so they cover extraction (and RFE for
-the optimised runs) but not the SVC or predict stages. Results:
-[runbook/RESULTS_LOG.md](../runbook/RESULTS_LOG.md#2026-11-28-vtune-hotspots-on-all-augmented-images-python-vs-copenmp) and
-[the Phase A entry](../runbook/RESULTS_LOG.md#2026-11-29-phase-a-on-all-augmented-images-7557--3236-s-same-results).
+**Status (30 Nov 2026):** the small workloads below (`aug_extract25`, `aug_train500`) have not been run yet. Hotspots of the
+**full** augmented run were collected for the Python and the optimised C++/OpenMP pipeline (28 Nov), for the optimised
+pipeline with Phase A (29 Nov), and with Phase B (30 Nov). All of them stopped at VTune's default 1,000 MB data limit, so they
+cover extraction (and RFE for the optimised runs) but not the SVC or predict stages. The C++ runs always stop as training
+starts, however short the earlier stages are, because the limit fills with main-thread data, not with time
+([why](../runbook/05a_vtune.md#the-phase-b-run-of-30-nov-2026)). To see the SVC, add `-data-limit=0` or profile `train` on its own. Results:
+[runbook/RESULTS_LOG.md](../runbook/RESULTS_LOG.md#2026-11-28-vtune-hotspots-on-all-augmented-images-python-vs-copenmp),
+[the Phase A entry](../runbook/RESULTS_LOG.md#2026-11-29-phase-a-on-all-augmented-images-7557--3236-s-same-results) and
+[the Phase B entry](../runbook/RESULTS_LOG.md#2026-11-30-phase-b-on-all-augmented-images-3236--1706-s-within-the-gate).
 The commands follow Intel's docs. After installing, run `vtune -help collect hotspots` once to confirm the options for your version.
 
 ## The steps

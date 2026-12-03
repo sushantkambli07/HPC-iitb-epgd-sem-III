@@ -1,0 +1,31 @@
+# Phase A preset (augmented_optimised.yaml) plus Phase B: faster, results within the quality gate.
+# Outputs go to separate folders, so the Phase A outputs stay as the gate's reference.
+#   cricket-detector run-all -c configs/experiments/augmented_phase_b.yaml --augmented --img all
+# One item at a time, on top of Phase A (the overrides switch the others back off):
+#   B1 only:  -c configs/experiments/augmented_phase_b.yaml -o training.feature_selection.rfe_background_sample=null
+#             -o inference.label_from=predict -o storage.dtype=float64
+# B5 (Intel oneDAL SVC, package scikit-learn-intelex) is not in the preset; try it with
+#   -o training.models.svc.engine=sklearnex
+# and also with  -o training.schedule=sequential -o training.cv_n_jobs=1  (each fit on all threads).
+extends: augmented_optimised.yaml
+
+paths:
+  processed: data/processed/augmented_phase_b
+  artifacts: artifacts/augmented_phase_b
+  results: results/augmented_phase_b
+
+# Phase B of runbook/OPTIMISATION_PLAN_AUGMENTED.md. Unlike Phase A, these change the results a
+# little, so every run must pass the quality gate against the Phase A run before adoption:
+#   python tools/analysis/quality_gate.py --reference <Phase A results folder> --candidate <this folder>
+training:
+  feature_selection:
+    rfe_background_sample: 35000    # B3 (E11): RFE on every object tile + 35,000 of the background tiles
+  models:
+    svc:
+      calibration: cv_folds         # B1 (E9): probabilities from the CV folds; final SVC is one plain fit
+
+inference:
+  label_from: proba                 # B2: raw label = most probable class; one kernel pass instead of two
+
+storage:
+  dtype: float32                    # B4 (E1a): float32 feature tables; half the disk and memory

@@ -1,0 +1,34 @@
+<section id="efficiency" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">Efficiency achieved · Python baseline → Phase B</p>
+    <h2 class="title">Every part of the run is at least 6× faster</h2>
+  </div>
+  <div class="split">
+    <div class="fgrid rise" style="--i:1; width:960px">
+      <div class="fcard"><p class="fnum">84×</p><p class="fname">File I/O</p><p class="ftext">1,637 s → 19 s</p></div>
+      <div class="fcard"><p class="fnum">22.8×</p><p class="fname">RFE selection</p><p class="ftext">3,630 s → 159 s</p></div>
+      <div class="fcard"><p class="fnum">6.54×</p><p class="fname">Extraction</p><p class="ftext">2,898 s → 443 s</p></div>
+      <div class="fcard"><p class="fnum">6.33×</p><p class="fname">Model CV + fits</p><p class="ftext">5,635 s → 891 s</p></div>
+      <div class="fcard"><p class="fnum">6.06×</p><p class="fname">Predict + mark</p><p class="ftext">1,014 s → 168 s</p></div>
+      <div class="fcard hot"><p class="fnum">8.71×</p><p class="fname">Whole run</p><p class="ftext">14,862 → 1,706 s</p></div>
+    </div>
+    <div class="col rise" style="--i:2; flex:1">
+      <p class="ev-sub">Throughput and resources</p>
+      <table class="mtable tight">
+        <tr class="hrow"><th style="width:350px">Measure</th><th class="r" style="width:140px">Python</th><th class="r">Phase B</th></tr>
+        <tr><td>Train extraction, img/s</td><td class="r">1.0</td><td class="r hot">6.5</td></tr>
+        <tr><td>Test extraction, img/s</td><td class="r">1.0</td><td class="r hot">6.3</td></tr>
+        <tr><td>RFE, CPUs busy</td><td class="r">1.0</td><td class="r hot">9.1</td></tr>
+        <tr><td>Model stage, CPUs busy</td><td class="r">4.2</td><td class="r hot">6.2</td></tr>
+        <tr><td>Inference, tiles/s</td><td class="r">190</td><td class="r hot">1,192</td></tr>
+        <tr><td>Overlays, img/s</td><td class="r">11.8</td><td class="r hot">43.4</td></tr>
+        <tr><td>Peak memory, main</td><td class="r">9.9 GB</td><td class="r hot">7.3 GB</td></tr>
+        <tr><td>Train features file</td><td class="r">8.54 GB</td><td class="r hot">1.85 GB</td></tr>
+      </table>
+    </div>
+  </div>
+  <p class="footnote">Stage speedups from final/PERFORMANCE_REPORT.md §3.1 and §3.3: one run each, both under VTune. The 12 threads gave ≈ 6–9 CPUs of useful work, near the 5–7× hardware ceiling for parallel parts; removing work did the rest.</p>
+  <p class="foot">Cricket detector · HPC for AI/ML · Group 03</p>
+  <div class="pg"></div>
+  <aside>This is the efficiency picture part by part, comparing the Python baseline with Phase B. The biggest ratios came from removing work: file input and output is 84 times faster because text became float32 binary, and RFE is 22.8 times faster from parallel trees plus sampling. Extraction, model fitting and prediction are each a little over 6 times faster, which is right at the 5 to 7 times ceiling we expected from a laptop with 2 fast and 8 slow cores, so those gains are mostly parallelism. On the right, the same story as rates: extraction from 1 to about 6.5 images per second, RFE from 1 to 9 busy CPUs, inference from 190 to almost 1,200 tiles per second. And the resource cost went down, not up: peak memory of the main process fell from 9.9 to 7.3 GB, and the training feature file from 8.5 GB of text to 1.85 GB of float32.</aside>
+</section>

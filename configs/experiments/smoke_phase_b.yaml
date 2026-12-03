@@ -1,0 +1,24 @@
+# smoke_optimised.yaml (Phase A) plus Phase B on the smoke subset; separate output folders.
+#   cricket-detector run-all -c configs/experiments/smoke_phase_b.yaml
+extends: smoke_optimised.yaml
+
+paths:
+  processed: data/processed/smoke_phase_b
+  artifacts: artifacts/smoke_phase_b
+  results: results/smoke_phase_b
+
+# Phase B of runbook/OPTIMISATION_PLAN_AUGMENTED.md. Unlike Phase A, these change the results a
+# little, so every run must pass the quality gate against the Phase A run before adoption:
+#   python tools/analysis/quality_gate.py --reference <Phase A results folder> --candidate <this folder>
+training:
+  feature_selection:
+    rfe_background_sample: 2000     # B3 (E11): RFE on every object tile + 2,000 background tiles
+  models:
+    svc:
+      calibration: cv_folds         # B1 (E9): probabilities from the CV folds; final SVC is one plain fit
+
+inference:
+  label_from: proba                 # B2: raw label = most probable class; one kernel pass instead of two
+
+storage:
+  dtype: float32                    # B4 (E1a): float32 feature tables; half the disk and memory

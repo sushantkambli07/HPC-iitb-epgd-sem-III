@@ -1,0 +1,27 @@
+<section id="baseline" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">Baseline · original 326 + 64 images, 21 Nov</p>
+    <h2 class="title">One core of twelve did 90 % of the work</h2>
+  </div>
+  <div class="split">
+    <div class="chart rise" style="--i:1; width:1114px; flex-shrink:0">
+      <div class="chart-head"><p class="lw330">Part of the 1,010 s run</p><p class="f1">Wall time · share of the run</p><p class="bar-cpu">CPU / wall</p></div>
+      <div class="bar-row"><p class="bar-label lw330">Feature extraction</p><div class="bar-track"><div class="bar" style="width:440px"></div><p class="bar-val">403 s · 40 %</p></div><p class="bar-cpu">1.2</p></div>
+      <div class="bar-row"><p class="bar-label lw330">RFE feature selection</p><div class="bar-track"><div class="bar" style="width:282px"></div><p class="bar-val">258 s · 25 %</p></div><p class="bar-cpu">0.96</p></div>
+      <div class="bar-row"><p class="bar-label lw330">CSV text write / read</p><div class="bar-track"><div class="bar" style="width:261px"></div><p class="bar-val">239 s · 24 %</p></div><p class="bar-cpu">0.95</p></div>
+      <div class="bar-row"><p class="bar-label lw330">Model CV + fits</p><div class="bar-track"><div class="bar" style="width:81px"></div><p class="bar-val">74 s · 7 %</p></div><p class="bar-cpu">5 procs</p></div>
+      <div class="bar-row"><p class="bar-label lw330">Predict, evaluate, mark</p><div class="bar-track"><div class="bar" style="width:40px"></div><p class="bar-val">37 s · 4 %</p></div><p class="bar-cpu">1.0</p></div>
+      <p class="footnote">CPU / wall ≈ 1 means one busy core. The CSV writes ran at 13–16 MB/s on a disk that writes ≈ 400 MB/s: the cost was formatting text on one core, not the disk.</p>
+    </div>
+    <div class="ccard rise" style="--i:2">
+      <p class="step-tag">Amdahl: S = 1 / (1 − f)</p>
+      <div class="arow"><p class="anum" style="width:190px">1.66×</p><p class="atext">ceiling if we parallelise extraction only (f = 0.40)</p></div>
+      <div class="arow"><p class="anum" style="width:190px">2.89×</p><p class="atext">extraction and RFE together (f = 0.65)</p></div>
+      <div class="arow"><p class="anum" style="width:190px">6–7×</p><p class="atext">about this, once the CSV I/O is removed first</p></div>
+      <p class="ccard-concl">Remove serial work first, then add cores.</p>
+    </div>
+  </div>
+  <p class="foot">Run 20261121-133522 · source: docs/hpc/BASELINE_RESULTS.md · Group 03</p>
+  <div class="pg"></div>
+  <aside>The first measured baseline, on the original 326 training and 64 test photos, took 1,010 seconds. Three blocks made up 90 % of it: feature extraction, RFE feature selection and the CSV text files. All three ran on one core: their CPU time divided by wall time is about 1, on a machine with 12 hardware threads. The CSV block is interesting: it looks like I/O, but the files were written at 13 to 16 MB/s on a disk that does 400, so the time went into turning 68 million floats into text and back, on one core. Amdahl’s law then told us the order of work. Parallelising extraction alone could never give more than 1.66×; extraction plus RFE, at most 2.89×. Only after removing the serial CSV work does the ceiling rise to about 6 to 7×. So the plan became: remove serial work first, then add cores.</aside>
+</section>

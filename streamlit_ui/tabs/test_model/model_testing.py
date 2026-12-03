@@ -539,10 +539,10 @@ def run_test_model():
     print("EXAMPLE 1: Testing with Ground Truth Labels")
     print("="*70)
 
-    # Resolve project base path and model directory
-    current_file = Path(__file__).resolve()
-    project_base = current_file.parents[4]  # epgd-pml-sem1-project
-    model_dir = project_base / 'group_03' / 'input' / 'model'
+    # Resolve paths relative to the app folder (streamlit_ui/), where the
+    # Model Creation tab saves the models and app.py writes the test features
+    app_dir = Path(__file__).resolve().parents[2]
+    model_dir = app_dir / 'models'
 
     tester = CricketModelTester(
         model_path=str(model_dir / 'best_model.pkl'),
@@ -554,9 +554,9 @@ def run_test_model():
     # Define class names (customize based on your labels)
     class_names = ['Background', 'Ball', 'Bat', 'Stump']
 
-    # Resolve test input CSV and output directory relative to project base
-    test_input_csv = project_base / 'group_03' / 'streamlit_ui' / 'tabs' / 'test_model' / 'output' / 'features_test_input.csv'
-    test_output_dir = project_base / 'group_03' / 'streamlit_ui' / 'tabs' / 'test_model' / 'output'
+    # Test input CSV and output directory, as written by app.py
+    test_output_dir = app_dir / 'tabs' / 'test_model' / 'output'
+    test_input_csv = test_output_dir / 'features_test_input.csv'
 
     # Run test pipeline
     results = tester.test_pipeline(
@@ -573,7 +573,7 @@ def run_test_model():
         from tabs.test_model.object_prediction import run_object_prediction
         run_object_prediction(
             csv_file_path=str(test_output_dir / 'group_03_output.csv'),
-            test_image_dir=str(project_base / 'group_03' / 'streamlit_ui' / 'tabs' / 'test_model' / 'input'),
+            test_image_dir=str(app_dir / 'tabs' / 'test_model' / 'input'),
             output_dir=str(test_output_dir),
         )
     except Exception as e:
@@ -590,10 +590,10 @@ def generate_grid_csv_test():
     import os
     
     # Read the predictions data
-    #change below path to project base path/group_03/streamlit_ui/tabs/test_model/output/predictions.csv
-    project_base = Path(__file__).resolve().parents[4]  # epgd-pml-sem1-project
-    predictions_path = project_base / 'group_03' / 'streamlit_ui' / 'tabs' / 'test_model' / 'output' / 'predictions.csv'
-    output_path = project_base / 'group_03' / 'streamlit_ui' / 'tabs' / 'test_model' / 'output' / 'group_03_output.csv'
+    # Paths relative to the app folder (streamlit_ui/)
+    output_dir = Path(__file__).resolve().parents[2] / 'tabs' / 'test_model' / 'output'
+    predictions_path = output_dir / 'predictions.csv'
+    output_path = output_dir / 'group_03_output.csv'
     
     df_predictions = pd.read_csv(predictions_path)
     

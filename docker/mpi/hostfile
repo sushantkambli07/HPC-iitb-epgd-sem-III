@@ -1,0 +1,4 @@
+# Open MPI host list: one line per container, slots = its CPUs (cpuset in compose.yaml)
+node1 slots=4
+node2 slots=4
+node3 slots=4
