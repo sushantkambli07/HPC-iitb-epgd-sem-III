@@ -100,14 +100,22 @@ Add-Step "C" "memory profile on W1" {
 }
 
 # ---------------------------------------------------------------- Phase D
+# .venv\Scripts\python.exe is only a launcher: it starts the real interpreter as a child and waits,
+# and uProf's launch mode samples the launcher (a session full of ntdll.dll). So uProf launches the
+# base interpreter itself, with the variable the launcher sets, which makes it use the venv.
+$BasePy = (& $Py -c "import sys; print(sys._base_executable)").Trim()
 foreach ($cfg in "assess", "hotspots", "pipeline_util", "data_access", "branch") {
     $c = $cfg
-    Add-Step "D" "uProf $c on W1" {
+    # phase "DU" = only the uProf part of D (re-runnable on its own)
+    $ph = if ($Phases -contains "DU") { "DU" } else { "D" }
+    Add-Step $ph "uProf $c on W1" {
         $env:CRICKET_WORKLOAD = "W1-uprof-$c"
+        $env:__PYVENV_LAUNCHER__ = $Py
         $out = "results\profiling\D\uprof_$c"
         if (Test-Path $out) { Remove-Item -Recurse -Force $out }
-        & $Cli collect --config $c -o $out $Py -m cricket_detector run-all @W1
+        & $Cli collect --config $c -o $out $BasePy -m cricket_detector run-all @W1
         & $Cli report -i $out | Out-Null
+        Remove-Item Env:\__PYVENV_LAUNCHER__ -ErrorAction SilentlyContinue
     }.GetNewClosure()
 }
 Add-Step "D" "PCM counters on W2" {

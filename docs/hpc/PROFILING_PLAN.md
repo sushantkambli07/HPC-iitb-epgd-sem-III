@@ -228,6 +228,11 @@ $W3 = @("-o","paths.annotations=data/raw/augmented_annotations")
 $cli = "C:\Program Files\AMD\AMDuProf\bin\AMDuProfCLI.exe"
 $pcm = "C:\Program Files\AMD\AMDuProf\bin\AMDuProfPcm.exe"
 $py  = ".\.venv\Scripts\python.exe"
+# uProf must launch the REAL interpreter: .venv\Scripts\python.exe is only a launcher that starts
+# the interpreter as a child and waits, so uProf would sample the launcher (only ntdll.dll).
+# The base interpreter uses the venv when __PYVENV_LAUNCHER__ points at the venv's python.exe.
+$basepy = (& $py -c "import sys; print(sys._base_executable)").Trim()
+$env:__PYVENV_LAUNCHER__ = (Resolve-Path $py).Path   # set only in the terminal you run uProf from
 ```
 
 ### Phase A: set-up and machine roofs (W0, ~15 min)
@@ -274,7 +279,7 @@ Open the `.json` at https://www.speedscope.app ("Left Heavy" view) and the `.pro
 
 ```powershell
 foreach ($cfg in "assess","hotspots","pipeline_util","data_access","branch") {
-    & $cli collect --config $cfg -o "results\profiling\D\uprof_$cfg" $py -m cricket_detector run-all $W1
+    & $cli collect --config $cfg -o "results\profiling\D\uprof_$cfg" $basepy -m cricket_detector run-all $W1
     & $cli report  -i "results\profiling\D\uprof_$cfg"           # -> report.csv in the session folder
 }
 # PCM time series of the whole W2 run (system-wide, 1 s samples): GFLOP/s, DRAM fill GB/s, IPC, top-down
@@ -461,7 +466,7 @@ line on every speed-up chart; say "1 run" or "median of 3" in every caption.
 | `cpi` | cycles per instruction | sanity check |
 
 ```powershell
-& $cli collect --config assess -o results\profiling\D\uprof_assess $py -m cricket_detector run-all $W1
+& $cli collect --config assess -o results\profiling\D\uprof_assess $basepy -m cricket_detector run-all $W1
 & $cli report -i results\profiling\D\uprof_assess
 ```
 
@@ -480,7 +485,14 @@ File → Import Session) → choose the session folder, e.g. `results\profiling\
 **Or profile directly from the GUI:**
 
 1. Start *AMD uProf* (Start menu; "Run as administrator" if you also want kernel samples).
-2. **Profile** → *Application Path*: `I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\.venv\Scripts\python.exe`
+2. **Profile** → *Application Path*: the **base** interpreter
+   `C:\Users\jaisw\AppData\Local\Programs\Python\Python313\python.exe`, **not** `.venv\Scripts\python.exe`.
+   The venv's `python.exe` is only a launcher that starts the real interpreter as a child and waits,
+   so uProf would profile a sleeping process (a report full of `ntdll.dll`; checked 3 Dec).
+   To make the base interpreter use the venv, set the environment variable
+   `__PYVENV_LAUNCHER__=I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\.venv\Scripts\python.exe`: in uProf's
+   environment-variable field if your version has one, otherwise start the uProf GUI from a PowerShell
+   where you ran `$env:__PYVENV_LAUNCHER__ = "I:\...\.venv\Scripts\python.exe"` first.
 3. *Arguments*: `-m cricket_detector run-all -o data.train_subset=40 -o data.test_subset=10 -o paths.processed=data/processed/w1 -o paths.artifacts=artifacts/w1 -o paths.results=results/w1`
 4. *Working directory*: `I:\Abhishek\HPC\HPC-iitb-epgd-sem-III`
 5. **Next** → *Predefined Configs* → choose the configuration (table below) → **Start Profile**.
@@ -527,7 +539,7 @@ Facts checked on this laptop on 3 Dec (uProf 6.0.1520):
 Terminal 1, from the repository root, after defining `$W1`, `$cli`, `$py` (§6):
 
 ```powershell
-& $cli collect --config hotspots -o results\profiling\manual\w1_hotspots $py -m cricket_detector run-all $W1
+& $cli collect --config hotspots -o results\profiling\manual\w1_hotspots $basepy -m cricket_detector run-all $W1
 & $cli report -i results\profiling\manual\w1_hotspots
 notepad results\profiling\manual\w1_hotspots\report.csv
 ```
