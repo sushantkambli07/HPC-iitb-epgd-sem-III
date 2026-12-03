@@ -35,6 +35,8 @@ param(
     [switch]$SkipW3Extract         # Phase F: reuse the W3 features and labels in data\processed
 )
 $ErrorActionPreference = "Continue"
+# "powershell -File ... -Phases B,C" passes one string "B,C"; accept both forms.
+$Phases = @($Phases | ForEach-Object { $_ -split "," } | ForEach-Object { $_.Trim().ToUpper() } | Where-Object { $_ })
 $Root = Resolve-Path (Join-Path $PSScriptRoot "..\..")
 Set-Location $Root
 $Py   = Join-Path $Root ".venv\Scripts\python.exe"

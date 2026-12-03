@@ -1,6 +1,7 @@
 # Profiling plan: baseline `cricket-detector` on an AMD Ryzen AI 5 340
 
-**Status:** plan, 3 Dec 2026. **Presentation:** 6 Dec 2026 (7 min talk + 3 min viva, 60 % of the marks).
+**Status:** implemented on branch `feature/baseline-profiling`, 3 Dec 2026 (see §16 for what was built
+and where it differs from this plan). **Presentation:** 6 Dec 2026 (7 min talk + 3 min viva, 60 % of the marks).
 **Report, code and PPT:** due after the presentation (40 %).
 
 This plan says what we will measure on the **baseline** code (`main` branch, no optimisations), with which profiler,
@@ -779,3 +780,34 @@ Keep extra slides (uProf screenshots, methodology, noise) as backup for the viva
 - [ ] Phase G: same profile on the optimised code
 - [ ] PPT (8 slides + backup), rehearsed to 7:00
 - [ ] Report in the guideline structure; code and README for the submission
+
+---
+
+## 16. Implementation status (3 Dec 2026)
+
+Branch `feature/baseline-profiling` (from `main`). Correctness: on W1 the feature CSV is byte-identical
+and the CV scores, hold-out F1 (0.888811), best model and submission grid equal `main`, with the
+status line on and off. 44 tests pass (8 new in `tests/test_profiling_tools.py`).
+
+| Plan item | Where | Note |
+|---|---|---|
+| Step log (§10.2) | `src/cricket_detector/observability.py` | `steps.csv` per run + `results/timings/step_log.csv`; `--workload` flag / `CRICKET_WORKLOAD` |
+| Progress logger (§10.3) | `src/cricket_detector/progress.py`, hooks in extractor, selection, trainer, pipeline | RFE step counter from `RFE(verbose=1)`, CV fold counter from joblib `verbose=1`; both only when the line is shown, so piped/profiled runs are unchanged. `--no-progress`, `CRICKET_FORCE_PROGRESS=1` |
+| Roofs (Phase A) | `tools/analysis/machine_roofs.py` | first result: β L2 189, L3 137, DRAM 36 GB/s (1 thread) / 35 GB/s (6 threads); π 63 / 202 GFLOP/s |
+| PCM per stage (§7.5) | `tools/profiling/pcm_run.py`, `pcm_stage_join.py` | FLOP counter checked: 61–63 GFLOP/s on a GEMM measured at 61.4 GFLOP/s. PCM rounds the interval to a multiple of its base period (1,120 ms with 4 metric groups) |
+| Monitor (C4/C5) | `tools/monitoring/resource_monitor.py` | added `epoch` and disk read/write MB/s columns |
+| Suite (§6) | `tools/profiling/profile_suite.ps1` | phases A–G; every step timed in `results/profiling/suite_log.csv` |
+| Manual uProf (§9.5) | `tools/profiling/uprof_attach_on_stage.ps1` | |
+| Charts (§8) | `tools/analysis/make_charts.py` | C6 (flame graph) and C12 (uProf module view) are screenshots |
+| PPT (§12.2) | `tools/report/build_pptx.py` | numbers read from the measurement files; unmeasured numbers show `[pending: …]` |
+
+Differences from the plan:
+
+- **Sweeps use 2 repeats and no warm-up** (`-SweepRepeats 2`), not 3 + 1: with 3 repeats the sweeps alone
+  would take about 5 hours. The W2 timed baseline keeps 1 warm-up + 3 repeats. E3d and E4 are behind
+  `-WithThreadSweeps` (+3 h).
+- **Power plan:** Windows reported *Balanced* on 3 Dec. Set the power mode to *Best performance*
+  (Settings → System → Power) before the timed runs, or report the numbers as measured on Balanced.
+- **First W1 findings** (40 images, indicative): mean 1.36 of 12 logical CPUs busy; extraction at
+  2.4 GFLOP/s (≈ 4 % of the 1-thread roof) and 3.3 GB/s DRAM (≈ 10 % of β), 46 % of pipeline slots
+  front-end bound; CSV writes at ~25 MB/s while the disk reached 630 MB/s.
