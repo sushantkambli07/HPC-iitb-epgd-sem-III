@@ -17,6 +17,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from cricket_detector import progress
 from cricket_detector.constants import GRID_SIZE, METADATA_COLUMNS, TILES_PER_IMAGE
 from cricket_detector.features.descriptors import N_FEATURES, feature_columns, tile_feature_vector
 from cricket_detector.features.tiling import ImageReadError, iter_tiles, load_rgb, preprocess
@@ -61,6 +62,7 @@ def extract_dataset(
     names: list[str] = []
     start = time.perf_counter()
 
+    progress.update(0, len(image_paths), "images")
     for index, path in enumerate(image_paths, start=1):
         try:
             blocks.append(extract_image_features(path))
@@ -69,6 +71,8 @@ def extract_dataset(
             logger.warning("Skipping image: %s", exc)
             report.failed_images.append(path.name)
             continue
+        finally:
+            progress.update(index, len(image_paths), "images")  # live status line only
         if progress_every and (index % progress_every == 0 or index == len(image_paths)):
             elapsed = time.perf_counter() - start
             logger.info(

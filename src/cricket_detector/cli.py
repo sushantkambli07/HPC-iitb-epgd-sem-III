@@ -14,12 +14,13 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from cricket_detector import __version__
+from cricket_detector import __version__, progress
 from cricket_detector.config import AppConfig, ConfigError, load_config
 from cricket_detector.observability import (
     LOGGER_NAME,
     RunRecorder,
     add_log_file,
+    attach_status_line,
     environment_snapshot,
     setup_logging,
 )
@@ -27,6 +28,7 @@ from cricket_detector.observability import (
 logger = logging.getLogger(LOGGER_NAME)
 
 DEFAULT_CONFIG_ENV = "CRICKET_DETECTOR_CONFIG"
+WORKLOAD_ENV = "CRICKET_WORKLOAD"
 
 
 def _default_config() -> str:
@@ -51,6 +53,10 @@ def build_parser() -> argparse.ArgumentParser:
     common.add_argument("-o", "--override", action="append", default=[], metavar="KEY=VALUE",
                         help="override a config value, e.g. -o training.cv_n_jobs=1 (repeatable)")
     common.add_argument("--log-level", default=None, help="DEBUG, INFO, WARNING, ERROR")
+    common.add_argument("--no-progress", action="store_true",
+                        help="do not show the live status line (also: set CRICKET_NO_PROGRESS=1)")
+    common.add_argument("--workload", default=os.environ.get(WORKLOAD_ENV, ""),
+                        help=f"label written to the step log, e.g. W1/W2/W3 (or ${WORKLOAD_ENV})")
 
     sub = parser.add_subparsers(dest="command", required=True, metavar="<command>")
 
@@ -163,12 +169,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     from cricket_detector.data import preparation
 
     recorder = RunRecorder(args.command, config.runs_dir, config.to_dict(),
-                           enabled=config.runtime.record_runs)
+                           enabled=config.runtime.record_runs, workload=args.workload,
+                           overrides=list(config.overrides),
+                           timings_file=config.paths.root / "results" / "timings" / "step_log.csv")
     if config.runtime.record_runs:
         add_log_file(recorder.run_dir / "run.log")
     logger.info("cricket-detector %s | command=%s | run_id=%s", __version__, args.command,
                 recorder.run_id)
     status, error = "success", None
+    # Live status line (stage, bar, rate, ETA): only in an interactive terminal, never in
+    # pipes or log files, so profiling scripts and benchmarks see unchanged output.
+    status_line = None
+    if not args.no_progress and progress.enabled_for(sys.stderr):
+        status_line = progress.StatusLine(sys.stderr).start()
+        attach_status_line(status_line)
+        progress.activate(status_line)
     try:
         if args.command == "prepare-data":
             with recorder.stage("prepare-data") as st:
@@ -207,6 +222,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         status, error = "failed", f"{type(exc).__name__}: {exc}"
         logger.exception("Command %s failed", args.command)
     finally:
+        if status_line is not None:
+            progress.activate(None)
+            status_line.stop()
         record = recorder.finalize(status, error)
         if record is not None:
             logger.info("Run record: %s", record)

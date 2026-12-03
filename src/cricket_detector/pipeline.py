@@ -22,6 +22,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from cricket_detector import progress
 from cricket_detector.config import AppConfig
 from cricket_detector.constants import LABEL_COLUMN, SPLITS
 from cricket_detector.data import images as image_index
@@ -75,6 +76,7 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
                 images_per_s=round(report.images_per_second, 4),
             )
         with recorder.stage(f"extract.{name}.write", format="csv") as st:
+            progress.watch_file(config.features_file(name))  # status line: growing file size
             path = write_table(table, config.features_file(name))
             st.update(path=str(path), file_mb=round(path.stat().st_size / 1024**2, 1))
         if report.failed_images:
@@ -95,6 +97,7 @@ def run_label(config: AppConfig, recorder: RunRecorder) -> None:
         st["class_counts"] = {int(k): int(v) for k, v in counts.items()}
         logger.info("Label distribution: %s", st["class_counts"])
     with recorder.stage("label.write", format="csv") as st:
+        progress.watch_file(config.labelled_train_file)
         path = write_table(labelled, config.labelled_train_file)
         st["file_mb"] = round(path.stat().st_size / 1024**2, 1)
 
@@ -151,6 +154,7 @@ def run_predict(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
             st.update(tiles=len(table), images=int(table["image"].nunique()),
                       margin_adjusted=result.n_adjusted)
         with recorder.stage(f"predict.{name}.write"):
+            progress.watch_file(config.predictions_file(name))
             write_table(table, config.predictions_file(name))
             write_table(build_grid(table, SPLITS[name]), config.grid_file(name))
         if LABEL_COLUMN in features.columns:
@@ -201,7 +205,9 @@ def run_mark(config: AppConfig, recorder: RunRecorder, splits: Sequence[str] | N
         rows = grid[grid["TrainOrTest"].str.lower() == label.lower()]
         with recorder.stage(f"mark.{name}") as st:
             written = missing = 0
-            for _, row in rows.iterrows():
+            progress.update(0, len(rows), "images")
+            for done, (_, row) in enumerate(rows.iterrows(), start=1):
+                progress.update(done, len(rows), "images")
                 image_path = config.image_dir(name) / row["ImageFileName"]
                 if not image_path.is_file():
                     missing += 1

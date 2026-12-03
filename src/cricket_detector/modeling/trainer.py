@@ -29,6 +29,7 @@ from sklearn.decomposition import PCA
 from sklearn.model_selection import StratifiedKFold, cross_val_score, train_test_split
 from sklearn.preprocessing import RobustScaler
 
+from cricket_detector import progress
 from cricket_detector.config import AppConfig
 from cricket_detector.constants import CLASS_NAMES, LABEL_COLUMN, METADATA_COLUMNS
 from cricket_detector.inference.evaluation import compute_metrics
@@ -106,9 +107,16 @@ def train_model(df: pd.DataFrame, config: AppConfig, recorder: RunRecorder) -> T
     cv_results: dict[str, dict[str, Any]] = {}
     for name, model in models.items():
         with recorder.stage(f"train.cv.{name}", cv_n_jobs=tcfg.cv_n_jobs) as st:
-            scores = cross_val_score(
-                model, X_train, y_train, cv=skf, scoring=tcfg.cv_scoring, n_jobs=tcfg.cv_n_jobs
-            )
+            # joblib's verbose messages only feed the live status line (fold counter); the folds
+            # and scores are unchanged. Without a status line verbose stays 0 (baseline).
+            # verbose=1: joblib reports finished folds; verbose >= 2 would make every worker
+            # process print "[CV] END" lines straight to the console.
+            with progress.joblib_progress(tcfg.cv_folds, "CV folds"):
+                progress.note(f"folds run in parallel (cv_n_jobs={tcfg.cv_n_jobs})")
+                scores = cross_val_score(
+                    model, X_train, y_train, cv=skf, scoring=tcfg.cv_scoring,
+                    n_jobs=tcfg.cv_n_jobs, verbose=1 if progress.is_active() else 0,
+                )
             st.update(cv_mean=float(np.mean(scores)), cv_std=float(np.std(scores)))
         logger.info("%s CV %s: %.4f (+/- %.4f)", name, tcfg.cv_scoring,
                     np.mean(scores), np.std(scores))
