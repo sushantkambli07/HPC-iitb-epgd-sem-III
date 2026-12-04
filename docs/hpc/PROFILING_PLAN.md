@@ -789,7 +789,8 @@ Keep extra slides (uProf screenshots, methodology, noise) as backup for the viva
 - [ ] Phase C: py-spy (W2), cProfile, line_profiler, descriptor benchmark, memory (W1)
 - [ ] Phase D: uProf `assess`, `hotspots`, `pipeline_util`, `data_access`, `branch`; PCM time series
 - [ ] Manual uProf attaches during W3 (§9.5): `extract.train`, `extract.train.write`, `train.selection`, `train.cv.*`
-- [ ] Screenshots U1–U8, speedscope, snakeviz, Task Manager
+- [x] uProf screenshots U1–U7 (4 Dec: `docs/submission/figures/uprof_*.png`; C12 charts from `report.csv`)
+- [ ] U8 (PCM HTML report), speedscope, snakeviz, Task Manager (optional)
 - [ ] Phase E: E3a, E3d, E4, E0-scale sweeps; Karp–Flatt + USL fit
 - [ ] Phase F: W3 full run with step log, monitor and PCM
 - [ ] Charts C1–C17 in `docs/submission/figures/`
