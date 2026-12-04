@@ -8,7 +8,8 @@ its share of the per-tile cost, and the per-image pre-processing cost
 fixes) vs E2 (parallelism) and for the Amdahl estimate.
 
 Usage:
-    python tools/profiling/descriptor_benchmark.py --images 4 --repeats 5
+    python tools/profiling/descriptor_benchmark.py --images 4 --repeats 5               # original photos
+    python tools/profiling/descriptor_benchmark.py --images 4 --repeats 5 --augmented   # augmented images
 Outputs: results/profiles/descriptor_benchmark.csv and .md
 """
 
@@ -35,18 +36,23 @@ def main() -> int:
     parser.add_argument("--config", type=Path, default=Path("configs/default.yaml"))
     parser.add_argument("--images", type=int, default=4)
     parser.add_argument("--repeats", type=int, default=5)
+    pick = parser.add_mutually_exclusive_group()
+    pick.add_argument("--default", dest="dataset", action="store_const", const="default",
+                      help="original photos (data/raw/train)")
+    pick.add_argument("--augmented", dest="dataset", action="store_const", const="augmented",
+                      help="augmented images (data/raw/augmented/train)")
     parser.add_argument("--out", type=Path, default=Path("results/profiles/descriptor_benchmark"))
     args = parser.parse_args()
 
     import pandas as pd
 
-    from cricket_detector.config import load_config
     from cricket_detector.data.annotations import load_annotations
     from cricket_detector.data.images import train_images
+    from cricket_detector.datasets import load_run_config
     from cricket_detector.features.descriptors import DESCRIPTORS
     from cricket_detector.features.tiling import iter_tiles, load_rgb, preprocess
 
-    cfg = load_config(args.config)
+    cfg = load_run_config(args.config, (), args.dataset)
     paths = train_images(cfg.paths.train_images, load_annotations(cfg.paths.annotations),
                          cfg.data.image_extensions, args.images)
 

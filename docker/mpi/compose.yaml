@@ -1,0 +1,70 @@
+# Three MPI "nodes" + one "solo" container for baselines. Guide: runbook/09_mpi_docker_desktop.md.
+# From the repository folder, in PowerShell:
+#   $env:COMPOSE_FILE = "docker/mpi/compose.yaml"
+#   docker compose build          # once, and after every code change
+#   docker compose up -d          # node1, node2, node3 (solo starts only with "docker compose run --rm solo ...")
+# Needs a WSL 2 VM with 12 vCPUs and about 12 GB of memory (%UserProfile%\.wslconfig, guide step 1).
+name: cricket-mpi
+
+x-node: &node
+  image: cricket-mpi:1
+  build:
+    context: ../..
+    dockerfile: docker/mpi/Dockerfile
+  working_dir: /work/repo
+  init: true                   # reaps the processes that mpirun starts over ssh; quick "docker compose down"
+  shm_size: "1gb"              # Open MPI's shared memory; Docker's default /dev/shm is only 64 MB
+  networks: [mpinet]
+
+services:
+  node1:                       # head node: rank 0 runs here and writes every file
+    <<: *node
+    hostname: node1
+    cpuset: "0-3"              # cpuset, not cpus: nproc / OpenMP / joblib then see 4 CPUs, not 12
+    mem_limit: 8g              # rank 0 holds every feature row (about 2.4 GB float32 for the full set)
+    volumes:
+      - raw:/work/repo/data/raw                # read-write: rank 0 rebuilds augmented.csv here
+      - processed:/work/repo/data/processed
+      - artifacts:/work/repo/artifacts
+      - results:/work/repo/results
+
+  node2:
+    <<: *node
+    hostname: node2
+    cpuset: "4-7"
+    mem_limit: 2g
+    volumes:
+      - raw:/work/repo/data/raw:ro
+
+  node3:
+    <<: *node
+    hostname: node3
+    cpuset: "8-11"
+    mem_limit: 2g
+    volumes:
+      - raw:/work/repo/data/raw:ro
+
+  solo:                        # one container with all 12 vCPUs: baselines and the non-MPI stages
+    <<: *node                  # never run it while an MPI job runs: they would share the CPUs
+    hostname: solo
+    profiles: ["solo"]
+    user: mpi
+    command: ["bash"]
+    mem_limit: 11g
+    volumes:
+      - raw:/work/repo/data/raw
+      - processed:/work/repo/data/processed
+      - artifacts:/work/repo/artifacts
+      - results:/work/repo/results
+
+networks:
+  mpinet:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16  # must match btl_tcp_if_include / oob_tcp_if_include in the Dockerfile
+
+volumes:
+  raw:                         # copy of data/raw (guide step 3)
+  processed:                   # feature tables
+  artifacts:                   # model bundles
+  results:                     # predictions, evaluations, run records

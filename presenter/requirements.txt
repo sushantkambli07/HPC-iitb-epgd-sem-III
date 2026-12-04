@@ -1,0 +1,5 @@
+# Presenter app, on top of the project's own environment (requirements.txt / pyproject.toml).
+# Install into the project venv:  .\.venv\Scripts\python.exe -m pip install -r presenter\requirements.txt
+# Checked on 3 Dec 2026: adds new packages only; numpy, pandas and scikit-learn stay as they are.
+streamlit>=1.50
+plotly>=5.20

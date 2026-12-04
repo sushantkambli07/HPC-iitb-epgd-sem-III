@@ -14,8 +14,8 @@ Every sample also carries ``epoch`` (wall-clock seconds), so samples can be line
 stages of ``results/runs/<id>/steps.csv`` (docs/hpc/PROFILING_PLAN.md, charts C4/C5).
 
 Usage (everything after -- is the command to run):
-    python tools/monitoring/resource_monitor.py --name e0_extract -- \
-        cricket-detector extract --split train
+    python tools/monitoring/resource_monitor.py --name aug_train500 -- \
+        cricket-detector train --augmented --img 500
     python tools/monitoring/resource_monitor.py --name hello -- mpiexec -n 4 python tools/mpi/mpi_hello.py
 
 Outputs in results/monitoring/<name>/: samples.csv, summary.json, timeline.png
@@ -27,6 +27,7 @@ import argparse
 import atexit
 import csv
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -70,7 +71,9 @@ def main() -> int:
     disk0 = psutil.disk_io_counters()
     io_prev: dict[int, tuple[int, int]] = {}
     t_prev = start
-    child = subprocess.Popen(command)
+    # A monitored cricket-detector run records profiler=resource-monitor (unless already labelled).
+    env = {**os.environ, "CRICKET_PROFILER": os.environ.get("CRICKET_PROFILER") or "resource-monitor"}
+    child = subprocess.Popen(command, env=env)
     root = psutil.Process(child.pid)
     cpu_seen: dict[int, psutil.Process] = {}
     rows = []

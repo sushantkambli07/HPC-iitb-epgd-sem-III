@@ -1,0 +1,33 @@
+<section id="mpi" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">Distributed memory · in progress</p>
+    <h2 class="title">MPI: the cost of communication, measured</h2>
+  </div>
+  <div class="grid3 rise" style="--i:1">
+    <div class="ktile"><p class="ktile-num">3 nodes</p><p class="ktile-cap">Docker containers on WSL 2, 4 vCPUs each, Open MPI 4.1.4 + mpi4py</p></div>
+    <div class="ktile"><p class="ktile-num">5 collectives</p><p class="ktile-cap">bcast, cyclic split, gather, allreduce and reduce all correct</p></div>
+    <div class="ktile"><p class="ktile-num">Same data</p><p class="ktile-cap">SHA-256 of every image identical in Windows and in Docker</p></div>
+  </div>
+  <div class="split">
+    <div class="col rise" style="--i:2; width:900px; flex-shrink:0">
+      <p class="ev-sub">Ping-pong: one node (shm) vs two nodes (TCP)</p>
+      <table class="mtable tight">
+        <tr class="hrow"><th style="width:160px">Message</th><th class="r" style="width:170px">shm, µs</th><th class="r" style="width:200px">shm, MB/s</th><th class="r" style="width:170px">TCP, µs</th><th class="r">TCP, MB/s</th></tr>
+        <tr><td>8 B</td><td class="r">0.7</td><td class="r">11.8</td><td class="r">7.7</td><td class="r">1.0</td></tr>
+        <tr><td>1 KB</td><td class="r">0.8</td><td class="r">1,271</td><td class="r">7.7</td><td class="r">133</td></tr>
+        <tr><td>64 KB</td><td class="r">8.3</td><td class="r">7,894</td><td class="r">45.8</td><td class="r">1,432</td></tr>
+        <tr><td>1 MB</td><td class="r">92.1</td><td class="r">11,382</td><td class="r">252.3</td><td class="r">4,156</td></tr>
+        <tr><td>16 MB</td><td class="r">2,117</td><td class="r">7,926</td><td class="r">3,643</td><td class="r">4,605</td></tr>
+      </table>
+      <p class="footnote">Across nodes, latency is ≈ 10× higher and 1 MB bandwidth 2.7× lower, inside one PC. Real Wi-Fi will be far slower.</p>
+    </div>
+    <div class="ccard rise" style="--i:3">
+      <p class="step-tag">What we expect next</p>
+      <p class="citem"><span class="em">One laptop, MPI extraction:</span> 443 s → ≈ 250–320 s; whole run ≈ 1,450–1,650 s.</p>
+      <p class="citem"><span class="em">Two laptops over Wi-Fi:</span> a 1.92 GB gather at 50–100 MB/s costs 20–40 s against ≈ 150 s of extraction per node.</p>
+    </div>
+  </div>
+  <p class="foot">Sources: runbook/MPI_PLAN.md, results/system/pingpong_docker_*.txt (2 Dec) · Group 03</p>
+  <div class="pg"></div>
+  <aside>The last technique is still in progress: MPI, the distributed-memory model from weeks 9 to 11. Before splitting the real work across machines, we built a small lab: three Docker containers acting as three nodes, four virtual CPUs each, running Open MPI with mpi4py. A hello-world checks the collectives we will need, broadcast, a cyclic split of the images, gather, allreduce and reduce, and they all return the expected sum. We also hashed every image on Windows and inside Docker to prove both sides see identical data. Then we measured the cost of a message. Between two ranks on one node, MPI uses shared memory: under a microsecond of latency and up to 11 GB/s. Between two containers it goes through TCP: about ten times the latency and less than half the bandwidth, and that is still inside one PC; real Wi-Fi will be much slower. That is why the plan sends only large, rare messages. What we expect: MPI extraction on this laptop should cut extraction from 443 to roughly 250–320 seconds, because the serial Python step then runs in every rank; and across two laptops, gathering 1.92 GB of features should cost 20 to 40 seconds against about 150 seconds of extraction per node.</aside>
+</section>

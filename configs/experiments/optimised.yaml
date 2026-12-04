@@ -1,0 +1,33 @@
+# Every adopted HPC optimisation on the full dataset (runbook/RESULTS_LOG.md).
+# The C++ features match the Python ones to rtol 1e-9, not bit for bit: same model quality,
+# a few tiles may differ from configs/default.yaml. Phase A (runbook/OPTIMISATION_PLAN_AUGMENTED.md)
+# changes nothing in the results.
+#   cricket-detector run-all -c configs/experiments/optimised.yaml
+# Add -o features.cache=true for development re-runs (never for benchmarks).
+extends: ../default.yaml
+
+paths:
+  root: ../..                       # paths are relative to the top-level config's folder
+
+features:
+  backend: cpp                      # C++/OpenMP descriptors v1.1 (build with cpp/build.bat)
+  n_threads: -2                     # all logical CPUs but 2 (left for the prefetch loaders):
+                                    # 6 of 8 on the Ryzen 5 3500U, 10 of 12 on the i7-1355U
+  prefetch: 2                       # E1d: decode + resize the next images in the background
+  storage: npz                      # E1b: binary feature tables
+  opencv_threads: 0                 # A5: OpenCV serial; its pool only spun on the small per-tile calls
+
+training:
+  feature_selection:
+    rfe_n_jobs: -1                  # E3a: RFE forest on all cores; identical selected features
+  schedule: concurrent              # A2: all CV folds + both final fits as one task list
+  models:
+    svc:
+      cv_probability: false         # A1 (E3c): CV folds without libsvm's calibration; same scores
+      final_cache_size: 2000        # A7 (E3b): 2 GB kernel cache for the single final fit
+
+inference:
+  n_jobs: -1                        # A3: chunked inference on all logical CPUs; same predictions
+
+marker:
+  n_jobs: -1                        # A4: one overlay per task; same images

@@ -39,6 +39,9 @@ hpc = [
     "snakeviz>=2.2",       # browser viewer for cProfile output
     "mpi4py>=4.0",         # distributed memory (needs MS-MPI or OpenMPI installed)
 ]
+intel = [
+    "scikit-learn-intelex>=2026.3",  # B5: oneDAL SVC (training.models.svc.engine: sklearnex)
+]
 
 [project.scripts]
 cricket-detector = "cricket_detector.cli:main"

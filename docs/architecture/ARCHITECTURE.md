@@ -102,7 +102,7 @@ flowchart LR
 | Extension | Where | Notes |
 |---|---|---|
 | Parallel extraction backend | `features/extractor.py::extract_dataset` | `extract_image_features(path)` is a pure function, the unit of work for pools and MPI ranks |
-| Storage format | `data/io.py`, `AppConfig.features_file` | CSV today; `.npy`/Parquet planned (E1b) |
+| Storage format | `data/io.py`, `AppConfig.features_file` | `storage.format`: CSV (baseline) or `.npy` + `.meta.npz` (E1b); `storage.dtype`: float64 or float32 (E1a) |
 | Training parallelism | `config.training.*n_jobs*`, `svc.cache_size` | Already configurable, no code change needed |
 | New experiments | `tools/benchmarking/experiments.yaml` | Each entry is a command + overrides + sweeps |
 

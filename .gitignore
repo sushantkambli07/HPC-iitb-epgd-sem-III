@@ -21,12 +21,22 @@ Thumbs.db
 # --- Data (never commit images: copyright + size) ---------------------------
 data/raw/
 data/processed/
+data/cache/
+data/augmented/
 # data/annotations/ and data/manifest.json ARE committed (small, our own labels)
 
 # --- Generated outputs --------------------------------------------------------
 artifacts/
+# results/: only results/mpi_docker/ is committed (plus the README)
 results/*
 !results/README.md
+!results/mpi_docker/
+# feature matrices are 50-260 MB each; GitHub rejects files over 100 MB
+results/mpi_docker/processed/
+results/mpi_docker/runs/
+# final/RESULTS.md and final/run_history.jsonl ARE committed; their temp/backup files are not
+final/*.tmp
+final/*.bak
 *.prof
 *.lprof
 *.joblib
@@ -35,6 +45,10 @@ results/*
 # --- Secrets -------------------------------------------------------------------
 .env
 *.pem
+.conda-env/
+cpp/build/
+
+input/
 
 # zip of the raw profiling outputs (docs/hpc/PROFILING_OUTPUTS.md section 7)
 Group03_profiling_outputs*

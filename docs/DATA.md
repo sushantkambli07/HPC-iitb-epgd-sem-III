@@ -10,6 +10,22 @@
 All images are RGB, 800×600 px. Per image there are 64 tiles, so the training set has 20,864 tiles.
 Background is ≈ 89 % of tiles, which is why the trainer rebalances.
 
+### Augmented dataset (`--augmented`)
+
+| Split | Images | Labels | Location |
+|---|---|---|---|
+| train | 2,282 = 326 × 7 (original, horizontal flip, light, flip + light, colour, flip + colour, noise) | 15,897 object tiles: 1,519 Ball, 6,776 Bat, 7,602 Stump (exactly 7× the originals) | `data/raw/augmented/train/` |
+| test | 576 = 64 × 9 | none | `data/raw/augmented/test/` |
+
+The images are made by `tools/data/augment_dataset.py` (deterministic, one fixed seed per image and variant). The labels are **derived**, not
+hand-made: a horizontal flip mirrors the tile column (`j → 7 − j`), and photometric changes keep every tag. The pipeline rewrites
+`data/raw/augmented/annotations/augmented.csv` from `data/annotations` on every `--augmented` run, so the labels always follow the original
+annotations. `data/raw/augmented` is git-ignored and outside the data freeze (`verify-data` checks only `data/raw/train` and `data/raw/test`).
+Use it with `cricket-detector <command> --augmented --img N|all` ([runbook/03_run_pipeline.md, 3.4](../runbook/03_run_pipeline.md#34-pick-the-dataset-and-size---default---augmented---img)).
+
+Copies of one photo are highly correlated. The hold-out split is per tile, so augmented hold-out F1 is optimistic, and the augmented set is
+mainly a **workload** for profiling and scaling, not a better estimate of accuracy.
+
 ### Provenance
 
 * Images were collected in Sem-1 from ESPNcricinfo, Pexels and a DuckDuckGo image search (see the Sem-1 README).

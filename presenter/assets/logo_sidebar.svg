@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 196 32" width="196" height="32" role="img" aria-label="HPC Capstone">
+  <rect x="0" y="0" width="32" height="32" rx="8" fill="#6172F3"/>
+  <path d="M18.5 5 L9 18 H15 L13 27 L23 13.5 H17 Z" fill="#FFFFFF"/>
+  <text x="42" y="23" font-family="'Segoe UI', Inter, Arial, sans-serif" font-size="20" font-weight="700"
+        letter-spacing="-0.2"><tspan fill="#A3AAFF">HPC</tspan><tspan fill="#EEF1F7"> Capstone</tspan></text>
+</svg>

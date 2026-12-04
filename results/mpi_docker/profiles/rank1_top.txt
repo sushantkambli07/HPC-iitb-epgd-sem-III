@@ -1,0 +1,71 @@
+rank 1 on node2
+
+== top 25 by cumulative time ==
+         18130864 function calls (18071474 primitive calls) in 450.767 seconds
+
+   Ordered by: cumulative time
+   List reduced from 6191 to 25 due to restriction <25>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.002    0.002  450.783  450.783 cli.py:233(main)
+        1    0.002    0.002  439.069  439.069 cli.py:208(_mpi_worker)
+        1    0.035    0.035  439.047  439.047 pipeline.py:116(run_extract_worker)
+        2   15.279    7.640  439.005  219.503 mpi_backend.py:69(extract_dataset_mpi)
+        2    0.247    0.124  423.631  211.815 extractor.py:176(extract_dataset)
+       98    0.174    0.002  374.755    3.824 extractor.py:89(features_from_arrays)
+     6272    1.088    0.000  374.484    0.060 descriptors.py:213(tile_feature_vector)
+    12642    0.284    0.000  122.874    0.010 utils.py:582(fixed_func)
+     6272    1.154    0.000   95.418    0.015 descriptors.py:78(lbp_features)
+     6272    0.090    0.000   87.579    0.014 descriptors.py:67(hog_features)
+     6272   23.713    0.004   87.301    0.014 _hog.py:48(hog)
+     6272   14.198    0.002   77.788    0.012 descriptors.py:91(hsv_color_features)
+    12544   75.719    0.006   77.686    0.006 texture.py:318(local_binary_pattern)
+     6272    2.761    0.000   74.489    0.012 descriptors.py:166(gabor_features)
+   551936   36.459    0.000   61.462    0.000 _hog.py:7(_hog_normalize_block)
+    50176   48.983    0.001   48.983    0.001 {filter2D}
+       98    0.000    0.000   48.494    0.495 extractor.py:163(<lambda>)
+       98    0.016    0.000   48.494    0.495 extractor.py:206(load)
+       98    0.007    0.000   48.478    0.495 extractor.py:134(_load)
+    37632   18.174    0.000   41.256    0.001 _histograms_impl.py:685(histogram)
+       98    0.049    0.000   36.876    0.376 tiling.py:48(preprocess)
+       98    0.033    0.000   36.388    0.371 _warps.py:71(resize)
+  1606000   35.180    0.000   35.180    0.000 {method 'reduce' of 'numpy.ufunc' objects}
+     6272   13.947    0.002   34.827    0.006 colorconv.py:260(rgb2hsv)
+       98    0.034    0.000   32.544    0.332 _interpolation.py:763(zoom)
+
+
+
+== top 25 by own (tottime) ==
+         18130864 function calls (18071474 primitive calls) in 450.767 seconds
+
+   Ordered by: internal time
+   List reduced from 6191 to 25 due to restriction <25>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+    12544   75.719    0.006   77.686    0.006 texture.py:318(local_binary_pattern)
+    50176   48.983    0.001   48.983    0.001 {filter2D}
+   551936   36.459    0.000   61.462    0.000 _hog.py:7(_hog_normalize_block)
+  1606000   35.180    0.000   35.180    0.000 {method 'reduce' of 'numpy.ufunc' objects}
+       98   32.122    0.328   32.122    0.328 {built-in method scipy.ndimage._nd_image.zoom_shift}
+     6272   23.713    0.004   87.301    0.014 _hog.py:48(hog)
+    37632   18.174    0.000   41.256    0.001 _histograms_impl.py:685(histogram)
+        2   15.279    7.640  439.005  219.503 mpi_backend.py:69(extract_dataset_mpi)
+     6272   14.198    0.002   77.788    0.012 descriptors.py:91(hsv_color_features)
+     6272   13.947    0.002   34.827    0.006 colorconv.py:260(rgb2hsv)
+    75264    9.110    0.000   14.536    0.000 _methods.py:148(_var)
+  1129193    8.556    0.000   18.325    0.000 fromnumeric.py:66(_wrapreduction)
+  1116425    6.192    0.000   24.998    0.000 fromnumeric.py:2342(sum)
+     4328    5.410    0.001    5.410    0.001 {method 'read' of '_io.BufferedReader' objects}
+     6272    5.347    0.001   17.029    0.003 descriptors.py:114(edge_density_features)
+      882    4.402    0.005    4.402    0.005 {method 'decode' of 'ImagingDecoder' objects}
+   194432    4.317    0.000    4.767    0.000 _methods.py:73(_count_reduce_items)
+    50176    3.892    0.000    3.892    0.000 {getGaborKernel}
+    37672    3.845    0.000    5.948    0.000 function_base.py:27(linspace)
+    18816    3.675    0.000    3.675    0.000 {method 'partition' of 'numpy.ndarray' objects}
+    75264    3.597    0.000    3.831    0.000 _histograms_impl.py:328(_unsigned_subtract)
+    37632    3.264    0.000   14.616    0.000 _histograms_impl.py:356(_get_bin_edges)
+   119168    2.823    0.000    9.881    0.000 _methods.py:115(_mean)
+     6272    2.761    0.000   74.489    0.012 descriptors.py:166(gabor_features)
+   250961    2.457    0.000    2.457    0.000 {method 'astype' of 'numpy.ndarray' objects}
+
+

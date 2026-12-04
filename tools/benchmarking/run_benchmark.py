@@ -25,7 +25,12 @@ Examples:
     # Run a catalogued experiment from experiments.yaml
     python tools/benchmarking/run_benchmark.py --catalog E3a
 
+    # On the augmented data (dataset flags go inside --command)
+    python tools/benchmarking/run_benchmark.py --experiment E0-aug500 \
+        --command "run-all --augmented --img 500" --repeats 3
+
 Output: results/benchmarks/benchmarks.csv (appended; one row per stage + TOTAL)
+Every measured run is also added to final/run_history.jsonl and final/RESULTS.md.
 """
 
 from __future__ import annotations
@@ -59,10 +64,12 @@ def parse_sweep(spec: str) -> tuple[str, list[str]]:
     return key.strip(), [v.strip() for v in values.split(",") if v.strip()]
 
 
-def runs_dir_for(config: str | None, overrides: list[str]) -> Path:
-    from cricket_detector.config import load_config
+def runs_dir_for(config: str | None, overrides: list[str], command: list[str] | None = None) -> Path:
+    """Runs folder of the command, including --default/--augmented/--img (own output folders)."""
+    from cricket_detector.datasets import dataset_args_from_tokens, load_run_config
 
-    return load_config(config or "configs/default.yaml", overrides).runs_dir
+    dataset, img = dataset_args_from_tokens(command or [])
+    return load_run_config(config or "configs/default.yaml", overrides, dataset, img).runs_dir
 
 
 def run_once(command: list[str], config: str | None, overrides: list[str], env_vars: dict,
@@ -168,7 +175,7 @@ def main() -> int:
             overrides = list(args.override) + [f"{k}={v}" for k, v in params.items()
                                                if not k.startswith("env:")]
             env_vars = {**fixed_env, **{k[4:]: v for k, v in params.items() if k.startswith("env:")}}
-            runs_dir = runs_dir_for(args.config, overrides)
+            runs_dir = runs_dir_for(args.config, overrides, command)
             print(f"[{n}/{len(schedule)}] point={p} {params} repeat={repeat}"
                   f"{' warm-up' if warm else ''}", flush=True)
             outer, code, record_path = run_once(command, args.config, overrides, env_vars, runs_dir)

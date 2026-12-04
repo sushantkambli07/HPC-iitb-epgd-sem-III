@@ -8,17 +8,20 @@ matrix). Peak RSS is the operating-system view (what actually limits you on a
 binary storage) and the cost of N worker processes.
 
 Usage:
-    python tools/profiling/profile_memory.py --name label -- label
-    python tools/profiling/profile_memory.py --name extract20 -- extract --split train -o data.train_subset=20
+    python tools/profiling/profile_memory.py --name aug_extract25 -- extract --augmented --img 25
+    python tools/profiling/profile_memory.py --name aug_label100 -- label --augmented --img 100
 Output: results/profiles/<name>_memory.txt
+The profiled run is labelled ``profiler=tracemalloc`` in its run.json, summary.md and final/RESULTS.md.
 
 Note: tracemalloc slows allocation-heavy code a lot (the CSV parse in `label`
-runs ~10x slower). Use a subset (-o data.train_subset=40) or configs/smoke.yaml.
+runs ~10x slower). Keep to small sizes (--img 25 to 100); `label` needs the
+`extract` of the same dataset and size first.
 """
 
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 import time
 import tracemalloc
@@ -41,6 +44,7 @@ def main() -> int:
     from cricket_detector.cli import main as cli_main
     from cricket_detector.observability import peak_rss_mb
 
+    os.environ.setdefault("CRICKET_PROFILER", "tracemalloc")  # recorded in run.json / RESULTS.md
     tracemalloc.start(args.frames)
     t0 = time.perf_counter()
     code = cli_main(cli_args)

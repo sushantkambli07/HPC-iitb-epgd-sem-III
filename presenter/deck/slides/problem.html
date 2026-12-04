@@ -1,0 +1,46 @@
+<section id="problem" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">The workload · ball, bat and stump detection</p>
+    <h2 class="title">Label every tile of a cricket photo</h2>
+  </div>
+  <div class="flsteps rise" style="--i:1">
+    <div class="flstep brand">
+      <p class="fln">1</p>
+      <p class="flt">Extract</p>
+      <p class="flx">Resize to 800 × 600, cut into 8 × 8 = 64 tiles, compute 3,290 descriptors per tile</p>
+    </div>
+    <x-connector class="flconn" head="end"></x-connector>
+    <div class="flstep">
+      <p class="fln">2</p>
+      <p class="flt">Label</p>
+      <p class="flx">Attach the class of every tile from the annotation grid</p>
+    </div>
+    <x-connector class="flconn" head="end"></x-connector>
+    <div class="flstep brand">
+      <p class="fln">3</p>
+      <p class="flt">Train</p>
+      <p class="flx">SelectKBest → RFE → SMOTE → scale → PCA → 5-fold CV: RandomForest vs RBF SVC</p>
+    </div>
+    <x-connector class="flconn" head="end"></x-connector>
+    <div class="flstep">
+      <p class="fln">4</p>
+      <p class="flt">Predict</p>
+      <p class="flx">Label every tile, apply the 0.45 confidence-margin rule, write the 8 × 8 grid</p>
+    </div>
+    <x-connector class="flconn" head="end"></x-connector>
+    <div class="flstep">
+      <p class="fln">5</p>
+      <p class="flt">Mark</p>
+      <p class="flx">Draw the predicted labels on every test image</p>
+    </div>
+  </div>
+  <div class="tiles4 rise" style="--i:2">
+    <div class="ktile"><p class="ktile-num">2,858</p><p class="ktile-cap">augmented images: 2,282 train + 576 test, from 326 + 64 originals</p></div>
+    <div class="ktile"><p class="ktile-num">182,912</p><p class="ktile-cap">tiles to label in one full run</p></div>
+    <div class="ktile"><p class="ktile-num">3,290</p><p class="ktile-cap">features per tile: HOG, LBP, HSV colour, Gabor, statistics, edge, shape</p></div>
+    <div class="ktile"><p class="ktile-num">4.1 h</p><p class="ktile-cap">for one full run of the Python baseline</p></div>
+  </div>
+  <p class="foot">Cricket detector · HPC for AI/ML · Group 03</p>
+  <div class="pg"></div>
+  <aside>The pipeline is the Semester 1 notebooks turned into one Python package with a single command, run-all, that runs five stages in order. Extract is the expensive part per image: each photo is resized to 800 by 600, cut into 64 tiles, and each tile gets 3,290 hand-crafted features: HOG alone is 3,168 of them, plus LBP, HSV colour, Gabor, statistics, edge and shape. Train does feature selection, class rebalancing, scaling and PCA, then cross-validates a random forest and an RBF SVC and keeps the better one, which is always the SVC. Predict labels every tile and applies a confidence-margin rule of 0.45. To make the HPC problem big enough, we augmented the data with flips and photometric changes: 326 training photos became 2,282 and 64 test photos became 576, so one full run labels 182,912 tiles. The Python version needed 4.1 hours for that.</aside>
+</section>
