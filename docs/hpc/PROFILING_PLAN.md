@@ -790,7 +790,8 @@ Keep extra slides (uProf screenshots, methodology, noise) as backup for the viva
 - [ ] Phase D: uProf `assess`, `hotspots`, `pipeline_util`, `data_access`, `branch`; PCM time series
 - [ ] Manual uProf attaches during W3 (§9.5): `extract.train`, `extract.train.write`, `train.selection`, `train.cv.*`
 - [x] uProf screenshots U1–U7 (4 Dec: `docs/submission/figures/uprof_*.png`; C12 charts from `report.csv`)
-- [ ] U8 (PCM HTML report), speedscope, snakeviz, Task Manager (optional)
+- [x] U8 PCM HTML report (W2 session re-reported: `AMDuProfPcm report` + `hreport`), speedscope (W2), snakeviz (W1)
+- [ ] Task Manager screenshots (skipped; C4 per-core heatmap shows the same)
 - [ ] Phase E: E3a, E3d, E4, E0-scale sweeps; Karp–Flatt + USL fit
 - [ ] Phase F: W3 full run with step log, monitor and PCM
 - [ ] Charts C1–C17 in `docs/submission/figures/`
@@ -876,3 +877,9 @@ slots lost to bad speculation (RFE / random-forest tree building); the native im
 (LBP) and 5.3 (SciPy ndimage). L1D misses stay at or below 4 % and DRAM refills are near zero: the cost
 is interpreter overhead and branches, not memory (agrees with the roofline). GUI screenshots of the
 function views are in `docs/submission/figures/uprof_*.png`.
+
+Other screenshots (4 Dec, `tools/report/screenshot_page.mjs`): the PCM HTML report of the W2 run
+(`uprof_pcm_html_*.png`; made from the saved session without a re-run), snakeviz on the W1 cProfile
+(`profiler_snakeviz_*`) and speedscope on the W2 py-spy profile (`profiler_speedscope_*`). The speedscope
+left-heavy view shows RFE building its forest through `Parallel._get_sequential_output` →
+`BaseDecisionTree._fit`: the trees are fitted one after another, which is the single busy core in C4.

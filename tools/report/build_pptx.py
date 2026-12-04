@@ -326,9 +326,20 @@ def build(facts: dict, out: Path) -> None:
                ("Backup: Karp–Flatt and USL", "C14_karp_flatt_usl.png"),
                ("Backup: run-to-run noise", "C16_noise.png"),
                ("Backup: before / after", "C17_before_after.png")]
-    # GUI screenshots: uprof_<config>_<view>.png -> "AMD uProf GUI — <config>: <view>"
-    backups += [("Backup: AMD uProf GUI — " + p.stem.removeprefix("uprof_").replace("_", " "), p.name)
-                for p in sorted(fig.glob("uprof_*.png"))]
+    # screenshots: uprof_<config>_<view>.png (uProf GUI), uprof_pcm_html_<n>_<view>.png (PCM HTML
+    # report, U8), profiler_<tool>_<run>_<view>.png (snakeviz, speedscope)
+    def shot_title(stem: str) -> str:
+        if stem.startswith("uprof_pcm_html_"):
+            return "AMD uProf PCM report (W2) — " + stem.removeprefix("uprof_pcm_html_")[2:].replace("_", " ")
+        if stem.startswith("uprof_"):
+            return "AMD uProf GUI — " + stem.removeprefix("uprof_").replace("_", " ")
+        tool, run, *rest = stem.removeprefix("profiler_").split("_")
+        source = {"snakeviz": "cProfile", "speedscope": "py-spy"}.get(tool, "")
+        view = " ".join(w for w in rest if not w.isdigit())
+        return f"{tool} ({source}, {run.upper()}) — {view}"
+    shots = [p for p in sorted(fig.glob("uprof_*.png")) if not p.stem.startswith("uprof_pcm_html_")]
+    shots += sorted(fig.glob("uprof_pcm_html_*.png")) + sorted(fig.glob("profiler_*.png"))
+    backups += [("Backup: " + shot_title(p.stem), p.name) for p in shots]
     for heading, name in backups:
         if not (fig / name).is_file():
             continue

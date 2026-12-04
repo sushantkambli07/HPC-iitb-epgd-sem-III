@@ -39,6 +39,7 @@ Run every tool from the **repository root**. Outputs go to `results/` (git-ignor
 | `analysis/` | `make_charts.py` | All charts C1-C17 of the profiling plan | - | `results/charts/`, `docs/submission/figures/` |
 | `analysis/` | `uprof_charts.py` | Chart C12 (IPC, branch, L1D, top-down per library) from the uProf CLI `report.csv` files, no GUI needed | Wk 6 hardware counters | `results/charts/C12_*`, `results/profiling/D/uprof_modules.csv/.md` |
 | `report/` | `build_pptx.py` | Presentation deck from the charts and measured numbers | Guidelines §1 PPT | `docs/submission/Group03_HPC_Profiling.pptx` |
+| `report/` | `screenshot_page.mjs` | Headless-Chrome screenshot of a local page (PCM HTML report, snakeviz, speedscope), optionally clicking first | - | `docs/submission/figures/uprof_pcm_html_*.png`, `profiler_*.png` |
 
 Every `cricket-detector` command also writes a **step log**: `results/runs/<id>/steps.csv` and the
 history `results/timings/step_log.csv` (start/end time, wall, CPU, CPU/wall, memory, items/s per
