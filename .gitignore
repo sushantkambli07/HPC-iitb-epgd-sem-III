@@ -27,8 +27,13 @@ data/augmented/
 
 # --- Generated outputs --------------------------------------------------------
 artifacts/
+# results/: only results/mpi_docker/ is committed (plus the README)
 results/*
 !results/README.md
+!results/mpi_docker/
+# feature matrices are 50-260 MB each; GitHub rejects files over 100 MB
+results/mpi_docker/processed/
+results/mpi_docker/runs/
 # final/RESULTS.md and final/run_history.jsonl ARE committed; their temp/backup files are not
 final/*.tmp
 final/*.bak
