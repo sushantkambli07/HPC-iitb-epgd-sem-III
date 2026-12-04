@@ -1,0 +1,33 @@
+<section id="quality" class="dark" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">Correctness at every step</p>
+    <h2 class="title">Faster, with the same answers</h2>
+  </div>
+  <div class="grid3">
+    <div class="dkcard rise" style="--i:1">
+      <p class="step-tag">Step 1 · C++ features</p>
+      <p class="dk-num">8 tiles</p>
+      <p class="dk-cap">of 182,912 changed label</p>
+      <p class="dk-text">Features match Python to rtol 1e-9. The 8 tiles sat on a decision boundary; the hold-out F1 is identical, 0.9692055182.</p>
+    </div>
+    <div class="dkcard rise" style="--i:2">
+      <p class="step-tag">Phase A · seven switches</p>
+      <p class="dk-num">0 bits</p>
+      <p class="dk-cap">changed in the outputs</p>
+      <p class="dk-text">CV F1 0.9623962443, hold-out 0.9692055182, 19,356 support vectors, the same grid MD5 b20f5450…; a pytest checks each switch.</p>
+    </div>
+    <div class="dkcard rise" style="--i:3">
+      <p class="step-tag">Phase B · quality gate</p>
+      <p class="dk-num">±0.01</p>
+      <p class="dk-cap">every metric inside the gate</p>
+      <p class="dk-text">CV SVC −0.0008, RandomForest +0.0011, in-sample +0.0078. Hold-out F1 0.9692 → 0.9759. 5,500 tiles (3.0 %) change label.</p>
+    </div>
+  </div>
+  <div class="online rise" style="--i:4">
+    <x-icon name="Verified" class="ico"></x-icon>
+    <p class="online-text">Deterministic: the 10 full runs on the original images took from 608 s to 1,733 s, and every one gave F1 0.9014058134. Timings move with the machine; answers do not. 127 pytest tests guard the code paths.</p>
+  </div>
+  <p class="foot">Sources: final/RESULTS.md, tools/analysis/quality_gate.py · Group 03</p>
+  <div class="pg"></div>
+  <aside>Speed means nothing if the answers change, so every step had a correctness check, and we used three different strengths. For the C++ features the check was numerical parity: every feature within a relative 1e-9 of Python. That still moved 8 tiles out of 182,912, all of them ones the model was unsure about, and the hold-out F1 did not change in any digit. For Phase A the bar was much higher: bit-identical. The cross-validation score and the hold-out F1 are identical to ten digits, the same 19,356 support vectors, and the MD5 hash of the output grid file is the same. For Phase B we knew the results would move, because calibration and RFE sampling change the model, so we set a quality gate in advance: every metric within ±0.01. The quality-gate script compared run against run, and it passed; the hold-out F1 actually went up. Underneath all of this, the pipeline is deterministic: ten runs on the original images took anywhere from 608 to 1,733 seconds, and every single one gave the same F1 to ten digits.</aside>
+</section>

@@ -1,0 +1,33 @@
+<section id="hardware" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">The machine</p>
+    <h2 class="title">One 15 W laptop with 2 fast and 8 slow cores</h2>
+  </div>
+  <div class="split">
+    <div class="rise" style="--i:1; width:1000px; flex-shrink:0">
+      <table class="mtable">
+        <tr class="hrow"><th style="width:180px">Part</th><th>This machine (measured 27 Nov, network 2 Dec)</th></tr>
+        <tr><td>CPU</td><td>Intel Core i7-1355U (Raptor Lake-U), 15 W base</td></tr>
+        <tr><td>Cores</td><td>2 P-cores × 2 threads + 8 E-cores: 12 threads</td></tr>
+        <tr><td>Clocks</td><td>P-cores up to 5.0 GHz, E-cores up to 3.7 GHz</td></tr>
+        <tr><td>Cache</td><td>L2 6.5 MB in total, L3 12 MB shared with the GPU</td></tr>
+        <tr><td>Vectors</td><td>AVX2 + FMA: 8 float32 per instruction, no AVX-512</td></tr>
+        <tr><td>Memory</td><td>16 GB DDR4 at 2,667 MT/s, ≈ 42.7 GB/s for all cores</td></tr>
+        <tr><td>GPU</td><td>Intel Iris Xe, integrated, no CUDA</td></tr>
+        <tr><td>Disk</td><td class="warn">512 GB NVMe, only 1.9 GB free on 27 Nov</td></tr>
+        <tr><td>Network</td><td>Wi-Fi 6 only: no Ethernet, no Thunderbolt</td></tr>
+        <tr><td>Software</td><td>Windows 11, Python 3.13.5, scikit-learn 1.9.1</td></tr>
+      </table>
+    </div>
+    <div class="ccard rise" style="--i:2">
+      <p class="step-tag">What it means for the numbers</p>
+      <p class="citem"><span class="em">Parallel ceiling ≈ 5–7×, not 12×.</span> An E-core does about half to two-thirds of a P-core’s work.</p>
+      <p class="citem"><span class="em">Hyper-Threading adds 2 threads, not 2 cores.</span> Use at most 10 compute-heavy workers.</p>
+      <p class="citem"><span class="em">Everything is shared:</span> 15 W, 42.7 GB/s and the L3 serve every worker at once.</p>
+      <p class="citem"><span class="em">Timings move with the machine state:</span> battery and background apps changed one run by 2×.</p>
+    </div>
+  </div>
+  <p class="foot">Source: final/HARDWARE.md · Cricket detector · HPC for AI/ML · Group 03</p>
+  <div class="pg"></div>
+  <aside>Every number in this talk comes from this one laptop, so it is worth a minute. It is a 13th-generation Core i7 U-series chip: only 2 of its 10 cores are fast performance cores, the other 8 are efficiency cores that do roughly half to two-thirds of the work per thread. All of them share a 15 watt power budget, one 12 MB L3 cache and about 42.7 GB/s of memory bandwidth. So a perfectly parallel stage should top out around 5 to 7 times, not 12. There is no CUDA GPU, so GPU techniques from the course were out of scope. Two details mattered later: the disk had only 1.9 GB free when we started the big runs, and the laptop has only Wi-Fi, which matters for MPI across two machines. And because it is a laptop, timings move with the power state: one rerun on battery with apps open took twice as long.</aside>
+</section>

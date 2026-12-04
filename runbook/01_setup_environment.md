@@ -103,11 +103,13 @@ Expected on a machine without MPI (this is fine until the MPI experiments):
 Windows: install **Microsoft MPI v10.1.x** (`msmpisetup.exe`), open a new terminal, then:
 
 ```powershell
+mpiexec -n 4 python tools/mpi/hello_world.py     # first: 4 greetings, then "4 of 4 ranks replied ... -> OK"
 mpiexec -n 4 python tools/mpi/mpi_hello.py
 python tools/system/check_environment.py        # MPI lines should now PASS
 ```
 
-Linux/WSL: `sudo apt install openmpi-bin libopenmpi-dev`, then `mpirun -n 4 python tools/mpi/mpi_hello.py`.
+Linux/WSL: `sudo apt install openmpi-bin libopenmpi-dev`, then `mpirun -n 4 python tools/mpi/hello_world.py` and
+`mpirun -n 4 python tools/mpi/mpi_hello.py`.
 Details and common problems: [tools/mpi/README.md](../tools/mpi/README.md).
 
 ---

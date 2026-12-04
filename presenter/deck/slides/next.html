@@ -1,0 +1,30 @@
+<section id="next" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">Next steps</p>
+    <h2 class="title">Where the remaining 28 minutes go</h2>
+  </div>
+  <div class="split">
+    <div class="chart rise" style="--i:1; width:900px; flex-shrink:0">
+      <div class="chart-head"><p class="lw330">Phase B, 1,706 s</p><p class="f1">Wall time · share of the run</p></div>
+      <div class="bar-row"><p class="bar-label lw330">Model CV + fits</p><div class="bar-track"><div class="bar" style="width:360px"></div><p class="bar-val">891 s · 52.2 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw330">Feature extraction</p><div class="bar-track"><div class="bar" style="width:179px"></div><p class="bar-val">443 s · 26.0 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw330">Predict, evaluate, mark</p><div class="bar-track"><div class="bar" style="width:68px"></div><p class="bar-val">168 s · 9.8 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw330">Feature selection (RFE)</p><div class="bar-track"><div class="bar" style="width:64px"></div><p class="bar-val">159 s · 9.3 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw330">Other</p><div class="bar-track"><div class="bar" style="width:11px"></div><p class="bar-val">26 s · 1.5 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw330">File write / read</p><div class="bar-track"><div class="bar" style="width:8px"></div><p class="bar-val">19 s · 1.1 %</p></div></div>
+      <p class="footnote">852 s of the model stage is one SVC CV fold. Unless that fold gets faster, the run cannot drop below ≈ 891 s: at most 1.9× more.</p>
+    </div>
+    <div class="rcard rise" style="--i:2">
+      <p class="step-tag">Next</p>
+      <div class="ritem"><x-icon name="Lightning" class="rico"></x-icon><p class="rtext">B5: measure oneDAL’s SVC on the real data <span class="soft">(synthetic: 1.8× fit, ≈ 13× predict)</span></p></div>
+      <div class="ritem"><x-icon name="Settings" class="rico"></x-icon><p class="rtext">A6: move edge + shape off the main thread to end the OpenMP spin</p></div>
+      <div class="ritem"><x-icon name="Clock" class="rico"></x-icon><p class="rtext">Repeat every preset without VTune, plugged in, and report medians</p></div>
+      <div class="ritem"><x-icon name="Search" class="rico"></x-icon><p class="rtext">Time each CV fold; remove the extra in-memory copy of the data</p></div>
+      <div class="ritem"><x-icon name="Code" class="rico"></x-icon><p class="rtext">MPI extraction, then strong scaling for P = 1–12</p></div>
+      <div class="ritem"><x-icon name="Chart" class="rico"></x-icon><p class="rtext">Two laptops: measure the Wi-Fi link, then split the CV folds</p></div>
+    </div>
+  </div>
+  <p class="foot">Sources: final/PERFORMANCE_REPORT.md §3, runbook/MPI_PLAN.md · Group 03</p>
+  <div class="pg"></div>
+  <aside>Where do the remaining 28 minutes go? Half of the run is now the model stage, and almost all of that is one SVC cross-validation fold of 852 seconds; the other folds and fits run beside it. So by Amdahl’s law, unless that one fold gets faster, the run cannot go below about 891 seconds, at most 1.9× better than today. That makes the first next step obvious: B5, Intel’s oneDAL SVC, which is installed and was 1.8× faster to fit and about 13× faster to predict on synthetic data, but which we have not yet measured on our data. Second, A6 moves the serial edge and shape step off the main thread, which should end the OpenMP spin in extraction. Third, honest numbers: repeat every preset without the profiler, plugged in, and report medians. Then per-fold timings and one fewer copy of the data in memory. And finally MPI: extraction across ranks, a strong-scaling study from 1 to 12 processes, and two laptops, where the extra machine finally shortens the SVC folds.</aside>
+</section>

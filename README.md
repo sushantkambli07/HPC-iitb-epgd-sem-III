@@ -142,6 +142,7 @@ docs/               architecture, user guide, HPC docs, submission guide
 
 | Topic | Document |
 |---|---|
+| **Presenter app: the whole project as a guided walkthrough, with the deck and a live demo** | [presenter/README.md](presenter/README.md) |
 | **Runbook: rerun, profile and measure, step by step** | [runbook/README.md](runbook/README.md) |
 | Architecture (+ diagram, stage contracts) | [docs/architecture/ARCHITECTURE.md](docs/architecture/ARCHITECTURE.md) |
 | Running the project, troubleshooting | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) |
@@ -155,6 +156,9 @@ docs/               architecture, user guide, HPC docs, submission guide
 | Baseline measurements | [docs/hpc/BASELINE_RESULTS.md](docs/hpc/BASELINE_RESULTS.md) |
 | 2-week project plan | [docs/hpc/PROJECT_PLAN.md](docs/hpc/PROJECT_PLAN.md) |
 | HPC toolkit | [tools/README.md](tools/README.md) |
+| **MPI plan** (distributed memory, Phase D) | [runbook/MPI_PLAN.md](runbook/MPI_PLAN.md) |
+| **MPI across two laptops**, step by step (Wi-Fi works; no Ethernet needed) | [runbook/08_mpi_two_laptops.md](runbook/08_mpi_two_laptops.md) |
+| **MPI on one laptop with Docker Desktop** (containers as nodes; correctness and communication cost, not speed) | [runbook/09_mpi_docker_desktop.md](runbook/09_mpi_docker_desktop.md) |
 | **Submission and evaluation alignment** | [docs/submission/SUBMISSION_GUIDE.md](docs/submission/SUBMISSION_GUIDE.md) |
 
 ## Important cautions

@@ -1,0 +1,33 @@
+<section id="cpp" class="dark" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">Step 1 · feature extraction, 28 Nov</p>
+    <h2 class="title">C++ and OpenMP: 5.9× faster, same features</h2>
+  </div>
+  <div class="split">
+    <div class="codebox rise" style="--i:1">
+      <p class="cl c">// cricket_features.cpp, via ctypes</p>
+      <p class="cl"><span class="k">#pragma omp parallel for</span> \</p>
+      <p class="cl in"><span class="k">schedule(dynamic, 1) num_threads(n)</span></p>
+      <p class="cl"><span class="k">for</span> (int t = 0; t &lt; 64; ++t) { <span class="c">// tiles</span></p>
+      <p class="cl in">hog(); lbp(); hsv_color();</p>
+      <p class="cl in">stats(); gabor(); <span class="c">// 3,276 values</span></p>
+      <p class="cl">}</p>
+      <p class="cl c">// ctypes releases the GIL during the call</p>
+      <p class="cl a">// edge + shape (14 values): Python, serial</p>
+    </div>
+    <div class="finds rise" style="--i:2">
+      <div class="cap-row"><p class="cap-name" style="width:230px">Same numbers</p><p class="cap-text">Copies NumPy’s summation, binning and percentile rules; FMA off. Parity: rtol 1e-9</p></div>
+      <div class="cap-row"><p class="cap-name" style="width:230px">Faster kernels</p><p class="cap-text">Gabor via FFT 22.6 → 2.5 ms per tile; LBP lookup tables 2.8×; nth_element stats 2.9×</p></div>
+      <div class="cap-row"><p class="cap-name" style="width:230px">Overlap</p><p class="cap-text">2 prefetch threads decode and resize ahead; the main thread waited only 17.5 s</p></div>
+    </div>
+  </div>
+  <div class="kgrid rise" style="--i:3">
+    <div class="kcard hi"><p class="kcard-num">5.88×</p><p class="kcard-cap">extraction, 2,898 s → 493 s</p></div>
+    <div class="kcard"><p class="kcard-num">5.9 img/s</p><p class="kcard-cap">train extraction, was 1.0</p></div>
+    <div class="kcard"><p class="kcard-num">1.45 s</p><p class="kcard-cap">CPU per image, was 1.27 s: faster, not cheaper</p></div>
+    <div class="kcard"><p class="kcard-num">8 tiles</p><p class="kcard-cap">of 182,912 change label, all on a boundary</p></div>
+  </div>
+  <p class="foot">Sources: cpp/README.md, runbook/RESULTS_LOG.md (28 Nov) · Group 03</p>
+  <div class="pg"></div>
+  <aside>The first step rewrote the hot descriptors, HOG, LBP, HSV colour, statistics and Gabor, as a C++ library. Python calls it through ctypes, which releases the GIL, and inside the call an OpenMP loop spreads the 64 tiles of an image over 10 threads with a dynamic schedule; VTune later showed the nine workers within 214 to 242 seconds of CPU each, so the load was balanced. We cared a lot about getting the same numbers: the C++ copies NumPy’s pairwise summation, its histogram binning and its percentile rules, and is built with fused multiply-add off, so the features match Python to 1e-9. The kernels were also made cheaper: Gabor through an FFT instead of a 21 by 21 convolution, LBP with lookup tables, and the statistics with nth_element instead of a full sort. Two prefetch threads decode and resize the next images while the current one is computed. Result: extraction 5.9× faster. But note the CPU time per image went up, from 1.27 to 1.45 seconds: faster, not cheaper. And because the features differ in the ninth digit, 8 of 182,912 tiles changed label, every one of them sitting on a decision boundary. Edge and shape stayed in Python, which comes back later as the serial step.</aside>
+</section>

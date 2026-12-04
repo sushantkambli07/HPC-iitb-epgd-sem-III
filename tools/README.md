@@ -19,6 +19,7 @@ Run every tool from the **repository root**. Outputs go to `results/` (git-ignor
 |---|---|---|---|---|
 | `system/` | `collect_system_info.py` | Hardware/software spec table for the report | Guidelines §3 "Hardware Specifications" | `results/system/system_info.{json,md}` |
 | `system/` | `check_environment.py` | Is this machine ready (packages, data freeze, MPI, profilers)? | - | console PASS/WARN/FAIL |
+| `system/` | `hash_files.py` | Are two copies of a folder identical (Windows vs Docker volume, laptop A vs B)? | - | `<sha256>  <path>` per file |
 | `profiling/` | `profile_cprofile.py` | Which **functions** take the time (exact call counts) | Wk 6 instrumentation profilers | `results/profiles/<name>.prof`, top-N txt |
 | `profiling/` | `profile_pyspy.ps1` / `.sh` | Low-overhead **sampling** flame graph, follows worker processes | Wk 6 sampling profilers | `<name>.pyspy.svg` |
 | `profiling/` | `pyspy_summary.py` | py-spy raw profile → table per pipeline step (Python and C++ backends) | Wk 6 sampling profilers | `<name>.pyspy.md` |
@@ -30,9 +31,10 @@ Run every tool from the **repository root**. Outputs go to `results/` (git-ignor
 | `benchmarking/` | `experiments.yaml` | Catalogue E0-E8 (ready vs needs-implementation) | Project plan | - |
 | `analysis/` | `stage_breakdown.py` | Where does time go? before/after per stage | Wk 1 compute/memory/I-O bound | `stage_breakdown.{md,png}` |
 | `analysis/` | `compare_backends.py` | Python vs C++ feature backend: time per stage, newest run of each (`run.bat compare`) | Wk 12 before/after | `results/analysis/backend_comparison.{png,md}` |
+| `analysis/` | `compare_features.py` | Are two feature tables identical? If not: shape, row order or largest difference | parity and MPI gates | console, exit 0 = identical |
 | `analysis/` | `amdahl_calculator.py` | Best possible speedup from the measured serial fraction | Wk 2 Amdahl/Gustafson | console |
 | `analysis/` | `scaling_analysis.py` | Speedup, efficiency, Karp-Flatt, Amdahl fit | Wk 12 scaling | `results/analysis/*.{csv,md,png}` |
-| `mpi/` | `mpi_hello.py` | MPI works? collectives OK? latency/bandwidth | Wk 9-11 MPI, Wk 1 latency vs bandwidth | console |
+| `mpi/` | `hello_world.py`, `mpi_hello.py` | MPI starts on every host and ranks can talk? collectives OK? latency/bandwidth | Wk 9-11 MPI, Wk 1 latency vs bandwidth | console |
 
 ## Typical workflow (maps to the report sections)
 

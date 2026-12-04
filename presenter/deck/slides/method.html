@@ -1,0 +1,39 @@
+<section id="method" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">How we measured</p>
+    <h2 class="title">Every run records itself, every change is checked</h2>
+  </div>
+  <div class="grid3">
+    <div class="card rise" style="--i:1">
+      <div class="ico-chip"><x-icon name="Database" class="ico"></x-icon></div>
+      <h3 class="card-title">Run records</h3>
+      <p class="card-text">Every stage of every command writes wall time, CPU time and peak memory to run.json. Each run adds a line to run_history.jsonl, and RESULTS.md is rebuilt automatically.</p>
+    </div>
+    <div class="card rise" style="--i:2">
+      <div class="ico-chip"><x-icon name="Settings" class="ico"></x-icon></div>
+      <h3 class="card-title">Machine state</h3>
+      <p class="card-text">preflight.py logs power, free RAM, background CPU and open apps. Rules: plugged in, one run at a time, compare medians, never a profiled time as a benchmark.</p>
+    </div>
+    <div class="card rise" style="--i:3">
+      <div class="ico-chip"><x-icon name="Verified" class="ico"></x-icon></div>
+      <h3 class="card-title">Correctness gates</h3>
+      <p class="card-text">C++ vs Python features: parity to rtol 1e-9. Same-result switches: bit-identical outputs, MD5 of the grid. Changed results: F1 within ±0.01. 127 pytest tests.</p>
+    </div>
+  </div>
+  <div class="band rise" style="--i:4">
+    <p class="band-label">Profilers used</p>
+    <div class="chips">
+      <p class="chip">descriptor_benchmark</p>
+      <p class="chip">cProfile</p>
+      <p class="chip">line_profiler</p>
+      <p class="chip">py-spy</p>
+      <p class="chip">tracemalloc</p>
+      <p class="chip">resource monitor</p>
+      <p class="chip">Intel VTune × 4 analyses</p>
+      <p class="chip">gprof / perf (C++)</p>
+    </div>
+  </div>
+  <p class="foot">Cricket detector · HPC for AI/ML · Group 03</p>
+  <div class="pg"></div>
+  <aside>Before changing anything we built the measuring tape. Every cricket-detector command times each of its stages, wall time, CPU time and peak memory, and writes them to a run.json. Each run also adds one line to a history file, and a results page is rebuilt from that history after every run, so no number in this deck was copied by hand. The ratio of CPU time to wall time tells us how many cores a stage kept busy. A preflight script records the machine state before a run, because on a laptop that state can change a timing by 2×. And every change has a correctness check: the new C++ features must match Python to 1e-9, switches that should not change the results must give bit-identical outputs, and changes that do alter the results must keep F1 within ±0.01. The profilers ranged from simple per-descriptor timers through cProfile, line_profiler, py-spy and tracemalloc to Intel VTune, plus gprof and perf for the C++ library on its own.</aside>
+</section>

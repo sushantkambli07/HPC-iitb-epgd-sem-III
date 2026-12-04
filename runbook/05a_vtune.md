@@ -242,8 +242,9 @@ vtune -collect uarch-exploration -result-dir "$VT\ue_aug_opt_extract25" -- $PY -
 The SVC cross-validation and fit and the predict stage are 81 % of the optimised run, and neither full-run result contains them.
 They read the `.npz` features the full run left on disk, so profile them on their own and lift the data limit.
 `-data-limit=0` means no limit. Software sampling samples every 10 ms (fixed; the `sampling-interval` knob is for hardware
-sampling only) and wrote about 1 GB of raw data per 20–30 min during extraction and RFE. `-discard-raw-data` deletes the raw data
-once the result is finalized and keeps only the database the reports read.
+sampling only). The raw data does not grow with time: almost all of it is one stream of the main thread, which grows with
+the Python work that thread does ([why every full run stops at the same point](#the-phase-b-run-of-30-nov-2026)).
+`-discard-raw-data` deletes the raw data once the result is finalized and keeps only the database the reports read.
 
 ```powershell
 vtune -collect hotspots -knob sampling-mode=sw -data-limit=0 -discard-raw-data -result-dir "$VT\hs_aug_cpp_opt_train"   -- $PY -m cricket_detector train   -c configs/experiments/augmented_optimised.yaml --augmented --img all --profiler vtune
@@ -273,6 +274,59 @@ collection after the first 1,251 s again (extract, label, RFE). The exports were
   processes. Only their first 21 s are in the profile.
 
 Stage times and learnings: [RESULTS_LOG.md](RESULTS_LOG.md#2026-11-29-phase-a-on-all-augmented-images-7557--3236-s-same-results) and [final/RESULTS.md](../final/RESULTS.md), section 6.3.
+
+#### The Phase B run of 30 Nov 2026
+
+Run `20261130-165147-run-all-497ea9`, with the preset `configs/experiments/augmented_phase_b.yaml`; result
+`results\profiling\20261130-1649-base\08_vtune\hs_aug_cpp_opt_all`. It took 1,706 s. The data limit stopped the collection
+after 669 s, 27 s into `train.models`: the same stages as the Phase A profile, in half the time. The exports were again made
+from a copy without `data.0`, because the GUI had the result open. The six reports took about 3.7 min, 1.5 min of it for
+`_processes.csv`. Against the Phase A profile:
+
+* RFE's CPU time fell 4.3× (B3), and extraction's did not change. Spin is now 32 % of the CPU time (Phase A: 17 %), and
+  `NtDelayExecution` is the top function (28.9 %): the OpenMP workers waiting for the serial edge and shape step.
+
+**Why every full-run profile stops at the same point.** The limit counts the raw data in `<result>\data.0`. In all five full
+`run-all` profiles of 28–30 Nov, 908–969 MB of it is one file: the user-API collector stream of the main process's main
+thread (`userapicollector-<pid>-…th.0.aux`), probably the Python frame data VTune keeps for stack stitching. The CPU
+samples themselves are 0.2–22 MB. That stream grows with the main thread's work, not with time or CPU:
+
+| Profile | Window (s) | RFE CPU in the window (s) | Main-thread stream (MB) | Stopped |
+|---|---:|---:|---:|---|
+| Python, 28 Nov | 1,827 | – | 969.0 | 1,827 s into `extract.train` (of 2,326 s) |
+| C++/OpenMP, 28 Nov | 1,233 | 5,940 | 934.7 | 8 s into `train.cv.RandomForest` |
+| Phase A, 29 Nov | 1,233 | 5,961 | 908.5 | 20 s into `train.models` |
+| Phase A rerun, 29 Nov | 2,557 | 9,779 | 908.6 | 29 s into `train.models` |
+| Phase B, 30 Nov | 650 | 1,386 | 908.4 | 27 s into `train.models` |
+
+The C++ runs do the same main-thread work before training: the per-tile edge and shape loop over the same 2,858 images.
+So the stream has the same size when training starts, however long the window took. The worker processes that training
+starts then add 5–7 MB each (`*.jit`), which tips the total over 1,000 MB. The Python run's main thread computes every
+descriptor, so it filled the stream during extraction.
+
+**So a full `run-all` profile cannot reach the SVC with the default limit, however short the earlier stages get.** Use
+`-data-limit=0 -discard-raw-data`, or profile `train` and `predict` on their own ([above](#profile-the-stages-the-full-run-missed)).
+This result took 3.2 GB on disk, 2.2 GB of it the database.
+
+Stage times, the quality gate and learnings: [RESULTS_LOG.md](RESULTS_LOG.md#2026-11-30-phase-b-on-all-augmented-images-3236--1706-s-within-the-gate)
+and [final/RESULTS.md](../final/RESULTS.md), sections 6.5 and 6.6.
+
+#### Hardware analyses from the GUI with Memory Integrity on (30 Nov 2026)
+
+The same Phase B command ran three more times from the VTune GUI (project `iitb-hpc`), each under a hardware analysis,
+while Memory Integrity was **on**. As 5a.1 expects, none of them recorded data from the CPU cores' own counters: every
+core metric in the summaries reads 0 (utilisation, CPI, frequency, memory bound).
+
+| GUI result | Analysis | Run | What it delivered |
+|---|---|---|---|
+| `r004hpc` | HPC Performance Characterization | `…174207-run-all-c19f24`, 1,722 s | data limit after 20 s (the sampling driver wrote 1,030 MB in 25 s); summary covers 14 s, all zeros |
+| `r005ue` | Microarchitecture Exploration | `…183028-run-all-670e54`, 1,767 s | 9.4 GB of samples, all zeros; the exit spin of 5a.8 kept the collection going until Stop, 59 min in total, then 12 min of finalisation (13.3 GB) |
+| `r007ps` | Performance Snapshot | `…194354-run-all-e49a36`, 2,078 s | whole run; core metrics zero, but average DRAM bandwidth 18.7 GB/s (system-wide) and GPU 3.1 % busy |
+
+The summaries and the key log lines are in `results\profiling\20261130-1741-vtune-gui\08_vtune\` (its README maps them to the
+GUI results). [final/PERFORMANCE_REPORT.md](../final/PERFORMANCE_REPORT.md) reads them (section 4.4, learnings 6.4).
+**For hardware metrics, use Part B (5a.5) with a small workload and `-data-limit` raised.** With Memory Integrity on, a
+hardware analysis of a full run costs a full run's time and gives nothing.
 
 ## 5a.5 Part B: hardware counters (Memory Integrity off, for this session only)
 
@@ -372,13 +426,14 @@ expected in the E2 / E7 scaling curves after 2 P-cores.
 |---|---|
 | `vtune` is not recognised | `bin64` is not on the PATH in this window. A PATH change lasts only for the window it was made in, so a new window needs it again: run the `$env:PATH = ...` line from 5a.3 |
 | Self-checker: driver-based sampling fails | Memory Integrity is still on (5a.5 step 2), or the sampling driver was not installed: rerun the installer as Administrator (*Modify*) |
+| A hardware analysis (HPC Performance Characterization, Microarchitecture Exploration, Performance Snapshot) finishes, but every CPU metric in the summary is 0 | Memory Integrity was on (check: 5a.1). The driver collects, but no core-counter data reaches the result; only DRAM bandwidth and GPU values appear. Seen with all three on 30 Nov ([details](#hardware-analyses-from-the-gui-with-memory-integrity-on-30-nov-2026)). Use Part B (5a.5) |
 | `OSError: [Errno 28] No space left on device`, or VTune stops with a disk error | The disk is full. The pipeline CSVs (about 3.7 MB per image, twice: features + labelled) and the VTune results add up. Free space (`Get-PSDrive C`), or profile a smaller `--img` |
 | Error that the result folder already exists | VTune does not write into an existing result folder. Use a new `-result-dir` name or delete the old folder |
 | Only `python313.dll` functions, no Python function names | VTune is older than 2026.0 (no Python 3.13 support) |
-| Collection stops early with a data-limit message (`The specified data limit of 1000 MB is reached` in `<result>\log\perfrun-*.log`) while the program runs on | VTune's default `-data-limit` is 1,000 MB. Expected for `train` in Part B (5a.5 step 5). In Part A it cut both full augmented runs on 28 Nov after 21 and 31 min. Add `-data-limit=0` and profile long stages on their own ([the stages the full run missed](#profile-the-stages-the-full-run-missed)) |
+| Collection stops early with a data-limit message (`The specified data limit of 1000 MB is reached` in `<result>\log\perfrun-*.log`) while the program runs on | VTune's default `-data-limit` is 1,000 MB. Expected for `train` in Part B (5a.5 step 5). In Part A it cut all five full augmented runs of 28–30 Nov, after 11 to 43 min, the C++ ones always as training started ([why](#the-phase-b-run-of-30-nov-2026)). Add `-data-limit=0` and profile long stages on their own ([the stages the full run missed](#profile-the-stages-the-full-run-missed)) |
 | `vtune -report` fails at once with `Error: 0x40000006 (Insufficient permissions) -- <result>\sqlite-db` | the VTune GUI has that result open and holds its database. Close the GUI and rerun. To keep the GUI open, copy the result without its `data.0` folder and report on the copy |
 | `vtune: Error: Cannot find application file "-m"` | `$PY` is empty: variables do not carry over to a new PowerShell window, so VTune got `-- -m cricket_detector ...`. Run the session block of 5a.3 again in this window and check that `"PY = $PY"; "VT = $VT"` prints both values. With `$VT` empty, the result folder would land in the drive root (`C:\hs_...`), so delete any such folder |
-| The run log ends with `Results document updated`, but VTune does not finish and `python.exe` keeps one core at 100 % | seen on 27 Nov with software sampling: after the pipeline finished, the target process stayed busy in native exit code, with the interpreter already gone and no new VTune data written. The pipeline's data is complete. From a second window run `vtune -r <result-dir> -command stop`, and if `python.exe` still does not exit, `Stop-Process -Id <pid>`. Then let VTune finalize. The exit spin appears as native time at the end of the timeline; leave it out when you read the hotspots |
+| The run log ends with `Results document updated`, but VTune does not finish and `python.exe` keeps one core at 100 % | seen on 27 Nov with software sampling, and on 30 Nov under Microarchitecture Exploration (29.5 min past the run's end, 9.4 GB of samples, until Stop): after the pipeline finished, the target process stayed busy in native exit code, with the interpreter already gone and no new VTune data written. The pipeline's data is complete. From a second window run `vtune -r <result-dir> -command stop`, and if `python.exe` still does not exit, `Stop-Process -Id <pid>`. Then let VTune finalize. The exit spin appears as native time at the end of the timeline; leave it out when you read the hotspots |
 | `C++ feature library not found` on the optimised preset | the DLL is not built yet: run `.\cpp\build.bat`, then `& $PY cpp\tests\test_parity.py --images 2` ([Optimised pipeline](#optimised-pipeline-copenmp-on-all-augmented-images)). A warning that the library is older than 1.1.0 means rebuild it the same way |
 | `FileNotFoundError ... augmented_500\train_labeled.csv` on `aug_train500` | run `cricket-detector run-all --augmented --img 500` once without VTune first (5a.3) |
 | The VTune run shows `profiler: none` in `final/RESULTS.md` | `--profiler vtune` was left off the command. Rerun with it, or ignore that row |

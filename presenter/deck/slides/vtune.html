@@ -1,0 +1,40 @@
+<section id="vtune" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">Intel VTune · hotspots and threads</p>
+    <h2 class="title">Spin moved; it did not disappear</h2>
+  </div>
+  <div class="split">
+    <div class="chart rise" style="--i:1; width:880px; flex-shrink:0">
+      <div class="legend">
+        <div class="lg"><div class="sw eff"></div><p class="lg-text">Useful CPU time</p></div>
+        <div class="lg"><div class="sw spin"></div><p class="lg-text">Spin-waiting CPU time</p></div>
+      </div>
+      <div class="srow">
+        <p class="slabel">Python baseline <span class="soft">· first 1,827 s · 1.2 CPUs busy</span></p>
+        <div class="strack"><div class="seg eff" style="width:99px"></div><div class="seg spin" style="width:23px"></div><p class="sval">412 s spin · 19 %</p></div>
+      </div>
+      <div class="srow">
+        <p class="slabel">C++/OpenMP <span class="soft">· first 1,233 s · 8.2 CPUs busy</span></p>
+        <div class="strack"><div class="seg eff" style="width:481px"></div><div class="seg spin" style="width:99px"></div><p class="sval">1,739 s spin · 17 %</p></div>
+      </div>
+      <div class="srow">
+        <p class="slabel">Phase A <span class="soft">· first 1,233 s · 8.1 CPUs busy</span></p>
+        <div class="strack"><div class="seg eff" style="width:478px"></div><div class="seg spin" style="width:100px"></div><p class="sval">1,753 s spin · 17 %</p></div>
+      </div>
+      <div class="srow">
+        <p class="slabel">Phase B <span class="soft">· first 650 s · 8.4 CPUs busy</span></p>
+        <div class="strack"><div class="seg eff" style="width:217px"></div><div class="seg spin" style="width:102px"></div><p class="sval">1,791 s spin · 32 %</p></div>
+      </div>
+      <p class="footnote">Bar length: CPU seconds in the profiled window (10,218 s = 580 px). The 1,000 MB data limit ended each profile at a different point, so compare shares, not totals.</p>
+    </div>
+    <div class="finds rise" style="--i:2">
+      <div class="cap-row"><p class="cap-name" style="width:180px">Balanced</p><p class="cap-text">The 9 OpenMP workers used 214–242 s of CPU each: dynamic scheduling spread the tiles evenly</p></div>
+      <div class="cap-row"><p class="cap-name" style="width:180px">Waiting</p><p class="cap-text">They spin 59 % of their time, waiting for the serial edge + shape step in Python</p></div>
+      <div class="cap-row"><p class="cap-name" style="width:180px">Moved</p><p class="cap-text">Serial OpenCV (A5) removed 892 s of its pool’s spin, but OpenMP spin rose 804 → 1,711 s</p></div>
+      <div class="cap-row"><p class="cap-name" style="width:180px">Phase B</p><p class="cap-text">NtDelayExecution, workers asleep in a wait, is the top hotspot at 28.9 %</p></div>
+    </div>
+  </div>
+  <p class="foot">Source: final/PERFORMANCE_REPORT.md §4, runbook/05a_vtune.md · Group 03</p>
+  <div class="pg"></div>
+  <aside>VTune showed us how the cores were spending their time. The blue part of each bar is useful CPU time, the amber part is threads spinning while they wait for work. Python used about one core, 1.2 CPUs, and even then 19 % of its CPU time was spin, from OpenCV’s idle pool. After the C++ change the machine is genuinely busy, 8.2 CPUs, and the nine OpenMP workers each used between 214 and 242 seconds of CPU, so the dynamic schedule balanced the tiles well. But the workers spin 59 % of their time: after each image they wait for the edge and shape features, which still run serially in Python. In Phase A we made OpenCV serial, which removed almost 900 seconds of its spin, but OpenMP’s own spin roughly doubled, because the same waiting simply moved from one thread pool to the other. In Phase B the other stages got so much faster that this fixed spin became 32 % of the CPU time, and the top hotspot is now a Windows sleep call. The lesson: spin is a symptom of a serial step, and the fix is to remove that serial step, which is our switch A6, not to tune the pool. One caution: each profile stopped at VTune’s 1,000 MB data limit at a different point, so compare the shares, not the totals.</aside>
+</section>

@@ -1,0 +1,27 @@
+<section id="profiling" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">Profiling the Python baseline</p>
+    <h2 class="title">The time was inside libraries, not our loops</h2>
+  </div>
+  <div class="split">
+    <div class="chart rise" style="--i:1; width:938px; flex-shrink:0">
+      <div class="chart-head"><p class="lw380">Python descriptors, per image</p><p class="f1">Time · share</p></div>
+      <div class="bar-row"><p class="bar-label lw380">LBP, 2 scales</p><div class="bar-track"><div class="bar" style="width:360px"></div><p class="bar-val">351 ms · 26 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw380">HSV histograms + moments</p><div class="bar-track"><div class="bar" style="width:250px"></div><p class="bar-val">244 ms · 18 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw380">HOG</p><div class="bar-track"><div class="bar" style="width:247px"></div><p class="bar-val">241 ms · 18 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw380">Gabor, 8 filters</p><div class="bar-track"><div class="bar" style="width:216px"></div><p class="bar-val">211 ms · 16 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw380">Resize to 800 × 600 + gray</p><div class="bar-track"><div class="bar" style="width:164px"></div><p class="bar-val">160 ms · 12 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw380">Edge, stats, decode, shape</p><div class="bar-track"><div class="bar" style="width:132px"></div><p class="bar-val">129 ms · 10 %</p></div></div>
+      <p class="footnote">descriptor_benchmark.py, 2 images × 3 repeats, 21 Nov (indicative)</p>
+    </div>
+    <div class="finds rise" style="--i:2">
+      <div class="cap-row"><p class="cap-name" style="width:220px">line_profiler</p><p class="cap-text">cv2.filter2D is 64–68 % of Gabor; building the kernels only 4.5 %, so hoisting them saves little</p></div>
+      <div class="cap-row"><p class="cap-name" style="width:220px">VTune</p><p class="cap-text">1.2 CPUs busy: NumPy 24 %, scikit-image LBP/GLCM 19 %, interpreter 14 %, OpenCV 13 %</p></div>
+      <div class="cap-row"><p class="cap-name" style="width:220px">VTune</p><p class="cap-text">OpenCV’s idle pool spun on 11 threads: 19 % of the CPU time for ≈ 1 s of work</p></div>
+      <div class="cap-row"><p class="cap-name" style="width:220px">Overhead</p><p class="cap-text">cProfile ×1.07, tracemalloc ×3.46 on the same workload: profiled times are never benchmarks</p></div>
+    </div>
+  </div>
+  <p class="foot">Sources: docs/hpc/HPC_IMPROVEMENTS.md, runbook/RESULTS_LOG.md · Group 03</p>
+  <div class="pg"></div>
+  <aside>Profiling told us where inside extraction the time went. The descriptor micro-benchmark split one image into its parts: LBP was the largest at 26 %, then HSV colour and HOG at 18 % each, Gabor 16 %, and resizing 12 %. line_profiler then showed that two-thirds of Gabor is the filter2D call itself; building the kernels was only 4.5 %, so the loop-invariant hoisting we had planned would save little. We dropped it. That is a useful “predicted not to help, measured to confirm” result. VTune on the full Python run showed one busy core, 1.2 CPUs on average, with the time spread across NumPy, scikit-image, the Python interpreter and OpenCV. It also showed something we had not expected: OpenCV’s own thread pool was spinning on 11 idle threads, 19 % of all CPU time, for about one second of real work. And we measured the profilers themselves: cProfile added 7 %, tracemalloc 3.5×, so profiled times are only compared with each other.</aside>
+</section>

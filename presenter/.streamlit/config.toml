@@ -1,0 +1,31 @@
+# Presenter app theme: the deck's palette (indigo brand on a light surface, readable on a projector).
+[theme]
+base = "light"
+primaryColor = "#444CE7"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F5F6F9"
+textColor = "#101828"
+font = "sans serif"
+
+# Dark navigation sidebar: the deep navy of the hero cards, with a full contrast set so the page links, section
+# headings, the toggle and the captions all stay readable (light text on navy, a brighter indigo for accents).
+[theme.sidebar]
+backgroundColor = "#0E1526"
+secondaryBackgroundColor = "#1A2238"
+textColor = "#EEF1F7"
+borderColor = "#2C3654"
+primaryColor = "#6172F3"
+linkColor = "#A3AAFF"
+codeBackgroundColor = "#1A2238"
+codeTextColor = "#EEF1F7"
+
+[server]
+headless = true
+runOnSave = false
+maxUploadSize = 25
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "minimal"

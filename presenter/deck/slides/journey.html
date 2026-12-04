@@ -1,0 +1,20 @@
+<section id="journey" class="accent" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">Efficiency achieved · all 2,858 augmented images</p>
+    <h2 class="title">From 4.1 hours to 28 minutes in three steps</h2>
+  </div>
+  <div class="jbars">
+    <div class="jrow rise" style="--i:1"><div class="jlabel"><p class="jname">Python baseline</p><p class="jdate">28 Nov · the reference run</p></div><div class="jtrack"><div class="jbar base" style="width:760px"></div><p class="jval">14,862 s</p></div></div>
+    <div class="jrow rise" style="--i:2"><div class="jlabel"><p class="jname">Step 1 · C++/OpenMP, .npz, RFE</p><p class="jdate">28 Nov · extraction, file format, RFE</p></div><div class="jtrack"><div class="jbar" style="width:386px"></div><p class="jval">7,557 s · 1.97×</p></div></div>
+    <div class="jrow rise" style="--i:3"><div class="jlabel"><p class="jname">Step 2 · Phase A</p><p class="jdate">29 Nov · remove and overlap work, same bits</p></div><div class="jtrack"><div class="jbar" style="width:165px"></div><p class="jval">3,236 s · 2.34×</p></div></div>
+    <div class="jrow rise" style="--i:4"><div class="jlabel"><p class="jname">Step 3 · Phase B</p><p class="jdate">30 Nov · cheaper SVC, RFE and inference</p></div><div class="jtrack"><div class="jbar" style="width:87px"></div><p class="jval">1,706 s · 1.90×</p></div></div>
+  </div>
+  <div class="kpis rise" style="--i:5">
+    <div class="kpi"><p class="kpi-num">8.71×</p><p class="kpi-cap">faster end to end; the median of the 4 Phase B runs gives 8.52×</p></div>
+    <div class="kpi"><p class="kpi-num">−88.5 %</p><p class="kpi-cap">wall time: 14,862 s → 1,706 s, 4.13 h → 0.47 h</p></div>
+    <div class="kpi"><p class="kpi-num">0.9759</p><p class="kpi-cap">hold-out F1, was 0.9692: inside the ±0.01 gate</p></div>
+  </div>
+  <p class="foot">Each bar: one full run under VTune · speedups against the step before · Group 03</p>
+  <div class="pg"></div>
+  <aside>Here is the whole journey on one slide. The Python baseline took 14,862 seconds. Step one, the C++ and OpenMP feature extraction with binary feature files and RFE on all cores, halved it to 7,557 seconds. Step two, Phase A, removed and overlapped work in training and inference without changing a single bit of the output: 3,236 seconds. Step three, Phase B, made the SVC, RFE and inference cheaper, with results that changed slightly but stayed inside our quality gate: 1,706 seconds. That is 8.71 times faster end to end, minus 88.5 % of the wall time. We ran Phase B four times; the median, 1,745 seconds, still gives 8.52×. And the hold-out F1 went from 0.9692 to 0.9759. One caveat to say out loud: every one of these runs was made under the VTune profiler, one run each, so they compare with each other; controlled timings without the profiler are still to do. The next slides open each step.</aside>
+</section>

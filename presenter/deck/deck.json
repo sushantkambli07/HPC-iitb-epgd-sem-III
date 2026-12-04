@@ -1,0 +1,48 @@
+{
+  "v": 5,
+  "createdOnFiles": { "v": 1, "at": "2026-12-03T08:41:10Z" },
+  "lists": "css",
+  "format": { "v": 1, "shared": ["project/deck.css"] },
+  "title": "Cricket Detector — HPC Capstone (draft 1)",
+  "cover": "cover",
+  "order": [
+    "cover",
+    "problem",
+    "hardware",
+    "method",
+    "runs",
+    "baseline",
+    "profiling",
+    "augmented",
+    "journey",
+    "techniques",
+    "cpp",
+    "storage",
+    "phasea",
+    "phaseb",
+    "efficiency",
+    "quality",
+    "vtune",
+    "failures",
+    "setbacks",
+    "learnings",
+    "mpi",
+    "next",
+    "close"
+  ],
+  "sections": {
+    "s1": { "description": "Introduction: the cricket detector, its workload and the laptop it runs on", "start": "cover" },
+    "s2": { "description": "How every run was measured and recorded, and the list of all runs", "start": "method" },
+    "s3": { "description": "Baselines and profiling: where the time went before any change", "start": "baseline" },
+    "s4": { "description": "The optimisation journey: the techniques, the three steps and the efficiency achieved", "start": "journey" },
+    "s5": { "description": "Correctness checks and what VTune showed", "start": "quality" },
+    "s6": { "description": "Failures, setbacks and learnings", "start": "failures" },
+    "s7": { "description": "MPI work in progress, next steps and close", "start": "mpi" }
+  },
+  "faces": {
+    "inter": { "family": "Inter", "href": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" },
+    "space-grotesk": { "family": "Space Grotesk", "href": "https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&display=swap" },
+    "jetbrains-mono": { "family": "JetBrains Mono", "href": "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&display=swap" }
+  },
+  "designSystems": []
+}

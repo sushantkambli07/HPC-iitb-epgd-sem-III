@@ -83,6 +83,9 @@ and thread-count settings.
 
 ### Phase 3: distributed memory with MPI (Weeks 9–11, Week 10 codes)
 
+> **Superseded on 1 Dec 2026** by [MPI_PLAN.md](MPI_PLAN.md) (items D0–D10), which is based on the Phase B profile. MPI
+> across two laptops, step by step: [08_mpi_two_laptops.md](08_mpi_two_laptops.md).
+
 Uses `mpi4py` + MS-MPI on Windows, or OpenMPI on WSL2 ([tools/mpi/README.md](../tools/mpi/README.md)). On one laptop MPI uses
 the same cores as E2. Its value is the distributed-memory model and the route to more nodes. Expect it to roughly match E2.
 

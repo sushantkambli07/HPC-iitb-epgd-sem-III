@@ -115,6 +115,12 @@ described. **Effort:** S < ½ day, M ≈ 1 day, L ≈ 2 days. Priority follows t
 
 > **Status 28 Nov 2026: implemented, not measured yet.** `storage.dtype: float32` (default `float64`). Extraction fills one
 > preallocated matrix of that dtype, and the tables are read in it. Training still receives a DataFrame.
+>
+> **Measured 30 Nov 2026, as B4 of Phase B, together with B1–B3** (all augmented images, under VTune;
+> [runbook/RESULTS_LOG.md](../../runbook/RESULTS_LOG.md#2026-11-30-phase-b-on-all-augmented-images-3236--1706-s-within-the-gate)).
+> `features_train.npz` 3.68 → 1.85 GB, feature file write / read 55 → 19 s, main-process memory after extraction 4.1 →
+> 2.3 GB. The peak, in feature selection, fell only from 8.7 to 7.3 GB: the memory feature selection adds did not shrink.
+> The F1 gate passed for the four items together. float32 was not measured on its own.
 
 * **Evidence:** the feature table is float64 (20,864 × 3,290 × 8 B ≈ 549 MB in RAM); pandas parsing needs several times that at peak.
 * **Concept:** halving the bytes halves memory traffic and cache footprint; contiguous NumPy arrays avoid per-object overhead.
@@ -274,6 +280,11 @@ described. **Effort:** S < ½ day, M ≈ 1 day, L ≈ 2 days. Priority follows t
 * **Deliverable:** heat map (outer × inner → `train.cv.RandomForest` time). Flattening (params × folds) into one task list is the OpenMP `collapse(2)` idea and leads to E6b.
 
 ### E6a: MPI distributed feature extraction
+
+> **Status 1 Dec 2026: replanned, not implemented.** The current MPI plan is
+> [runbook/MPI_PLAN.md](../../runbook/MPI_PLAN.md): E6a becomes D2 (hybrid MPI × OpenMP), E6c D4, E6b D8, S2 D3 and S3 D10.
+> MPI across two laptops, including the network without an Ethernet port:
+> [runbook/08_mpi_two_laptops.md](../../runbook/08_mpi_two_laptops.md).
 
 * **Concept:** distributed memory; rank 0 broadcasts the work list, every rank takes a cyclic slice, results are gathered.
   Parallel time = slowest rank (`reduce(MAX)`), imbalance = `t_max / t_min`.
