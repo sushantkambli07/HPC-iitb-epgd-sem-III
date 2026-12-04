@@ -9,14 +9,6 @@ ui.header("5 · Evidence", "Faster, with the same answers",
           "Speed means nothing if the answers change. Every step had a correctness check chosen before the change, "
           "and every score below is read from the run ledger.")
 
-ui.talking_points([
-    "Three strengths of check: numerical parity for the C++ features, bit-identity for Phase A, a ±0.01 quality "
-    "gate for Phase B (set in advance, because calibration and RFE sampling were bound to move results).",
-    "Underneath: the pipeline is deterministic. Repeated runs give the same F1 to every digit.",
-    "Honest caveat: the hold-out score is optimistic, because selection, SMOTE and PCA are fitted before the split, "
-    "exactly as in Semester 1. We kept that on purpose so every run compares with the baseline.",
-])
-
 rows, prev = [], None
 for k in ("base", "step1", "phaseA", "phaseB"):
     r = data.key_run(k)

@@ -48,7 +48,7 @@ bottlenecks") or explains a difference ("the order of the fixes depends on the m
   (`_EXTRACT`, `_IO`, `_MODEL`, `_INFER`) map stages to the six parts of the pipeline. Everything is cached with
   `st.cache_data`; optional files are checked with `exists()` and shown with `ui.missing()`.
 - **UI building blocks:** [showcase/ui.py](../../presenter/showcase/ui.py) provides `header`, `kpis`, `card`,
-  `flow`, `talking_points`, `source`, `image`, `show_chart`, `doc` (a markdown section in an expander) and `footer`.
+  `flow`, `source`, `image`, `show_chart`, `doc` (a markdown section in an expander) and `footer`.
 - **Charts:** [showcase/charts.py](../../presenter/showcase/charts.py) holds Plotly figures in one palette: runs
   are a grey + indigo ramp, the parts have a fixed categorical order (`PART_COLOURS`).
 - **Precedent for contributed data:** the MPI work has its own loader,
@@ -263,7 +263,7 @@ small, because they re-use the same loaders and charts.
 | `presenter/showcase/registry.py` | `ALT_AFTER`, `ALT_SECTION` (5 pages) and `alt_neighbours()`. `SECTIONS` / `ORDER` unchanged, so the team's pages, their numbering and their Back / Next links are exactly as before |
 | `presenter/showcase/amd.py` | loaders and maths (§5.1), plus the snapshot `presenter/evidence/amd_runs.json` (scores of the two AMD runs) |
 | `presenter/showcase/amd_charts.py` | the AMD figures (§5.3), in their own module so `charts.py` is unchanged |
-| `presenter/showcase/amd_ui.py` | the teal page furniture (strip, eyebrow, KPI tiles, cards, talking points, own footer) |
+| `presenter/showcase/amd_ui.py` | the teal page furniture (strip, eyebrow, KPI tiles, cards, own footer) |
 | `presenter/views/amd_overview.py` | *The alternate journey*: KPIs, four full runs, how the journey ran, the two laptops, agrees / differs, hypotheses H1–H8 with computed evidence, deck download |
 | `presenter/views/amd_baseline.py` | *Baseline on AMD*: Intel vs AMD part by part and stage by stage, CPU ÷ wall, core heat map, CSV and memory cards |
 | `presenter/views/amd_counters.py` | *Inside the CPU*: roofline, top-down, uProf per library, uProf / PCM screenshots, py-spy / snakeviz / descriptors |

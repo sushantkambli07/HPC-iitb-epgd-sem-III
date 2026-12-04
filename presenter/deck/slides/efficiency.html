@@ -28,7 +28,7 @@
     </div>
   </div>
   <p class="footnote">Stage speedups from final/PERFORMANCE_REPORT.md §3.1 and §3.3: one run each, both under VTune. The 12 threads gave ≈ 6–9 CPUs of useful work, near the 5–7× hardware ceiling for parallel parts; removing work did the rest.</p>
-  <p class="foot">Cricket detector · HPC for AI/ML</p>
+  <p class="foot">HPC for AI/ML</p>
   <div class="pg"></div>
   <aside>This is the efficiency picture part by part, comparing the Python baseline with Phase B. The biggest ratios came from removing work: file input and output is 84 times faster because text became float32 binary, and RFE is 22.8 times faster from parallel trees plus sampling. Extraction, model fitting and prediction are each a little over 6 times faster, which is right at the 5 to 7 times ceiling we expected from a laptop with 2 fast and 8 slow cores, so those gains are mostly parallelism. On the right, the same story as rates: extraction from 1 to about 6.5 images per second, RFE from 1 to 9 busy CPUs, inference from 190 to almost 1,200 tiles per second. And the resource cost went down, not up: peak memory of the main process fell from 9.9 to 7.3 GB, and the training feature file from 8.5 GB of text to 1.85 GB of float32.</aside>
 </section>

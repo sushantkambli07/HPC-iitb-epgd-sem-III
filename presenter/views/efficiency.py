@@ -11,14 +11,6 @@ ui.header("4 · Optimisation journey", "Every part of the run is at least 6× fa
           "Part by part against the Python baseline, as rates, and across repeat runs. The biggest ratios came from "
           "removing work; the ≈ 6× ones sit right at the ceiling this laptop allows for parallel work.")
 
-ui.talking_points([
-    "File I/O 84× (text → float32 binary) and RFE 23× (parallel trees + sampling) are mostly <b>removed work</b>.",
-    "Extraction, model fitting and prediction are each ≈ 6×: right at the 5–7× we predicted from 2 P-cores + "
-    "8 E-cores at 15 W, so those gains are mostly <b>parallelism</b>.",
-    "The resource cost went down, not up: peak memory 9.9 → 7.3 GB, the training feature file 8.5 GB of text → "
-    "1.85 GB of float32.",
-])
-
 c1, c2 = st.columns([1.1, 1])
 with c1:
     st.markdown("**Speedup of each part, Phase B against the Python baseline**")

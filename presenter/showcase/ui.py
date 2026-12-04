@@ -1,4 +1,4 @@
-"""Shared UI building blocks: page header, KPI tiles, cards, talking points, markdown documents, footer."""
+"""Shared UI building blocks: page header, KPI tiles, cards, markdown documents, footer."""
 
 from __future__ import annotations
 
@@ -52,9 +52,6 @@ CSS = """
 .sc-flow .x {font-size: .86rem; color: #3E4A5E; line-height: 1.35;}
 .sc-flow .step.brand .n, .sc-flow .step.brand .t {color: #F7F8FF;} .sc-flow .step.brand .x {color: #E4E6FF;}
 .sc-flow .arrow {align-self: center; color: #9AA3B8; font-size: 1.3rem;}
-.sc-talk {background: #FEF3E2; border-left: 4px solid #F79009; border-radius: 10px; padding: .7rem 1rem; margin: .2rem 0 1rem 0;}
-.sc-talk b {color: #B54708; font-size: .78rem; letter-spacing: .12em; text-transform: uppercase;}
-.sc-talk ul {margin: .3rem 0 0 1.1rem; padding: 0;} .sc-talk li {font-size: .95rem; color: #3E4A5E;}
 .sc-source {font-size: .8rem; color: #5F6B80;}
 .sc-ok {color: #067647; font-weight: 600;} .sc-bad {color: #B42318; font-weight: 600;}
 </style>
@@ -105,12 +102,6 @@ def flow(steps: list[tuple[str, str, bool]]) -> None:
         out.append(f'<div class="step{" brand" if hot else ""}"><div class="n">{i}</div>'
                    f'<div class="t">{esc(title)}</div><div class="x">{text}</div></div>')
     st.markdown(f'<div class="sc-flow">{"".join(out)}</div>', unsafe_allow_html=True)
-
-
-def talking_points(points: list[str]) -> None:
-    """Presenter cues at the top of a page."""
-    items = "".join(f"<li>{p}</li>" for p in points)
-    st.markdown(f'<div class="sc-talk"><b>Talking points</b><ul>{items}</ul></div>', unsafe_allow_html=True)
 
 
 def source(*rels: str) -> None:

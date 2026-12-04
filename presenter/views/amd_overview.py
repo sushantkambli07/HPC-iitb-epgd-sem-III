@@ -39,16 +39,6 @@ if scaling:
                   "configuration switch, measured before Step 1 was known"))
 amd_ui.kpis(items, columns=len(items))
 
-amd_ui.talking_points([
-    "Same four bottlenecks on both laptops: model CV + fits, RFE, extraction, CSV text. So the team's plan was not "
-    "an accident of one machine.",
-    "On AMD the CPU counters work (on the Intel laptop VTune's counters read 0), so this journey can say "
-    "<i>why</i> extraction is slow: interpreter overhead, not memory.",
-    "The newer chip alone ran the unchanged code about "
-    f"{intel_base['total_wall_s'] / base_t['total_wall_s']:.1f}× faster. That is a machine effect, kept apart from "
-    "what the optimisations gave.",
-])
-
 st.subheader("Two journeys, four full runs on the same images")
 ui.show_chart(amd_charts.runs_totals(), alt="Wall time of the four full runs: Intel and AMD, before and after")
 amd_ui.caveat("Intel runs: under VTune (team ledger, final/run_history.jsonl). AMD runs: under the resource monitor "

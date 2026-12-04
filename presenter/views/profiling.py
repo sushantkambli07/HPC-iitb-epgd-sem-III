@@ -18,14 +18,6 @@ ui.kpis([
     ("19 %", "of the CPU time was OpenCV's idle pool spinning on 11 threads for ≈ 1 s of real work", True),
 ], columns=4)
 
-ui.talking_points([
-    "\"Predicted not to help, measured to confirm\": line_profiler showed <code>cv2.filter2D</code> is 64–68 % of "
-    "Gabor and kernel construction only 4.5 %, so we did not spend time hoisting it.",
-    "VTune found the surprise: OpenCV's own thread pool spinning while the Python main thread did all the work.",
-    "We measured the profilers too: cProfile added 7 %, tracemalloc 3.5×. Profiled timings are compared only "
-    "with each other.",
-])
-
 tab1, tab2, tab3, tab4 = st.tabs(["Descriptor micro-benchmark", "cProfile & line_profiler", "py-spy flame graph",
                                   "VTune on the Python run"])
 with tab1:

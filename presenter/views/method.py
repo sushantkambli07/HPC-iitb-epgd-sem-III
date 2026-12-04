@@ -16,13 +16,6 @@ ui.flow([
     ("PERFORMANCE_REPORT.md", "run-against-run comparison with charts, built by a tool from the same records", False),
 ])
 
-ui.talking_points([
-    "The ratio of a stage's CPU time to its wall time tells how many cores it kept busy: ≈ 1 means serial.",
-    "A preflight script writes down the machine state before a run (power, free RAM, background CPU, open apps), "
-    "because on a laptop that state can change a timing by 2×.",
-    "Correctness was decided <b>before</b> each change, at the right strength for that change.",
-])
-
 st.subheader("Reading a stage: CPU time ÷ wall time")
 c1, c2, c3 = st.columns(3)
 with c1:

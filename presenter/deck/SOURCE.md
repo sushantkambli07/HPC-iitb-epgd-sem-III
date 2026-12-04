@@ -5,15 +5,20 @@ presenter app can show the deck without a network connection or a claude.ai logi
 
 | | |
 |---|---|
-| Artifact | **Cricket Detector — HPC Capstone (draft 1)** |
+| Artifact | **HPC for AI/ML Capstone — Group 03 (draft 1)** |
 | Live link (private to its owner until shared) | https://claude.ai/artifact/WDDjxnYMTb81BvEfCwoiVE |
-| Artifact version copied | `1796288028-7e27` |
-| Copied on | 3 Dec 2026 |
+| Artifact version copied | `1796385412-09eb` (26 slides) |
+| Copied on | 4 Dec 2026 (first copy 3 Dec) |
 | Files | `deck.json` (slide order, sections, fonts), `deck.css` (shared styles), `slides/*.html` (one `<section>` per slide; the `<aside>` holds the speaker notes) |
 
-On 3 Dec the SHA-256 of every file equalled the artifact's own listing at that version.
+On 4 Dec the content of every file equalled the artifact's own SHA-256 listing at that version (the artifact stores
+some files with CRLF line endings; this copy uses LF throughout).
 
-**Local edits, 4 Dec 2026** (not yet on claude.ai): the cover shows the team's names in place of the `[Team member names]` placeholder, the cover wordmark reads *Cricket object detector*, and "Group 03" was removed from every slide footer. Re-apply these edits after refreshing the snapshot, or make them on claude.ai first.
+**4 Dec 2026, on claude.ai:** "Cricket detector" was removed from the title, the cover and every footer; three slides
+were added (*amd* and *uprof*: the AMD laptop and AMD uProf counters; *mpirun*: the MPI pipeline on four Docker nodes);
+*mpi*, *next* and *runs* were updated with the 4 Dec MPI and AMD results.
+
+**Local edits, 4 Dec 2026** (not yet on claude.ai): the cover shows the team's names in place of the `[Team member names]` placeholder, the cover wordmark reads *HPC for AI/ML*, and "Group 03" was removed from every slide footer. Re-apply these edits after refreshing the snapshot, or make them on claude.ai first.
 
 ## How the app shows it
 

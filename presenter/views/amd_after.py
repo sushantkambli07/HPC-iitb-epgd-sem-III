@@ -47,16 +47,6 @@ if f_after is not None:
 amd_ui.kpis(items, columns=len(items))
 
 after_groups, before_groups = amd.parts("W3-phaseB"), amd.parts("W3")
-big = max((p for p in data.PARTS if p != "Other"), key=lambda p: after_groups.get(p, 0))
-amd_ui.talking_points([
-    f"The optimisations gave {s_amd:.2f}× on AMD against {s_intel:.2f}× on Intel: "
-    + ("they carry over to a different chip." if s_amd >= 0.8 * s_intel else
-       "a smaller gain on the faster chip, whose baseline was already shorter."),
-    f"After the optimisations the largest part on AMD is <b>{big.lower()}</b> "
-    f"({after_groups[big] / after['total_wall_s'] * 100:.0f} % of {after['total_wall_s']:,.0f} s): the next target.",
-    "Same pipeline code as the team's Phase B run, plus the step log (measurement only). Different machine, "
-    "different profiler (monitor + PCM instead of VTune), one run each.",
-])
 
 st.subheader("Before → after on AMD, part by part")
 pa = pd.DataFrame({"Part": list(data.PARTS), "Before (s)": [before_groups[p] for p in data.PARTS],

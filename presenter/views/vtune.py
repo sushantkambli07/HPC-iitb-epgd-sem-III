@@ -15,15 +15,6 @@ summary = data.md_table(section, 0)
 threads = data.md_table(section, 1)
 modules = data.md_table(section, 2)
 
-ui.talking_points([
-    "Python used about one core (1.2 CPUs) and even then 19 % of its CPU was OpenCV's idle pool spinning.",
-    "After C++: 8.2 CPUs busy, the 9 OpenMP workers within 214–242 s of CPU each: the dynamic schedule balanced well. "
-    "But they spin 59 % of their time, waiting for edge + shape, still serial in Python.",
-    "A5 made OpenCV serial and removed ≈ 900 s of its spin, but OpenMP's spin doubled: the waiting moved from one pool "
-    "to the other. Spin is a symptom of a serial step; the fix is A6 (remove the step), not tuning the pool.",
-    "Caution: each profile stopped at VTune's 1,000 MB data limit at a different point, so compare shares, not totals.",
-])
-
 if not summary.empty:
     labels = list(summary["Run"])
     useful = [data.num(v) for v in summary["Effective (s)"]]

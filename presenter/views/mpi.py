@@ -17,15 +17,6 @@ ui.kpis([
     ("≈ 10×", "higher latency across nodes than inside one, still inside one PC", True),
 ], columns=4)
 
-ui.talking_points([
-    "Inside one node MPI uses shared memory: under a microsecond and up to 11 GB/s. Between containers it goes "
-    "through TCP: about ten times the latency and less than half the bandwidth.",
-    "That is inside one PC; real Wi-Fi between two laptops will be much slower. So the design sends only large, "
-    "rare messages: one image list out, one feature block back.",
-    "Measured on 4 Dec: the pipeline's extraction on four nodes ran 1.98× faster than serial, and gathering "
-    "803 MB of features took 5.8 s. Communication stayed small, as this lab predicted (next page).",
-])
-
 st.subheader("Ping-pong: one node (shared memory) vs two nodes (TCP)")
 c1, c2 = st.columns(2)
 with c1:

@@ -52,12 +52,17 @@ def _stats(path: Path) -> dict | None:
     network and disk = change during the run)."""
     if not path.is_file():
         return None
-    per: dict[str, list[dict]] = {}
     with path.open(encoding="utf-8-sig", newline="") as f:
-        for row in csv.DictReader(f):
-            name = (row.get("name") or "").strip()
-            if name:
-                per.setdefault(name, []).append(row)
+        return stats_from_rows(list(csv.DictReader(f)))
+
+
+def stats_from_rows(rows_in: list[dict]) -> dict | None:
+    """The same summary as :func:`_stats`, from rows already in memory (the live MPI page samples them itself)."""
+    per: dict[str, list[dict]] = {}
+    for row in rows_in:
+        name = (row.get("name") or "").strip()
+        if name:
+            per.setdefault(name, []).append(row)
     if not per:
         return None
     out = {}

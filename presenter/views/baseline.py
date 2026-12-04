@@ -28,13 +28,6 @@ ui.kpis([
     ("1.2 CPUs", "busy on average in the VTune profile: the main thread did all the work", True),
 ], columns=5)
 
-ui.talking_points([
-    "No single hotspot: four parts each worth 11–38 %, so one fix could never be enough (Amdahl).",
-    "CSV was not a disk problem but a CPU problem: turning 600 million floats into text on one core.",
-    "The CPU ÷ wall colour below shows it: extraction, RFE and the CSV stages sit at about 1, i.e. 11 of 12 "
-    "hardware threads idle.",
-])
-
 left, right = st.columns([1, 1.2])
 with left:
     st.markdown("**Time by part of the pipeline**")

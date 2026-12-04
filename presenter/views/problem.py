@@ -25,13 +25,6 @@ ui.kpis([
     ("4 classes", "Background 0 · Ball 1 · Bat 2 · Stump 3; ≈ 89 % of training tiles are Background"),
 ], columns=4)
 
-ui.talking_points([
-    "One full run touches 182,912 tiles × 3,290 numbers: about 600 million floats. That volume is why "
-    "extraction, storage and feature selection all mattered.",
-    "Training is classical ML on CPUs (scikit-learn): no GPU code, so the course's CPU techniques apply directly.",
-    "The answer format is fixed by the course: one 8 × 8 label grid per image (<code>group_03_output.csv</code>).",
-])
-
 st.subheader("What a labelled image looks like")
 sets = [s for s in live.IMAGE_SETS if s[2] and live.list_images(s[1], limit=1)]
 if not sets:

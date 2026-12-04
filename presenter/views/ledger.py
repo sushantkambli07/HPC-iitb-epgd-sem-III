@@ -28,13 +28,6 @@ ui.kpis([
                 f"{orig['Wall (s)'].max():,.0f} s, one F1: the pipeline is deterministic"),
 ], columns=5)
 
-ui.talking_points([
-    "25 complete pipelines; the rest are single stages, data checks and profiling sessions.",
-    "On the original 326 photos the Python pipeline took 608 to 1,733 s depending on machine state, yet the F1 "
-    "was 0.9014 every time: timing noise is large, the computation is deterministic.",
-    "Failures are kept on purpose: two disk-full crashes and two start-up errors shaped the plan.",
-])
-
 with st.container(border=True):
     f1, f2, f3, f4 = st.columns([1.4, 1, 1, 1.3])
     commands = sorted(df["Command"].unique(), key=lambda c: (c != "run-all", c))

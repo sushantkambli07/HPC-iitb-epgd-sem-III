@@ -18,12 +18,6 @@ ui.kpis([
     (f"{b['total_wall_s'] / model:.1f}×", "the most left without making that fold faster"),
 ], columns=4)
 
-ui.talking_points([
-    "By Amdahl's law, unless the 852 s fold gets faster, the run cannot go below ≈ 891 s: at most 1.9× better.",
-    "So the first next step is B5, Intel's oneDAL SVC: installed and faster on synthetic data, not yet measured on ours.",
-    "Then honest numbers: every preset again without VTune, plugged in, medians of repeats.",
-])
-
 c1, c2 = st.columns([1, 1.1])
 with c1:
     st.markdown("**Phase B, by part**")

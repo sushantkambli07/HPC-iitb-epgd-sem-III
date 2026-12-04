@@ -20,9 +20,8 @@ if not exps:
 
 big = exps[-1]
 ser, mpi, cp = big["serial"], big["mpi"], big["cprofile"]
-law = mpi_runs.scaling_laws(ser, mpi)
 S, eff, kf = mpi_runs.metrics(ser["total_wall_s"], mpi["total_wall_s"], mpi["ranks"])
-tr_ser, tr_mpi = mpi_runs.stage(ser, "extract.train"), mpi_runs.stage(mpi, "extract.train")
+tr_mpi = mpi_runs.stage(mpi, "extract.train")
 speedups = [mpi_runs.metrics(e["serial"]["total_wall_s"], e["mpi"]["total_wall_s"], e["mpi"]["ranks"])[0]
             for e in exps]
 n_ok = sum(r["status"] == "success" for r in d["runs"])
@@ -38,20 +37,6 @@ ui.kpis([
      f"({tr_mpi['gather_mb'] / tr_mpi['gather_s']:,.0f} MB/s)"),
     (f"{len(d['runs'])} runs", f"{n_ok} succeeded, {len(d['runs']) - n_ok} failed; every one has its own run record"),
 ], columns=5)
-
-desc_ser = tr_ser["descriptor_s"] / tr_ser["n_images"]
-desc_mpi = tr_mpi["descriptor_s"] / tr_mpi["n_images"]
-ui.talking_points([
-    "Same code and same images: the only change is <code>features.distributed=mpi</code>. Rank 0 lists the images "
-    "and broadcasts the list, each rank extracts its own block, and <code>Gatherv</code> brings the features back "
-    "to rank 0, which writes the file.",
-    f"Four ranks gave {S:.2f}× on {big['label']}. The ranks finished within "
-    f"{(tr_mpi['imbalance_max_min'] - 1) * 100:.1f} % of each other and the gather took {tr_mpi['gather_s']:.1f} s, "
-    "so neither load balance nor communication is the limit.",
-    f"The limit is the laptop. Each rank needed {desc_mpi:.2f} s of descriptor time per image, against "
-    f"{desc_ser:.2f} s in the serial run. Four processes share one CPU and its memory bandwidth, so each one runs "
-    f"at about half speed. Karp-Flatt e = {law['e']:.2f}, while the code itself is only {law['f']:.1%} serial.",
-])
 
 # ---------------------------------------------------------------------------------------------- set-up
 st.subheader("How the runs were set up")

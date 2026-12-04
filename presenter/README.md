@@ -22,6 +22,7 @@ Every number and chart is computed from the committed run ledger (`final/run_his
 | The C++ side of the live race | `cpp/build/…/cricket_features.dll` | `cpp\build.bat` (section 3) |
 | Profiler files, confusion matrices, MPI ping-pong files | `results/profiles/`, `artifacts/*/`, `results/system/` | created by the tools; git-ignored |
 | MPI pipeline runs (4 Docker nodes) | `results/mpi_docker/`, or its committed copy `presenter/evidence/mpi_docker.json` | `docker\mpi\run_mpi_all.bat`; refresh the copy with `..\.venv\Scripts\python.exe -m showcase.mpi_runs` from `presenter/` |
+| Live MPI run | Docker Desktop, the `cricket-mpi:latest` image, `processed_images/processed_images/training_images_50/` and `data/raw/test/` | `cd docker\mpi; docker compose build` once; the page starts Docker Desktop and the four nodes itself |
 
 The app works with whatever is present. Missing optional files show a short note with the command that creates
 them. *Demo readiness on this machine* (an expander on the home page) lists what is present and what is missing.
@@ -110,15 +111,16 @@ original 326 + 64 photos, about 12 min), `.\.venv\Scripts\python.exe -m pytest -
 .\.venv\Scripts\cricket-detector.exe report
 ```
 
-The app only reads files. It never starts a pipeline run or a profiler, so it is safe to keep open while you
-measure. The one exception is the **Live detector** button, which extracts features for a single image, a second
-or two of CPU. Don't press it while a timed run is going.
+The app only reads files. It never starts a pipeline run or a profiler on its own, so it is safe to keep open while
+you measure. Two buttons are the exceptions. **Live detector** extracts features for a single image, a second or two
+of CPU. **Live MPI run** starts the MPI pipeline on the four Docker nodes, about a minute of CPU, and writes to
+`results/mpi_live/` (never to `results/mpi_docker/`). Don't press either while a timed run is going.
 
 ## 6. The walkthrough
 
 The sidebar follows the story. Each page ends with *previous / next* links, so you can present by clicking *Next*.
 
-| Section | Pages | What to say |
+| Section | Pages | What it shows |
 |---|---|---|
 | **Start here** | Executive summary · Presentation deck | 4.1 h → 28 min, 8.71×, same quality; the deck with speaker notes |
 | **1 · The problem** | Detector & workload · Architecture & code · The laptop | 8 × 8 tiles, 3,290 features, SVC; the code layout; 2 P + 8 E cores at 15 W |
@@ -126,7 +128,7 @@ The sidebar follows the story. Each page ends with *previous / next* links, so y
 | **3 · Baseline & bottlenecks** | Where the time went · Profiler evidence | four parts, one core busy; interactive Amdahl; idle threads spinning |
 | **4 · Optimisation journey** | The journey · Step 1 · Phase A · Phase B · Efficiency & variance | which method saved how much; before → after per stage; noise |
 | **5 · Evidence** | Correctness & quality · VTune deep dive · MPI lab: cost of a message · MPI pipeline on 4 nodes | scores to 10 digits, the quality gate; threads, libraries, spin; shared memory vs TCP; serial vs 4 ranks at three sizes (1.98–2.34×) |
-| **6 · Live demo** | Live detector · Before / after gallery | run one image live, race Python vs C++; overlays from each run |
+| **6 · Live demo** | Live detector · Live MPI run · Before / after gallery | run one image live, race Python vs C++; the MPI pipeline on 50 images across 4 Docker nodes, with steps, containers and processes shown live; overlays from each run |
 | **7 · Lessons** | Failures & learnings | what broke |
 
 **Alternate journey · AMD** (hidden until you switch on *Show the alternate journey (AMD)* in the sidebar; it then
@@ -141,7 +143,6 @@ add Where the time went, Step 1, Phase A, Phase B and Correctness & quality. For
 
 **Presenting tips**
 
-* **Talking points**: the orange box at the top of each page holds short presenter notes.
 * **Presentation deck → Keyboard deck**: click into the slide, then ← / → (or Space, Page Up / Down) to move,
   Home / End to jump, **F** for full screen, **N** for the speaker notes. *Slide + speaker notes* shows one slide
   with its notes below it. *All slides* is a thumbnail grid. *Download offline deck* saves a single HTML file
@@ -150,13 +151,20 @@ add Where the time went, Step 1, Phase A, Phase B and Correctness & quality. For
   library, so the warm timings come from the second click. *Race both* times the Sem-1 Python descriptors against
   the C++/OpenMP library on the same image. On an augmented **training** image the page also checks the result
   against the hand-made ground truth and against the batch pipeline's own output.
+* **Live MPI run**: start Docker Desktop and the four nodes before the audience arrives (the page has a button for
+  each), and press *Say hello from every rank* once to check the cluster. *Start the MPI run* then runs
+  `docker/mpi/run_pipeline_mpi.sh` on 4 ranks with the 50-image training folder and the 64 test images, the
+  smallest set of the 4 Dec study (about 45 s end to end). While it runs, the page shows each step (launch, extract on every
+  rank, Gatherv, write), every container's CPU, memory and network, the processes inside each container (SSH, the
+  Open MPI daemon, one Python rank per node) and the console. Afterwards it shows per-rank times, load balance,
+  gather size and the comparison with the recorded runs. *Serial · 1 process* runs the baseline for a live speedup.
 * **Before / after gallery** → *Most changed first* finds the images where Phase B moved tiles, almost always at
   an object's edge.
 
 ## 7. The deck
 
-`presenter/deck/` is a byte-for-byte snapshot of the claude.ai Slides artifact *Cricket Detector — HPC Capstone*
-(23 slides, speaker notes included). The app renders it offline. `presenter/deck/SOURCE.md` records the version,
+`presenter/deck/` is a byte-for-byte snapshot of the claude.ai Slides artifact *HPC for AI/ML Capstone*
+(26 slides, speaker notes included). The app renders it offline. `presenter/deck/SOURCE.md` records the version,
 how to refresh the snapshot after the deck changes, and how to add an exported PowerPoint or PDF:
 
 1. Open the live deck (link on the *Presentation deck* page) and export it as PPTX or PDF.
@@ -189,13 +197,14 @@ presenter/
     paths.py             repository paths; puts src/ on sys.path for the live demo
     data.py              run ledger, stage maths, method credits, throughput, Markdown section reader
     charts.py            Plotly figures (one palette: runs = grey + indigo ramp; parts = fixed categorical order)
-    ui.py                page header, KPI tiles, cards, talking points, document expanders, footer links
+    ui.py                page header, KPI tiles, cards, document expanders, footer links
     registry.py          the walkthrough: sections, page order, previous / next
     deck.py              renders the deck snapshot (single slide, keyboard deck, thumbnails, offline HTML)
     live.py              the live demo: calls cricket_detector's own extractor, predictor and overlay
     steps.py             before → after block shared by the three step pages
     readiness.py         what this machine can show
     mpi_runs.py          MPI on Docker: reads results/mpi_docker (or evidence/mpi_docker.json), speedup maths
+    mpi_live.py          the live MPI run: starts run_pipeline_mpi.sh on the Docker nodes, samples docker stats and ps
   views/                 one file per page
   evidence/              committed copies of git-ignored results (mpi_docker.json)
   deck/                  the deck snapshot (see SOURCE.md); exports/ for PPTX / PDF
