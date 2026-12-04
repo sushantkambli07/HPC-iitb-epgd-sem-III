@@ -20,6 +20,7 @@ SUBSET=${SUBSET:-16}        # train images (and test images); SUBSET=all = all 3
 STAGES=${STAGES:-extract}   # run-all stages; extract is the distributed one
 PROFILE=${PROFILE:-0}       # 1 = cProfile on every rank
 SERIAL=${SERIAL:-0}         # 1 = serial baseline: normal pipeline on node1, no MPI at all
+TRAIN_IMAGES=${TRAIN_IMAGES:-}  # training-image folder, relative to the repo; empty = data/raw/train
 OUT=results/mpi_docker
 
 ENTRY=(python3 -m cricket_detector)
@@ -38,6 +39,17 @@ mkdir -p "$OUT"
 # threads; applied to the serial baseline too, so the comparison stays fair
 COMMON=(-o "paths.processed=$OUT/processed" -o "paths.artifacts=$OUT/artifacts"
         -o "paths.results=$OUT" -o runtime.final_report=false -o features.opencv_threads=0)
+if [ -n "$TRAIN_IMAGES" ]; then
+  TRAIN_IMAGES=${TRAIN_IMAGES%/}; TRAIN_IMAGES=${TRAIN_IMAGES#./}
+  COMMON+=(-o "paths.train_images=$TRAIN_IMAGES")
+  # The augmented set has its own labels (rebuilt from data/annotations) and its own test split.
+  # Without these two, the pipeline writes augmented.csv into data/annotations, next to the
+  # originals it derives from, and every later run fails with "Image ... is annotated twice".
+  if [ "$TRAIN_IMAGES" = "data/raw/augmented/train" ]; then
+    COMMON+=(-o "paths.annotations=data/raw/augmented/annotations"
+             -o "paths.test_images=data/raw/augmented/test")
+  fi
+fi
 THREADS=(OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1)
 T0=$(date +%s.%N)
 set -x

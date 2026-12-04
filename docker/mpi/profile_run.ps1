@@ -29,6 +29,7 @@ param(
     [switch]$CProfile,
     [switch]$Serial,
     [string]$Baseline = "",
+    [string]$TrainImages = "",     # training-image folder relative to the repo; "" = data/raw/train
     [int]$SampleMs = 1000,
     [string[]]$Extra = @("-o", "storage.dtype=float32", "-o", "features.storage=npz")
 )
@@ -62,10 +63,15 @@ Start-Sleep -Seconds 3          # a few idle samples first
 $profileFlag = if ($CProfile) { "1" } else { "0" }
 $serialFlag = if ($Serial) { "1" } else { "0" }
 $mode = if ($Serial) { "SERIAL (no MPI, 1 process on node1)" } else { "MPI, $NP rank(s)" }
-Write-Host "Run: $mode  subset=$Subset stages=$Stages cProfile=$profileFlag extra=$($Extra -join ' ')"
+$TrainImages = $TrainImages -replace '\\', '/'   # the nodes are Linux: forward slashes only
+$imagesLabel = if ($TrainImages) { $TrainImages } else { "data/raw/train" }
+if ($imagesLabel.TrimEnd('/') -eq "data/raw/augmented/train") {
+    $imagesLabel += " (labels data/raw/augmented/annotations, test data/raw/augmented/test)"
+}
+Write-Host "Run: $mode  subset=$Subset train images=$imagesLabel stages=$Stages cProfile=$profileFlag extra=$($Extra -join ' ')"
 $sw = [Diagnostics.Stopwatch]::StartNew()
 docker compose exec -u mpiuser -e SUBSET=$Subset -e NP=$NP -e STAGES=$Stages -e PROFILE=$profileFlag -e SERIAL=$serialFlag `
-    node1 bash docker/mpi/run_pipeline_mpi.sh @Extra
+    -e TRAIN_IMAGES=$TrainImages node1 bash docker/mpi/run_pipeline_mpi.sh @Extra
 $exitCode = $LASTEXITCODE
 $sw.Stop()
 Start-Sleep -Seconds 3          # a few samples after the run

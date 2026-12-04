@@ -29,7 +29,7 @@
       <p class="wcard-text">C++ extraction uses more CPU per image, 1.27 → 1.45 s, and train.evaluate barely moved, 31.5 → 28.2 s.</p>
     </div>
   </div>
-  <p class="foot">Sources: runbook/RESULTS_LOG.md (29–30 Nov), final/PERFORMANCE_REPORT.md · Group 03</p>
+  <p class="foot">Sources: runbook/RESULTS_LOG.md (29–30 Nov), final/PERFORMANCE_REPORT.md</p>
   <div class="pg"></div>
   <aside>Not everything went to plan, and these are worth saying out loud. First, noise: we reran the Phase A preset and it took twice as long, 6,596 seconds instead of 3,236. Nothing in the code changed; the laptop was on battery with 3.4 GB of RAM free and IDEs open, and the same work cost 1.7 to 1.85 times more CPU time. That is why we now record the machine state before each run. Second, spin moved from OpenCV to OpenMP instead of going away, as on the VTune slide. Third, the random forest’s final fit took 338 seconds inside the shared task pool instead of 23 on its own; it did not hurt because it was not on the critical path, but it shows how much the pool’s workers compete. Fourth, our first calibration for B1 fitted one sigmoid per class, and it moved probabilities by up to 0.45, so we threw it away and rebuilt it on libsvm’s own pairwise method. Fifth, memory fell to 7.3 GB, not the 6 GB we planned. And sixth, faster is not cheaper: the C++ path burns more CPU per image, and some stages, like evaluation, barely improved.</aside>
 </section>

@@ -14,7 +14,7 @@
     <div class="kpi"><p class="kpi-num">−88.5 %</p><p class="kpi-cap">wall time: 14,862 s → 1,706 s, 4.13 h → 0.47 h</p></div>
     <div class="kpi"><p class="kpi-num">0.9759</p><p class="kpi-cap">hold-out F1, was 0.9692: inside the ±0.01 gate</p></div>
   </div>
-  <p class="foot">Each bar: one full run under VTune · speedups against the step before · Group 03</p>
+  <p class="foot">Each bar: one full run under VTune · speedups against the step before</p>
   <div class="pg"></div>
   <aside>Here is the whole journey on one slide. The Python baseline took 14,862 seconds. Step one, the C++ and OpenMP feature extraction with binary feature files and RFE on all cores, halved it to 7,557 seconds. Step two, Phase A, removed and overlapped work in training and inference without changing a single bit of the output: 3,236 seconds. Step three, Phase B, made the SVC, RFE and inference cheaper, with results that changed slightly but stayed inside our quality gate: 1,706 seconds. That is 8.71 times faster end to end, minus 88.5 % of the wall time. We ran Phase B four times; the median, 1,745 seconds, still gives 8.52×. And the hold-out F1 went from 0.9692 to 0.9759. One caveat to say out loud: every one of these runs was made under the VTune profiler, one run each, so they compare with each other; controlled timings without the profiler are still to do. The next slides open each step.</aside>
 </section>

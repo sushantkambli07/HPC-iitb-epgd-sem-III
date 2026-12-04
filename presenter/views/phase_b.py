@@ -37,7 +37,7 @@ for col, (bid, title, text, gain) in zip((c1, c2, c3, c4), [
         ui.card(f"{bid} · {title}", f"<p>{text}</p><p style='margin-top:.5rem'><b>{gain}</b></p>")
 st.caption("B5, Intel's oneDAL SVC (scikit-learn-intelex 2026.3.0), is installed and works with scikit-learn 1.9.1; "
            "on synthetic data it fitted faster with the same accuracy and support vectors. It is not yet measured on "
-           "the real data: it is the first item on What's next.")
+           "the real data.")
 
 st.subheader("The quality gate, recomputed here from the run ledger")
 checks = [("CV F1 RandomForest", a["cv"]["RandomForest"], b["cv"]["RandomForest"]),

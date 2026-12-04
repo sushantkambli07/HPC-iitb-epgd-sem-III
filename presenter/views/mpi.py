@@ -4,9 +4,10 @@ from showcase import charts, data, ui
 
 FILE = "views/mpi.py"
 
-ui.header("7 · Lessons & next steps · in progress", "MPI: the cost of communication, measured first",
-          "The distributed-memory step (weeks 9–11). Before splitting real work across machines we built a small lab: "
-          "three Docker containers as three nodes, and measured what a message costs inside one node and between nodes.")
+ui.header("5 · Evidence", "MPI: the cost of communication, measured first",
+          "The distributed-memory step (weeks 9–11). Before splitting real work across machines we built a small lab "
+          "on 2 Dec: three Docker containers as three nodes, and measured what a message costs inside one node and "
+          "between nodes. The next page runs the real pipeline on four nodes.")
 
 df, notes, from_files = data.pingpong()
 ui.kpis([
@@ -21,7 +22,8 @@ ui.talking_points([
     "through TCP: about ten times the latency and less than half the bandwidth.",
     "That is inside one PC; real Wi-Fi between two laptops will be much slower. So the design sends only large, "
     "rare messages: one image list out, one feature block back.",
-    "Expected: MPI extraction on this laptop 443 s → ≈ 250–320 s (the serial Python step then runs in every rank).",
+    "Measured on 4 Dec: the pipeline's extraction on four nodes ran 1.98× faster than serial, and gathering "
+    "803 MB of features took 5.8 s. Communication stayed small, as this lab predicted (next page).",
 ])
 
 st.subheader("Ping-pong: one node (shared memory) vs two nodes (TCP)")
@@ -61,17 +63,18 @@ if win and dock:
 else:
     ui.missing("results/system/data_hashes_{windows,docker}.txt", "Step 3 of runbook/09_mpi_docker_desktop.md.")
 
-st.subheader("The plan, and what we expect")
+st.subheader("What happened next")
 c1, c2 = st.columns(2)
 with c1:
-    ui.card("One laptop, MPI extraction", "<p>Ranks split the images cyclically; each runs the C++/OpenMP descriptors "
-            "with fewer threads (hybrid MPI × OpenMP), so the serial edge + shape step now runs in every rank. "
-            "Expected extraction <b>443 s → ≈ 250–320 s</b>, whole run ≈ 1,450–1,650 s. Then a strong-scaling study "
-            "for P = 1–12.</p>")
+    ui.card("Measured: the pipeline on four nodes", "<p>On 4 Dec the project's own extract stage ran with "
+            "<code>-o features.distributed=mpi</code> on four containers, one rank each: <b>1.98×</b> on 1,576 "
+            "augmented images, ranks balanced to 1.4 %, gather 803 MB in 5.8 s. The limit was the shared CPU, not "
+            "the messages.</p>")
+    st.page_link("views/mpi_runs.py", label="See the runs: MPI pipeline on 4 nodes", icon=":material/arrow_forward:")
 with c2:
-    ui.card("Two laptops over Wi-Fi", "<p>Gathering 1.92 GB of features at 50–100 MB/s costs <b>20–40 s</b> against "
-            "≈ 150 s of extraction per node: worth it. The second machine finally shortens the SVC CV folds, the "
-            "critical path that one laptop cannot break.</p>")
+    ui.card("Still a plan: two laptops", "<p>Gathering 1.92 GB of features at 50–100 MB/s over Wi-Fi would cost "
+            "<b>20–40 s</b> against ≈ 150 s of extraction per node: worth it. A second machine adds real cores, and "
+            "could finally shorten the SVC CV folds, the critical path one laptop cannot break.</p>", kind="warn")
 ui.doc("runbook/MPI_PLAN.md", "## 6. Expected results (hypotheses to test)", title="Read: expected results (MPI plan §6)")
 ui.doc("runbook/MPI_PLAN.md", "## 2. Design: how MPI fits the pipeline", title="Read: how MPI fits the pipeline")
 ui.doc("runbook/09_mpi_docker_desktop.md", title="Read: run MPI on one laptop with Docker Desktop (runbook 09)")

@@ -33,7 +33,7 @@
       <p class="chip">gprof / perf (C++)</p>
     </div>
   </div>
-  <p class="foot">Cricket detector · HPC for AI/ML · Group 03</p>
+  <p class="foot">Cricket detector · HPC for AI/ML</p>
   <div class="pg"></div>
   <aside>Before changing anything we built the measuring tape. Every cricket-detector command times each of its stages, wall time, CPU time and peak memory, and writes them to a run.json. Each run also adds one line to a history file, and a results page is rebuilt from that history after every run, so no number in this deck was copied by hand. The ratio of CPU time to wall time tells us how many cores a stage kept busy. A preflight script records the machine state before a run, because on a laptop that state can change a timing by 2×. And every change has a correctness check: the new C++ features must match Python to 1e-9, switches that should not change the results must give bit-identical outputs, and changes that do alter the results must keep F1 within ±0.01. The profilers ranged from simple per-descriptor timers through cProfile, line_profiler, py-spy and tracemalloc to Intel VTune, plus gprof and perf for the C++ library on its own.</aside>
 </section>

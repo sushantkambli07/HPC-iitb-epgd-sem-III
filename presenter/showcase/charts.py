@@ -279,3 +279,89 @@ def useful_spin(labels: list[str], useful: list[float], spin: list[float], heigh
     fig.update_yaxes(autorange="reversed")
     fig.update_xaxes(title="CPU seconds inside the profiled window", range=[0, max(totals_) * 1.3])
     return _layout(fig, height=height)
+
+
+# --------------------------------------------------------------------------------------------------------------
+# MPI on Docker (results/mpi_docker): serial = neutral grey, MPI = brand indigo, as for baseline vs steps
+# --------------------------------------------------------------------------------------------------------------
+
+NODE_COLOURS = ("#257de0", "#f47230", "#00b894", "#f2a600")   # first four of the validated categorical order
+
+
+def mpi_sizes(exps: list[dict], height: int = 300) -> go.Figure:
+    """Pipeline wall time, serial vs 4 ranks, one pair of bars per dataset size."""
+    labels = [e["label"] for e in exps]
+    fig = go.Figure()
+    for key, name, colour in (("serial", "Serial, 1 process", NEUTRAL), ("mpi", "MPI, 4 ranks on 4 nodes", BRAND)):
+        walls = [e[key]["total_wall_s"] for e in exps]
+        texts = [f"{w:,.0f} s" + ("" if key == "serial" else f" · {e['serial']['total_wall_s'] / w:.2f}× faster")
+                 for w, e in zip(walls, exps)]
+        fig.add_bar(y=labels, x=walls, name=name, orientation="h", text=texts, textposition="outside",
+                    textfont=dict(color=TEXT), cliponaxis=False,
+                    marker=dict(color=colour, cornerradius=4, line=dict(color=SURFACE, width=2)),
+                    hovertemplate="%{y}<br>" + name + ": %{x:,.1f} s<extra></extra>")
+    fig.update_layout(barmode="group", bargap=0.3, bargroupgap=0.08)
+    fig.update_yaxes(autorange="reversed")
+    fig.update_xaxes(title="Wall time of the pipeline process (s)",
+                     range=[0, max(e["serial"]["total_wall_s"] for e in exps) * 1.35])
+    return _layout(fig, height=height)
+
+
+def mpi_ranks(ranks: list[dict], height: int = 260) -> go.Figure:
+    """Per rank: seconds loading images vs computing descriptors (the rest of the rank's time is bookkeeping)."""
+    labels = [f"rank {r['rank']} · {r['host']}" for r in ranks]
+    other = [max(r["seconds"] - r.get("load_wait_s", 0) - r.get("descriptor_s", 0), 0) for r in ranks]
+    fig = go.Figure()
+    fig.add_bar(y=labels, x=[r.get("descriptor_s", 0) for r in ranks], name="Computing descriptors",
+                orientation="h", marker=dict(color=NODE_COLOURS[0], line=dict(color=SURFACE, width=2)),
+                hovertemplate="%{y}<br>descriptors %{x:,.1f} s<extra></extra>")
+    fig.add_bar(y=labels, x=[r.get("load_wait_s", 0) for r in ranks], name="Loading images",
+                orientation="h", marker=dict(color=NODE_COLOURS[1], line=dict(color=SURFACE, width=2)),
+                hovertemplate="%{y}<br>loading %{x:,.1f} s<extra></extra>")
+    fig.add_bar(y=labels, x=other, name="Other", orientation="h",
+                marker=dict(color=GRID, cornerradius=4, line=dict(color=SURFACE, width=2)),
+                text=[f"{r['seconds']:,.1f} s · {r['images']} images" for r in ranks], textposition="outside",
+                textfont=dict(color=TEXT), cliponaxis=False,
+                hovertemplate="%{y}<br>other %{x:,.1f} s<extra></extra>")
+    fig.update_layout(barmode="stack", bargap=0.35)
+    fig.update_yaxes(autorange="reversed")
+    fig.update_xaxes(title="Seconds inside the rank", range=[0, max(r["seconds"] for r in ranks) * 1.35])
+    return _layout(fig, height=height)
+
+
+def mpi_cpu(stats: dict, height: int = 280) -> go.Figure:
+    """docker stats: CPU % of one core per container, sampled every second."""
+    fig = go.Figure()
+    for i, node in enumerate(sorted(stats)):
+        series = stats[node]["series"]
+        fig.add_scatter(x=[s[0] for s in series], y=[s[1] for s in series], mode="lines", name=node,
+                        line=dict(color=NODE_COLOURS[i % len(NODE_COLOURS)], width=2),
+                        hovertemplate=f"{node}" + " · %{x}<br>%{y:.0f} % of one core<extra></extra>")
+    fig.update_xaxes(title="Time (IST)", nticks=6)
+    fig.update_yaxes(title="CPU (% of one core)", range=[0, 125])
+    return _layout(fig, height=height)
+
+
+def mpi_scaling(law: dict, height: int = 340) -> go.Figure:
+    """Amdahl from the code's serial part, Amdahl from the measured Karp-Flatt e, Gustafson; the measured point."""
+    from .mpi_runs import amdahl, gustafson
+    n = [1, 2, 4, 8, 16, 32, 64]
+    fig = go.Figure()
+    fig.add_scatter(x=n, y=n, mode="lines", name="ideal (linear)", line=dict(color=NEUTRAL, width=2, dash="dot"),
+                    hoverinfo="skip")
+    curves = ((f"Amdahl, code only (f = {law['f']:.1%})", [amdahl(law["f"], k) for k in n], NODE_COLOURS[0]),
+              (f"Gustafson, work grows with ranks (s = {law['s']:.1%})", [gustafson(law["s"], k) for k in n],
+               NODE_COLOURS[2]),
+              (f"Amdahl with measured e = {law['e']:.3f}", [amdahl(law["e"], k) for k in n], NODE_COLOURS[1]))
+    for name, y, colour in curves:
+        fig.add_scatter(x=n, y=y, mode="lines+markers", name=name, line=dict(color=colour, width=2),
+                        marker=dict(size=8, color=colour, line=dict(color=SURFACE, width=2)),
+                        hovertemplate="%{x} ranks: %{y:.2f}×<extra>" + name + "</extra>")
+    fig.add_scatter(x=[law["p"]], y=[law["S"]], mode="markers+text", name="measured",
+                    marker=dict(size=14, color=BRAND_DEEP, symbol="diamond", line=dict(color=SURFACE, width=2)),
+                    text=[f"measured {law['S']:.2f}× on {law['p']} ranks"], textposition="middle right",
+                    textfont=dict(color=TEXT), hovertemplate="measured: %{y:.2f}× on %{x} ranks<extra></extra>")
+    fig.update_xaxes(type="log", title="MPI ranks (log scale)", tickvals=n, ticktext=[str(k) for k in n])
+    fig.update_yaxes(type="log", title="Speedup over serial (log scale)", tickvals=[1, 2, 4, 8, 16, 32, 64],
+                     ticktext=["1×", "2×", "4×", "8×", "16×", "32×", "64×"])
+    return _layout(fig, height=height)

@@ -1,8 +1,8 @@
 # Presenter app: the whole HPC capstone in one place
 
 A Streamlit app for walking stakeholders through the project end to end: the problem, how we measured, where the
-time went, the three optimisation steps (14,862 s → 1,706 s, **8.71×**), the evidence (correctness, VTune), a live
-run of the detector, lessons, MPI and next steps. It also shows the presentation deck, with speaker notes.
+time went, the three optimisation steps (14,862 s → 1,706 s, **8.71×**), the evidence (correctness, VTune, MPI on
+Docker), a live run of the detector, lessons and next steps. It also shows the presentation deck, with speaker notes.
 
 Every number and chart is computed from the committed run ledger (`final/run_history.jsonl`) and the reports in
 `final/`, so the app shows the same figures as the reports. Nothing is typed in by hand twice.
@@ -21,9 +21,10 @@ Every number and chart is computed from the committed run ledger (`final/run_his
 | Live detector, ground-truth example, before / after gallery | images in `data/raw/`, model bundles in `artifacts/`, run outputs in `results/` | created by the pipeline (sections 3–5); git-ignored |
 | The C++ side of the live race | `cpp/build/…/cricket_features.dll` | `cpp\build.bat` (section 3) |
 | Profiler files, confusion matrices, MPI ping-pong files | `results/profiles/`, `artifacts/*/`, `results/system/` | created by the tools; git-ignored |
+| MPI pipeline runs (4 Docker nodes) | `results/mpi_docker/`, or its committed copy `presenter/evidence/mpi_docker.json` | `docker\mpi\run_mpi_all.bat`; refresh the copy with `..\.venv\Scripts\python.exe -m showcase.mpi_runs` from `presenter/` |
 
 The app works with whatever is present. Missing optional files show a short note with the command that creates
-them. The *Reproduce it* page lists, for this machine, what is present and what is missing.
+them. *Demo readiness on this machine* (an expander on the home page) lists what is present and what is missing.
 
 ## 2. Start the app (the environment already exists)
 
@@ -124,18 +125,16 @@ The sidebar follows the story. Each page ends with *previous / next* links, so y
 | **2 · How we measured** | Measurement method · Run ledger | every run records itself; three levels of correctness check; 49 runs |
 | **3 · Baseline & bottlenecks** | Where the time went · Profiler evidence | four parts, one core busy; interactive Amdahl; idle threads spinning |
 | **4 · Optimisation journey** | The journey · Step 1 · Phase A · Phase B · Efficiency & variance | which method saved how much; before → after per stage; noise |
-| **5 · Evidence** | Correctness & quality · VTune deep dive | scores to 10 digits, the quality gate; threads, libraries, spin |
+| **5 · Evidence** | Correctness & quality · VTune deep dive · MPI lab: cost of a message · MPI pipeline on 4 nodes | scores to 10 digits, the quality gate; threads, libraries, spin; shared memory vs TCP; serial vs 4 ranks at three sizes (1.98–2.34×) |
 | **6 · Live demo** | Live detector · Before / after gallery | run one image live, race Python vs C++; overlays from each run |
-| **7 · Lessons & next steps** | Failures & learnings · MPI lab · What's next | what broke; the cost of a message; the 852 s fold |
-| **Reference** | Reproduce it · Document library · Q&A preparation | readiness and commands; every `.md`, searchable; likely questions |
+| **7 · Lessons** | Failures & learnings | what broke |
 
-**Suggested cuts.** For 10 minutes: Executive summary → The journey → Live detector → What's next. For 30 minutes:
+**Suggested cuts.** For 10 minutes: Executive summary → The journey → Live detector → Failures & learnings. For 30 minutes:
 add Where the time went, Step 1, Phase A, Phase B and Correctness & quality. For a technical review, show every page.
 
 **Presenting tips**
 
-* **Show talking points** (sidebar toggle) adds a short presenter-notes box at the top of every page. Turn it off
-  when the screen is shared, or keep it on as a script.
+* **Talking points**: the orange box at the top of each page holds short presenter notes.
 * **Presentation deck → Keyboard deck**: click into the slide, then ← / → (or Space, Page Up / Down) to move,
   Home / End to jump, **F** for full screen, **N** for the speaker notes. *Slide + speaker notes* shows one slide
   with its notes below it. *All slides* is a thumbnail grid. *Download offline deck* saves a single HTML file
@@ -146,8 +145,6 @@ add Where the time went, Step 1, Phase A, Phase B and Correctness & quality. For
   against the hand-made ground truth and against the batch pipeline's own output.
 * **Before / after gallery** → *Most changed first* finds the images where Phase B moved tiles, almost always at
   an object's edge.
-* **Q&A preparation** → *Ask me a question* gives you a random reviewer question to answer out loud before you
-  reveal the written answer.
 
 ## 7. The deck
 
@@ -159,7 +156,8 @@ how to refresh the snapshot after the deck changes, and how to add an exported P
 2. Save the file in `presenter/deck/exports/`.
 3. The *Presentation deck* page then offers it for download, and shows a PDF inline.
 
-The cover slide still has the `[Team member names]` placeholder. Fill it in on claude.ai, then refresh the snapshot.
+The local copy carries the team's names on the cover and no "Group 03" (edits of 4 Dec, listed in
+`presenter/deck/SOURCE.md`); the claude.ai version does not have them yet.
 
 ## 8. Troubleshooting
 
@@ -167,7 +165,7 @@ The cover slide still has the `[Team member names]` placeholder. Fill it in on c
 |---|---|
 | `Port 8501 is already in use` | Another Streamlit app is running. Use `.\presenter\run.ps1 -Port 8502`, or stop the other one |
 | `Project venv not found` | Run `.\scripts\setup_env.ps1` (section 3) |
-| A page says a file is missing | Optional run output; the note names the command. *Reproduce it* lists every check |
+| A page says a file is missing | Optional run output; the note names the command. *Demo readiness* on the home page lists every check |
 | Live detector: C++ marked ⚠️ | Build the library: `cpp\build.bat`. Python extraction still works |
 | Live detector: no model bundles | Run a preset (section 4), or copy `artifacts/` from the machine that ran it |
 | Charts look unstyled or fonts differ | Fonts load from Google Fonts when online; offline they fall back to Segoe UI / Arial |
@@ -190,7 +188,9 @@ presenter/
     live.py              the live demo: calls cricket_detector's own extractor, predictor and overlay
     steps.py             before → after block shared by the three step pages
     readiness.py         what this machine can show
+    mpi_runs.py          MPI on Docker: reads results/mpi_docker (or evidence/mpi_docker.json), speedup maths
   views/                 one file per page
+  evidence/              committed copies of git-ignored results (mpi_docker.json)
   deck/                  the deck snapshot (see SOURCE.md); exports/ for PPTX / PDF
 ```
 

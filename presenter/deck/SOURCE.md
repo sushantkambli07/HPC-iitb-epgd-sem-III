@@ -11,7 +11,9 @@ presenter app can show the deck without a network connection or a claude.ai logi
 | Copied on | 3 Dec 2026 |
 | Files | `deck.json` (slide order, sections, fonts), `deck.css` (shared styles), `slides/*.html` (one `<section>` per slide; the `<aside>` holds the speaker notes) |
 
-The SHA-256 of every file equals the artifact's own listing at that version, so this is a byte-for-byte copy.
+On 3 Dec the SHA-256 of every file equalled the artifact's own listing at that version.
+
+**Local edits, 4 Dec 2026** (not yet on claude.ai): the cover shows the team's names in place of the `[Team member names]` placeholder, the cover wordmark reads *Cricket object detector*, and "Group 03" was removed from every slide footer. Re-apply these edits after refreshing the snapshot, or make them on claude.ai first.
 
 ## How the app shows it
 

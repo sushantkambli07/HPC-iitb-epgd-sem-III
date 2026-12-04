@@ -58,6 +58,10 @@ SECTIONS: list[tuple[str, list[PageDef]]] = [
                 "F1 at every step, the ±0.01 gate, confusion matrices, tiles that moved"),
         PageDef("views/vtune.py", "VTune deep dive", ":material/monitor_heart:",
                 "Threads, libraries, hotspots and spin; what the profiler could not see"),
+        PageDef("views/mpi.py", "MPI lab: cost of a message", ":material/hub:",
+                "Docker nodes, collectives, and the measured cost of a message inside and between nodes"),
+        PageDef("views/mpi_runs.py", "MPI pipeline on 4 nodes", ":material/lan:",
+                "Ten runs on 4 Dec: serial vs 4 ranks at three sizes, per-rank balance, containers, hotspots"),
     ]),
     ("6 · Live demo", [
         PageDef("views/live.py", "Live detector", ":material/play_circle:",
@@ -65,21 +69,9 @@ SECTIONS: list[tuple[str, list[PageDef]]] = [
         PageDef("views/gallery.py", "Before / after gallery", ":material/compare:",
                 "Overlays of the same image from the baseline, Step 1 / Phase A and Phase B"),
     ]),
-    ("7 · Lessons & next steps", [
+    ("7 · Lessons", [
         PageDef("views/lessons.py", "Failures & learnings", ":material/lightbulb:",
                 "What broke, what did not work as planned, and eight lessons"),
-        PageDef("views/mpi.py", "MPI lab", ":material/hub:",
-                "Three Docker nodes, collectives, and the measured cost of a message"),
-        PageDef("views/next.py", "What's next", ":material/flag:",
-                "Where the remaining 28 minutes go and the next five steps"),
-    ]),
-    ("Reference", [
-        PageDef("views/reproduce.py", "Reproduce it", ":material/terminal:",
-                "Readiness check and every command, from setup to the performance report"),
-        PageDef("views/docs.py", "Document library", ":material/menu_book:",
-                "Every write-up in the repository, rendered and searchable"),
-        PageDef("views/viva.py", "Q&A preparation", ":material/quiz:",
-                "Likely stakeholder and viva questions with evidence-backed answers"),
     ]),
 ]
 
