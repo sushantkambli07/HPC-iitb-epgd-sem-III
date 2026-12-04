@@ -1,6 +1,0 @@
-{
-  "host_wall_s": 259.94,
-  "mpirun_wall_s": 258.65,
-  "stats_csv": "docker_stats_20261204-015833.csv",
-  "baseline": "results/mpi_docker/runs/20261203-201456-run-all-ecf99d/run.json"
-}
