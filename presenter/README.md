@@ -23,7 +23,6 @@ Every number and chart is computed from the committed run ledger (`final/run_his
 | Profiler files, confusion matrices, MPI ping-pong files | `results/profiles/`, `artifacts/*/`, `results/system/` | created by the tools; git-ignored |
 | MPI pipeline runs (4 Docker nodes) | `results/mpi_docker/`, or its committed copy `presenter/evidence/mpi_docker.json` | `docker\mpi\run_mpi_all.bat`; refresh the copy with `..\.venv\Scripts\python.exe -m showcase.mpi_runs` from `presenter/` |
 | Live MPI run | Docker Desktop, the `cricket-mpi:latest` image, `processed_images/processed_images/training_images_50/` and `data/raw/test/` | `cd docker\mpi; docker compose build` once; the page starts Docker Desktop and the four nodes itself |
-| MPI on the laptop | MS-MPI (Windows) or OpenMPI, and a Python with `mpi4py` and the pipeline's packages (the project `.venv` or `.conda-env`); images in `data/raw/test/` | `pip install mpi4py`; the page finds `mpiexec` and the Python itself, and shows a recorded run (`evidence/mpi_scatter_sample.json`) until the first live one |
 
 The app works with whatever is present. Missing optional files show a short note with the command that creates
 them. *Demo readiness on this machine* (an expander on the home page) lists what is present and what is missing.
@@ -129,7 +128,7 @@ The sidebar follows the story. Each page ends with *previous / next* links, so y
 | **3 · Baseline & bottlenecks** | Where the time went · Profiler evidence | four parts, one core busy; interactive Amdahl; idle threads spinning |
 | **4 · Optimisation journey** | The journey · Step 1 · Phase A · Phase B · Efficiency & variance | which method saved how much; before → after per stage; noise |
 | **5 · Evidence** | Correctness & quality · VTune deep dive · MPI lab: cost of a message · MPI pipeline on 4 nodes | scores to 10 digits, the quality gate; threads, libraries, spin; shared memory vs TCP; serial vs 4 ranks at three sizes (1.98–2.34×) |
-| **6 · Live demo** | Live detector · Live MPI run · MPI on the laptop · Before / after gallery | run one image live, race Python vs C++; the MPI pipeline on 50 images across 4 Docker nodes, with steps, containers and processes shown live; a small MPI job on the laptop with its workflow and an animated replay of bcast, scatter, point-to-point messages and Gatherv; overlays from each run |
+| **6 · Live demo** | Live detector · Live MPI run · Before / after gallery | run one image live, race Python vs C++; the MPI pipeline on 50 images across 4 Docker nodes, with steps, containers and processes shown live; overlays from each run |
 | **7 · Lessons** | Failures & learnings | what broke |
 
 **Alternate journey · AMD** (hidden until you switch on *Show the alternate journey (AMD)* in the sidebar; it then
@@ -206,7 +205,6 @@ presenter/
     readiness.py         what this machine can show
     mpi_runs.py          MPI on Docker: reads results/mpi_docker (or evidence/mpi_docker.json), speedup maths
     mpi_live.py          the live MPI run: starts run_pipeline_mpi.sh on the Docker nodes, samples docker stats and ps
-    mpi_scatter.py       MPI on the laptop: runs tools/mpi/mpi_live_demo.py with mpiexec, workflow diagram, animation
   views/                 one file per page
   evidence/              committed copies of git-ignored results (mpi_docker.json)
   deck/                  the deck snapshot (see SOURCE.md); exports/ for PPTX / PDF
