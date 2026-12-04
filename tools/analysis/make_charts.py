@@ -18,7 +18,8 @@ Inputs (all optional; the defaults find the newest files):
 Charts: C1 stage times, C2 groups + Amdahl ceilings, C3 timeline, C4 per-core heatmap,
 C5 memory + disk, C7 hot functions, C8 descriptor cost, C9 Amdahl/Gustafson, C10 roofline,
 C11 top-down, C13 strong scaling, C14 Karp-Flatt + USL, C15 growth with data, C16 noise,
-C17 before/after. (C6 flame graph and C12 uProf views are screenshots, section 9.2.)
+C17 before/after. C12 (uProf per library) is tools/analysis/uprof_charts.py; the C6 flame
+graph and GUI-only uProf views are screenshots, section 9.2.
 
     python tools/analysis/make_charts.py
     python tools/analysis/make_charts.py --run W2=20261204-101500-run-all-ab12cd --pcm results/profiling/pcm/w2_run

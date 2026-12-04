@@ -10,7 +10,7 @@
     D  why: uProf CLI configs on W1; PCM counters on W2 + per-stage join                ~25 min
     E  scaling: RFE thread sweep (E3a) and data-size sweep (E0-scale) on W2             ~75 min
     F  the full 2,282-image run (W3) under the resource monitor + PCM                   ~3.5 h
-    G  charts from everything above (tools/analysis/make_charts.py)                     ~1 min
+    G  charts from everything above (make_charts.py, uprof_charts.py)                    ~1 min
 
   Every step is timed and appended to results\profiling\suite_log.csv
   (phase, step, started, ended, seconds, exit code), and the console shows [n/N] progress.
@@ -166,6 +166,9 @@ Add-Step "G" "charts" {
     $pcm = if (Test-Path results\profiling\pcm\w2\stage_counters.csv) { @("--pcm", "results/profiling/pcm/w2") } else { @() }
     & $Py tools/analysis/make_charts.py @mon @pcm --cprofile results/profiling/C/w1_runall.prof `
         --pyspy results/profiling/C/w2.pyspy.json --descriptors results/profiling/C/descriptor_benchmark.csv
+}
+Add-Step "G" "uProf charts (C12, from the Phase D report.csv files)" {
+    & $Py tools/analysis/uprof_charts.py --sessions results/profiling/D
 }
 
 # ---------------------------------------------------------------- run

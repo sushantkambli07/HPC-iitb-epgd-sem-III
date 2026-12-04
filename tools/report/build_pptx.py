@@ -101,6 +101,10 @@ def gather(main_run: str, figures: Path) -> dict:
             if "holdout_f1_weighted" in training:
                 facts["f1"] = training["holdout_f1_weighted"]
                 facts["best_model"] = training.get("best_model")
+    # per-library uProf table written by tools/analysis/uprof_charts.py
+    up = read_csv(ROOT / "results" / "profiling" / "D" / "uprof_modules.csv")
+    if up is not None and {"library", "IPC", "cpu_time_s"} <= set(up.columns):
+        facts["uprof"] = up
     bench = ROOT / "results" / "benchmarks" / "benchmarks.csv"
     b = read_csv(bench)
     if b is not None and {"experiment", "stage", "params", "warmup"} <= set(b.columns):
@@ -255,6 +259,26 @@ def build(facts: dict, out: Path) -> None:
                 fig / "C10_roofline.png", [t for t in take if t],
                 "PCM's FLOP counter was checked against a GEMM of known speed (61 vs 61.4 GFLOP/s).")
 
+    # 6b inside the CPU: AMD uProf per library
+    up = facts.get("uprof")
+    take = [pending("uProf per-library table (tools/analysis/uprof_charts.py)")]
+    if up is not None:
+        hot = up.dropna(subset=["cpu_time_s"]).sort_values("cpu_time_s", ascending=False)
+        ipc = up.dropna(subset=["IPC", "cpu_time_s"])
+        worst, best = ipc.loc[ipc["IPC"].idxmin()], ipc.loc[ipc["IPC"].idxmax()]
+        take = [f"Most CPU time: {hot.iloc[0].library} ({hot.iloc[0].cpu_time_s:.1f} s) and "
+                f"{hot.iloc[1].library} ({hot.iloc[1].cpu_time_s:.1f} s): per-tile Python and small-array calls",
+                f"Lowest IPC: {worst.library}, {worst.IPC:.2f} with "
+                f"{worst['%RETIRED_BR_INST_MISP']:.0f} % of branches mispredicted (tree building in RFE and RF)"
+                if "%RETIRED_BR_INST_MISP" in up else "",
+                f"Native kernels are efficient: {best.library} runs at IPC {best.IPC:.1f}",
+                f"L1D misses at most {up['%L1_DC_MISSES'].max():.0f} %, DRAM refills near zero: "
+                "the cost is overhead and branches, not memory" if "%L1_DC_MISSES" in up else ""]
+    chart_slide(prs, "Inside the CPU: AMD uProf per library",
+                "Hardware counters on the 40-image run (hotspots + assess configurations)",
+                fig / "C12_uprof_modules.png", [t for t in take if t],
+                "Charts come from AMDuProfCLI report.csv; the GUI screenshots are in the backup slides.")
+
     # 7 growth with data
     chart_slide(prs, "How the stages grow with the data", "40 → 2,282 training images, log–log",
                 fig / "C15_size_scaling.png",
@@ -297,10 +321,14 @@ def build(facts: dict, out: Path) -> None:
                ("Backup: descriptor cost per image", "C8_descriptors.png"),
                ("Backup: Amdahl and Gustafson", "C9_amdahl.png"),
                ("Backup: top-down pipeline slots", "C11_topdown.png"),
+               ("Backup: uProf top-down per library", "C12_uprof_topdown.png"),
+               ("Backup: uProf where L1 misses are served from", "C12_uprof_l1_sources.png"),
                ("Backup: Karp–Flatt and USL", "C14_karp_flatt_usl.png"),
                ("Backup: run-to-run noise", "C16_noise.png"),
                ("Backup: before / after", "C17_before_after.png")]
-    backups += [(f"Backup: AMD uProf — {p.stem}", p.name) for p in sorted(fig.glob("uprof_*.png"))]
+    # GUI screenshots: uprof_<config>_<view>.png -> "AMD uProf GUI — <config>: <view>"
+    backups += [("Backup: AMD uProf GUI — " + p.stem.removeprefix("uprof_").replace("_", " "), p.name)
+                for p in sorted(fig.glob("uprof_*.png"))]
     for heading, name in backups:
         if not (fig / name).is_file():
             continue

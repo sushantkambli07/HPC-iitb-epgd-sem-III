@@ -131,3 +131,49 @@ def test_pcm_samples_are_weighted_by_their_overlap_with_each_stage(tmp_path):
     assert out.loc["b", "gflops"] == pytest.approx(7.5)        # mean of 5..10
     assert out.loc["a", "intensity_flop_per_byte"] == pytest.approx(1.25)
     assert "TOTAL" not in out.index
+
+
+# --------------------------------------------------------------------------- uProf report.csv
+_UPROF_ASSESS = r'''"AMD uProf (Version:6.0.1520.0)"
+EXECUTION
+CPU Details:,"Family(0x1a), Model(0x60), Number of Cores(12)"
+
+"10 HOTTEST FUNCTIONS (Sort Event - CYCLES_NOT_IN_HALT)"
+FUNCTION,"CYCLES_NOT_IN_HALT","RETIRED_INST","IPC","%RETIRED_BR_INST_MISP","%L1_DC_MISSES",Module
+"_sorting.cp313-win_amd64.pyd!0x1",4415.0000,4489.0000,1.0168,12.1,0.04,"c:\x\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+
+"10 HOTTEST MODULES (Sort Event - CYCLES_NOT_IN_HALT)"
+MODULE,"CYCLES_NOT_IN_HALT","RETIRED_INST","IPC","CPI","%RETIRED_BR_INST_MISP","RETIRED_BR_INST_MISP (PTI)","L1_DC_ACCESSES (PTI)","%L1_DC_MISSES","L1_DC_MISSES (PTI)"
+"c:\py\python313.dll",300.0000,700.0000,2.3333,0.43,0.9,2.0,412.0,1.9,7.8
+"c:\x\sklearn\utils\_sorting.cp313-win_amd64.pyd",100.0000,115.0000,1.15,0.87,11.0,18.6,1314.9,0.04,0.57
+
+"10 HOTTEST THREADS (Sort Event - CYCLES_NOT_IN_HALT)"
+'''
+_UPROF_HOTSPOTS = r'''"10 HOTTEST MODULES (Sort Event - CPU_TIME)"
+MODULE,"CPU_TIME" (seconds)
+"c:\py\python313.dll",12.3900
+"c:\x\sklearn\utils\_sorting.cp313-win_amd64.pyd",10.0800
+"c:\x\PIL\_imaging.cp313-win_amd64.pyd",1.0400
+
+'''
+
+
+def test_uprof_report_tables_are_parsed_and_merged_per_library(tmp_path):
+    sys.path.insert(0, str(ROOT / "tools" / "analysis"))
+    import uprof_charts
+
+    for name, text in (("assess", _UPROF_ASSESS), ("hotspots", _UPROF_HOTSPOTS)):
+        (tmp_path / f"uprof_{name}").mkdir()
+        (tmp_path / f"uprof_{name}" / "report.csv").write_text(text, encoding="utf-8")
+
+    funcs = uprof_charts.read_table(tmp_path / "uprof_assess" / "report.csv", "FUNCTIONS")
+    assert funcs["module"].tolist() == ["_sorting"] and funcs["IPC"].iloc[0] == pytest.approx(1.0168)
+
+    mods = uprof_charts.merged_modules(tmp_path)
+    assert mods["module"].tolist() == ["python313.dll", "_sorting", "_imaging"]  # by CPU time
+    assert mods["library"].tolist() == ["CPython interpreter", "sklearn trees: sort", "Pillow"]
+    row = mods.set_index("module").loc["_sorting"]
+    assert row["IPC"] == pytest.approx(1.15) and row["cycles_share_pct"] == pytest.approx(25.0)
+    assert mods.set_index("module")["IPC"].isna().loc["_imaging"]  # only in hotspots
+    assert uprof_charts.cpu_name(uprof_charts.session_meta(tmp_path / "uprof_assess" / "report.csv")) \
+        == "AMD family 1Ah (Zen 5), 12 cores"

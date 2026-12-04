@@ -439,7 +439,7 @@ consistent colour per stage group in every chart.
 | C9 | Amdahl curves S(p) for the measured f (W2 and W3) + Gustafson line | step log | best possible speed-up | 5.1 / slide 5 |
 | C10 | **Roofline**: β lines per cache level, π (1 thread, all threads), stage points | roofs + PCM | compute- vs memory-bound (H2) | 5.1 / slide 5 |
 | C11 | Top-down stacked bars per stage (Retiring, Front-end, Bad spec., Back-end memory/core) | PCM / uProf `pipeline_util` | *why* the core stalls | 5.1 |
-| C12 | IPC and L1D miss % per module (python, cv2, numpy, sklearn) | uProf `assess` | interpreter vs native code | 5.1 |
+| C12 | IPC and L1D miss % per module (python, cv2, numpy, sklearn); C12b top-down and C12c L1 refill sources per module | uProf `hotspots`, `assess`, `pipeline_util`, `data_access` (`tools/analysis/uprof_charts.py`) | interpreter vs native code | 5.1 |
 | C13 | RFE strong scaling: speed-up and efficiency vs `rfe_n_jobs`, ideal line | E3a | does RFE parallelise? (H4) | 4 / slide 6 |
 | C14 | Karp–Flatt e(p) and USL fit for C13 | E3a | serial part vs overhead | 5.2 / slide 6 |
 | C15 | Stage time vs number of images, log–log, with slope labels | E0-scale + W3 | what grows superlinearly (H5) | 5.1 / slide 5 |
@@ -653,8 +653,12 @@ The Summary and Analyze pages then open as in §9.2. Menu names can differ sligh
    symbols (PDB files). Read them per **module** (OpenBLAS = BLAS/GEMM work) rather than per function.
 5. **Python names:** uProf shows the interpreter (`python313.dll`), not Python function names. Use the py-spy flame
    graph for those (§5, P3).
-6. **Turn it into charts:** copy the per-module IPC and miss rates from `report.csv` into chart C12, and the top-down
-   split into C11. `make_charts.py` (§11) reads the CSVs directly.
+6. **Turn it into charts:** `python tools/analysis/uprof_charts.py` reads every `results/profiling/D/uprof_*/report.csv`
+   and draws C12 (CPU time, IPC, branch mispredicts, L1D misses per library), C12b (top-down per library) and C12c
+   (where L1 misses are served from), plus the table `uprof_modules.csv/.md`. No GUI needed; Phase G runs it.
+   The GUI is still needed for the call graph (U3) and the thread timeline (U4).
+   Tip for GUI screenshots: keep the table sorted by `CYCLES_NOT_IN_HALT` (the default). Sorted by CPI, the top
+   rows are functions with only a handful of samples, whose CPI is noise.
 
 ---
 
@@ -810,7 +814,7 @@ status line on and off. 44 tests pass (8 new in `tests/test_profiling_tools.py`)
 | Monitor (C4/C5) | `tools/monitoring/resource_monitor.py` | added `epoch` and disk read/write MB/s columns |
 | Suite (§6) | `tools/profiling/profile_suite.ps1` | phases A–G; every step timed in `results/profiling/suite_log.csv` |
 | Manual uProf (§9.5) | `tools/profiling/uprof_attach_on_stage.ps1` | |
-| Charts (§8) | `tools/analysis/make_charts.py` | C6 (flame graph) and C12 (uProf module view) are screenshots |
+| Charts (§8) | `tools/analysis/make_charts.py`, `tools/analysis/uprof_charts.py` (C12, C12b, C12c) | C6 (flame graph) and the GUI-only uProf views (U3, U4) are screenshots |
 | PPT (§12.2) | `tools/report/build_pptx.py` | numbers read from the measurement files; unmeasured numbers show `[pending: …]` |
 
 Differences from the plan:
@@ -863,3 +867,11 @@ Problems met and fixed during the run (all committed):
   `results/profiling/D/uprof_*` (open with *Import Session* for screenshots U1–U8).
 - PCM kept only the last 1,332 samples (25 min) of the 2 h 20 min W3 run; the join reports the
   coverage (18 %) and the roofline uses the W2 counters. The suite now uses `--interval 8000` for W3.
+
+AMD uProf per library (C12, W1 run, `results/profiling/D/uprof_modules.md`): the most CPU time is in the
+CPython interpreter (12.4 s) and NumPy (12.1 s), then sklearn's tree sort (10.1 s), OpenCV (8.0 s) and
+scikit-image's LBP (5.8 s). The tree sort runs at IPC 1.15 with 11 % of branches mispredicted and 38 % of
+slots lost to bad speculation (RFE / random-forest tree building); the native image kernels run at IPC 4.0
+(LBP) and 5.3 (SciPy ndimage). L1D misses stay at or below 4 % and DRAM refills are near zero: the cost
+is interpreter overhead and branches, not memory (agrees with the roofline). GUI screenshots of the
+function views are in `docs/submission/figures/uprof_*.png`.
