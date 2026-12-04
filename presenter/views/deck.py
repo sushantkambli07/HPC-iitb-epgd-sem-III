@@ -6,7 +6,7 @@ FILE = "views/deck.py"
 LIVE_URL = "https://claude.ai/artifact/WDDjxnYMTb81BvEfCwoiVE"
 
 ui.header("Start here", "Presentation deck",
-          "The 23-slide deck built for the talk, shown from an offline copy in <code>presenter/deck/</code>. "
+          "The 26-slide deck built for the talk, shown from an offline copy in <code>presenter/deck/</code>. "
           "Present it here with speaker notes, as a keyboard-driven deck, or from the downloaded file in a "
           "browser tab at full screen.")
 

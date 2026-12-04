@@ -40,7 +40,7 @@
     <div class="ktile"><p class="ktile-num">3,290</p><p class="ktile-cap">features per tile: HOG, LBP, HSV colour, Gabor, statistics, edge, shape</p></div>
     <div class="ktile"><p class="ktile-num">4.1 h</p><p class="ktile-cap">for one full run of the Python baseline</p></div>
   </div>
-  <p class="foot">Cricket detector · HPC for AI/ML</p>
+  <p class="foot">HPC for AI/ML</p>
   <div class="pg"></div>
   <aside>The pipeline is the Semester 1 notebooks turned into one Python package with a single command, run-all, that runs five stages in order. Extract is the expensive part per image: each photo is resized to 800 by 600, cut into 64 tiles, and each tile gets 3,290 hand-crafted features: HOG alone is 3,168 of them, plus LBP, HSV colour, Gabor, statistics, edge and shape. Train does feature selection, class rebalancing, scaling and PCA, then cross-validates a random forest and an RBF SVC and keeps the better one, which is always the SVC. Predict labels every tile and applies a confidence-margin rule of 0.45. To make the HPC problem big enough, we augmented the data with flips and photometric changes: 326 training photos became 2,282 and 64 test photos became 576, so one full run labels 182,912 tiles. The Python version needed 4.1 hours for that.</aside>
 </section>

@@ -26,11 +26,7 @@ CSS = """
 .alt-card h4 {margin: 0 0 .35rem 0; font-size: 1.05rem; color: #101828;}
 .alt-card p, .alt-card li {font-size: .94rem; color: #3E4A5E; margin: 0;}
 .alt-card.warn {border-left-color: #F79009;}
-.alt-talk {background: #E6F6F4; border-left: 4px solid #0E9384; border-radius: 10px; padding: .7rem 1rem;
-  margin: .2rem 0 1rem 0;}
-.alt-talk b {color: #0B6E63; font-size: .78rem; letter-spacing: .12em; text-transform: uppercase;}
 .sc-flow .step.brand {background: #0B6E63; border-color: #0B6E63;} .sc-flow .n {color: #0B6E63;}
-.alt-talk ul {margin: .3rem 0 0 1.1rem; padding: 0;} .alt-talk li {font-size: .95rem; color: #3E4A5E;}
 </style>
 """
 
@@ -60,11 +56,6 @@ def kpis(items: list[tuple[str, str] | tuple[str, str, bool]], columns: int | No
 
 def card(title: str, body_html: str, kind: str = "") -> None:
     st.markdown(f'<div class="alt-card {kind}"><h4>{ui.esc(title)}</h4>{body_html}</div>', unsafe_allow_html=True)
-
-
-def talking_points(points: list[str]) -> None:
-    items = "".join(f"<li>{p}</li>" for p in points)
-    st.markdown(f'<div class="alt-talk"><b>Talking points</b><ul>{items}</ul></div>', unsafe_allow_html=True)
 
 
 def table(df) -> None:

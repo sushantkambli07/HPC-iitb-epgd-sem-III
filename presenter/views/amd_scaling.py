@@ -31,14 +31,6 @@ if not noise.empty:
 if items:
     amd_ui.kpis(items, columns=len(items))
 
-amd_ui.talking_points([
-    "RFE fits its trees one after another; giving it all threads is a configuration switch worth ≈ 4.75× here. "
-    "The team's Step 1 measured 5.24× for the same switch on the Intel laptop.",
-    "Size changes the order of the work: at 326 images extraction and RFE lead; at 2,282 images the SVC's CV and "
-    "fit lead, because they grow as n^1.7. So the plan for the real workload had to target the SVC (Phase A, B1, B2).",
-    "Two identical runs can differ by tens of percent on a laptop; only effects larger than that spread count.",
-])
-
 st.subheader("Strong scaling of RFE (train.selection, W2)")
 if s:
     c1, c2 = st.columns([1.4, 1])

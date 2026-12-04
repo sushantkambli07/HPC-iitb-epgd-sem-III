@@ -1,0 +1,27 @@
+<section id="amd" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">Alternate journey · AMD Ryzen AI 5 340 · AMD uProf, 3–4 Dec</p>
+    <h2 class="title">Same code on a second laptop: the same bottlenecks</h2>
+  </div>
+  <div class="split">
+    <div class="chart rise" style="--i:1; width:1088px; flex-shrink:0">
+      <div class="chart-head"><p class="lw330">Part of the 8,373 s run</p><p class="f1">Wall time · share of the run</p></div>
+      <div class="bar-row"><p class="bar-label lw330">Model CV + fits</p><div class="bar-track"><div class="bar" style="width:520px"></div><p class="bar-val">3,242 s · 38.7 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw330">Feature selection (RFE)</p><div class="bar-track"><div class="bar" style="width:309px"></div><p class="bar-val">1,927 s · 23.0 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw330">Feature extraction</p><div class="bar-track"><div class="bar" style="width:210px"></div><p class="bar-val">1,308 s · 15.6 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw330">File write / read (CSV)</p><div class="bar-track"><div class="bar" style="width:182px"></div><p class="bar-val">1,134 s · 13.5 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw330">Predict, evaluate, mark</p><div class="bar-track"><div class="bar" style="width:117px"></div><p class="bar-val">728 s · 8.7 %</p></div></div>
+      <div class="bar-row"><p class="bar-label lw330">Other</p><div class="bar-track"><div class="bar" style="width:5px"></div><p class="bar-val">30 s · 0.4 %</p></div></div>
+      <p class="footnote">Semester-1 code, all 2,282 + 576 images, under the resource monitor and uProf PCM. Intel runs were under VTune; one run each, so read the machine ratio as indicative.</p>
+    </div>
+    <div class="stack rise" style="--i:2">
+      <div class="stat hot"><p class="stat-num w200">8,373 s</p><p class="stat-cap">baseline on AMD (Intel 14,862 s), F1 0.9710</p></div>
+      <div class="stat"><p class="stat-num w200">979 s</p><p class="stat-cap">the team’s Phase B code: 8.55× (Intel 8.71×), F1 0.9755</p></div>
+      <div class="stat"><p class="stat-num w200">1.77</p><p class="stat-cap">of 12 logical CPUs busy on average in the baseline</p></div>
+      <div class="stat"><p class="stat-num w200">7.2×</p><p class="stat-cap">Amdahl limit: parallel part f = 0.86</p></div>
+    </div>
+  </div>
+  <p class="foot">Sources: results/timings/step_log.csv, docs/hpc/PROFILING_PLAN.md §16.1</p>
+  <div class="pg"></div>
+  <aside>To check that our diagnosis was not a property of one machine, we repeated the work on a second laptop, an AMD Ryzen AI 5 340 with Zen 5 cores, and profiled it with AMD’s own tool, uProf, writing every hypothesis down before measuring it. The Semester-1 code took 8,373 seconds there, against 14,862 on the Intel laptop, but the shape is the same: model cross-validation and fits are the largest part at 39 %, then RFE at 23 %, extraction 16 % and the CSV files 13 %. On average only 1.8 of 12 logical CPUs were busy, so again one core does the work. The parallelisable share is 0.86, an Amdahl ceiling of about 7 times. Then we ran the team’s Phase B code on the same AMD laptop: 979 seconds, 8.55 times faster, against 8.71 on Intel, with F1 0.9755. Two machines and two profilers, one verdict.</aside>
+</section>

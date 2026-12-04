@@ -36,13 +36,6 @@ rows = [{"Image": n,
         for n in test_names]
 table = pd.DataFrame(rows)
 
-ui.talking_points([
-    "Left to right: the same image through the baseline, Step 1 / Phase A and Phase B. The colours are the model's "
-    "labels: green Ball, red Bat, blue Stump.",
-    "Step 1 and Phase A are bit-identical, so they share one column.",
-    "Changes in Phase B sit at object borders: 98.6 % of the changed tiles have Background on one side.",
-])
-
 if not table.empty:
     ui.kpis([
         (f"{len(table):,}", "augmented test images, overlays from each run"),

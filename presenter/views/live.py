@@ -31,14 +31,6 @@ if not models:
     ui.footer(FILE)
     st.stop()
 
-ui.talking_points([
-    "Pick an image the model has never seen (augmented test set) and run it: 64 tiles, each classified.",
-    "Use <b>Race</b> to time the Python baseline descriptors against the C++/OpenMP library on the same image: "
-    "the per-image version of the 5.9× extraction speedup.",
-    "On a training image the page also compares with the hand-made ground truth and with what the batch pipeline "
-    "wrote for the same image, proving the live run is the pipeline's run.",
-])
-
 with st.container(border=True):
     k1, k2 = st.columns([1.2, 1])
     with k1:

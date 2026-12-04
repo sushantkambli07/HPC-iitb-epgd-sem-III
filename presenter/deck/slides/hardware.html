@@ -27,7 +27,7 @@
       <p class="citem"><span class="em">Timings move with the machine state:</span> battery and background apps changed one run by 2×.</p>
     </div>
   </div>
-  <p class="foot">Source: final/HARDWARE.md · Cricket detector · HPC for AI/ML</p>
+  <p class="foot">Source: final/HARDWARE.md · HPC for AI/ML</p>
   <div class="pg"></div>
   <aside>Every number in this talk comes from this one laptop, so it is worth a minute. It is a 13th-generation Core i7 U-series chip: only 2 of its 10 cores are fast performance cores, the other 8 are efficiency cores that do roughly half to two-thirds of the work per thread. All of them share a 15 watt power budget, one 12 MB L3 cache and about 42.7 GB/s of memory bandwidth. So a perfectly parallel stage should top out around 5 to 7 times, not 12. There is no CUDA GPU, so GPU techniques from the course were out of scope. Two details mattered later: the disk had only 1.9 GB free when we started the big runs, and the laptop has only Wi-Fi, which matters for MPI across two machines. And because it is a laptop, timings move with the power state: one rerun on battery with apps open took twice as long.</aside>
 </section>

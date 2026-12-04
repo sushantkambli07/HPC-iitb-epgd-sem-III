@@ -1,0 +1,31 @@
+<section id="uprof" data-transition="fade">
+  <div class="head">
+    <p class="eyebrow">Inside the CPU · AMD uProf hardware counters</p>
+    <h2 class="title">Overhead and branches, not memory</h2>
+  </div>
+  <div class="split">
+    <div class="col rise" style="--i:1; width:900px; flex-shrink:0">
+      <p class="ev-sub">CPU time per library, with the counters that explain it</p>
+      <table class="mtable tight">
+        <tr class="hrow"><th style="width:290px">Library</th><th class="r" style="width:110px">CPU s</th><th class="r" style="width:100px">IPC</th><th class="r" style="width:170px">Mispredict</th><th class="r" style="width:170px">Bad spec.</th></tr>
+        <tr><td>CPython interpreter</td><td class="r">12.4</td><td class="r">2.38</td><td class="r">0.9 %</td><td class="r">4.5 %</td></tr>
+        <tr><td>NumPy core</td><td class="r">12.1</td><td class="r">2.99</td><td class="r">0.9 %</td><td class="r">4.1 %</td></tr>
+        <tr><td>sklearn tree sort</td><td class="r">10.1</td><td class="r warn">1.15</td><td class="r warn">11.0 %</td><td class="r warn">37.6 %</td></tr>
+        <tr><td>OpenCV</td><td class="r">8.0</td><td class="r">2.56</td><td class="r">0.7 %</td><td class="r">1.9 %</td></tr>
+        <tr><td>scikit-image LBP</td><td class="r">5.8</td><td class="r hot">4.02</td><td class="r">0.3 %</td><td class="r">1.8 %</td></tr>
+        <tr><td>sklearn split criterion</td><td class="r">4.5</td><td class="r hot">3.95</td><td class="r">0.2 %</td><td class="r">4.1 %</td></tr>
+      </table>
+      <p class="footnote">W1 run (40 + 10 images). Mispredict: % of branches; bad spec.: % of pipeline slots lost. L1D misses ≤ 4 %, DRAM refills near zero.</p>
+    </div>
+    <div class="ccard rise" style="--i:2">
+      <p class="step-tag">What the counters say</p>
+      <div class="arow"><p class="anum">4 %</p><p class="atext">of the 1-thread compute roof for extraction, at 3 % of DRAM bandwidth: far below both roofs</p></div>
+      <div class="arow"><p class="anum">43 %</p><p class="atext">of extraction’s pipeline slots are front-end bound: interpreter overhead</p></div>
+      <div class="arow"><p class="anum">4.75×</p><p class="atext">RFE on 12 threads; USL σ = 0.16, κ ≈ 0: contention, not coherency</p></div>
+      <p class="ccard-concl">VTune’s counters read 0 on Intel. uProf shows why: serial Python and branchy tree code, not the hardware.</p>
+    </div>
+  </div>
+  <p class="foot">Sources: results/profiling/D/uprof_modules.md, results/profiling/pcm/w2</p>
+  <div class="pg"></div>
+  <aside>On the Intel laptop VTune could not read hardware counters, because Memory Integrity blocks its driver. On the AMD laptop uProf could, so this slide explains why the code is slow. Per library, the most CPU time goes to the Python interpreter and to NumPy, then scikit-learn’s tree sort, which builds the random forests inside RFE. That sort is the outlier: it retires only 1.15 instructions per cycle, mispredicts 11 % of its branches and loses 38 % of its pipeline slots to bad speculation. The native image kernels are efficient: LBP and the split criterion run at about 4 instructions per cycle. Cache misses stay at or below 4 % and almost nothing comes from DRAM. The roofline agrees: extraction runs at 4 % of the one-thread compute roof and 3 % of the memory bandwidth, and 43 % of its slots are front-end bound, which is interpreter overhead. Finally, RFE on 12 threads instead of 1 is 4.75 times faster, and the Universal Scalability Law fit says the loss is contention, sigma 0.16, with no coherency term. The cure is the one we applied: less Python, fewer passes and parallel trees, not faster memory.</aside>
+</section>

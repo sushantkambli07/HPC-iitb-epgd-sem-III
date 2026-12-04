@@ -9,14 +9,6 @@ ui.header("4 · Optimisation journey · Step 1 · 28 Nov", "C++/OpenMP extractio
           "loop over tiles, the feature tables became binary, and the forest inside RFE got every core.")
 steps.summary("step1", "identical to the baseline")
 
-ui.talking_points([
-    "Same numbers first: the C++ copies NumPy's summation, binning and percentile rules with FMA off, so features "
-    "match Python to 1e-9. 8 of 182,912 tiles moved, all on a decision boundary; F1 identical.",
-    "Faster, not cheaper: CPU time per image went <i>up</i> (1.27 → 1.45 s) while wall time fell 5.9×.",
-    "Amdahl warned us at once: with these three parts at zero the run could not go below 6,695 s, because the "
-    "untouched SVC was now 67 % of it.",
-])
-
 tab1, tab2, tab3 = st.tabs(["C++ / OpenMP descriptors (5.88×)", "Binary feature tables (39×)",
                             "RFE on all cores (5.24×)"])
 with tab1:

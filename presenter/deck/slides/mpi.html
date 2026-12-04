@@ -1,6 +1,6 @@
 <section id="mpi" data-transition="fade">
   <div class="head">
-    <p class="eyebrow">Distributed memory · in progress</p>
+    <p class="eyebrow">Distributed memory · the lab, 2 Dec</p>
     <h2 class="title">MPI: the cost of communication, measured</h2>
   </div>
   <div class="grid3 rise" style="--i:1">
@@ -22,12 +22,13 @@
       <p class="footnote">Across nodes, latency is ≈ 10× higher and 1 MB bandwidth 2.7× lower, inside one PC. Real Wi-Fi will be far slower.</p>
     </div>
     <div class="ccard rise" style="--i:3">
-      <p class="step-tag">What we expect next</p>
-      <p class="citem"><span class="em">One laptop, MPI extraction:</span> 443 s → ≈ 250–320 s; whole run ≈ 1,450–1,650 s.</p>
-      <p class="citem"><span class="em">Two laptops over Wi-Fi:</span> a 1.92 GB gather at 50–100 MB/s costs 20–40 s against ≈ 150 s of extraction per node.</p>
+      <p class="step-tag">What 4 Dec showed</p>
+      <p class="citem"><span class="em">Large messages work:</span> 803 MB gathered in 5.8 s.</p>
+      <p class="citem"><span class="em">One laptop caps it:</span> 4 ranks give 2.0–2.3×.</p>
+      <p class="citem"><span class="em">Next, two laptops on Wi-Fi:</span> a 1.92 GB gather at 50–100 MB/s costs 20–40 s vs ≈ 150 s of extraction per node.</p>
     </div>
   </div>
   <p class="foot">Sources: runbook/MPI_PLAN.md, results/system/pingpong_docker_*.txt (2 Dec)</p>
   <div class="pg"></div>
-  <aside>The last technique is still in progress: MPI, the distributed-memory model from weeks 9 to 11. Before splitting the real work across machines, we built a small lab: three Docker containers acting as three nodes, four virtual CPUs each, running Open MPI with mpi4py. A hello-world checks the collectives we will need, broadcast, a cyclic split of the images, gather, allreduce and reduce, and they all return the expected sum. We also hashed every image on Windows and inside Docker to prove both sides see identical data. Then we measured the cost of a message. Between two ranks on one node, MPI uses shared memory: under a microsecond of latency and up to 11 GB/s. Between two containers it goes through TCP: about ten times the latency and less than half the bandwidth, and that is still inside one PC; real Wi-Fi will be much slower. That is why the plan sends only large, rare messages. What we expect: MPI extraction on this laptop should cut extraction from 443 to roughly 250–320 seconds, because the serial Python step then runs in every rank; and across two laptops, gathering 1.92 GB of features should cost 20 to 40 seconds against about 150 seconds of extraction per node.</aside>
+  <aside>The last technique is MPI, the distributed-memory model from weeks 9 to 11. Before splitting the real work across machines, we built a small lab: three Docker containers acting as three nodes, four virtual CPUs each, running Open MPI with mpi4py. A hello-world checks the collectives we will need, broadcast, a cyclic split of the images, gather, allreduce and reduce, and they all return the expected sum. We also hashed every image on Windows and inside Docker to prove both sides see identical data. Then we measured the cost of a message. Between two ranks on one node, MPI uses shared memory: under a microsecond of latency and up to 11 GB/s. Between two containers it goes through TCP: about ten times the latency and less than half the bandwidth, and that is still inside one PC; real Wi-Fi will be much slower. That is why the design sends only large, rare messages, and the next slide shows it worked: on four nodes the whole feature table reaches rank 0 in under six seconds. Across two laptops over Wi-Fi, gathering 1.92 GB of features should cost 20 to 40 seconds against about 150 seconds of extraction per node; that is the next measurement.</aside>
 </section>

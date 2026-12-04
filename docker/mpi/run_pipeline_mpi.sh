@@ -8,7 +8,8 @@
 #       -o storage.dtype=float32 -o features.storage=npz      # all images on an 8 GB laptop
 #   docker compose exec -u mpiuser -e STAGES=extract,label,train,predict node1 bash docker/mpi/run_pipeline_mpi.sh
 #
-# Outputs go to results/mpi_docker/ (features, runs, artifacts), never over the main results.
+# Outputs go to results/mpi_docker/ (features, runs, artifacts), never over the main results;
+# OUT=<folder> sends them elsewhere.
 # Extra arguments are passed to cricket-detector, e.g. -o features.backend=cpp (hybrid MPI x OpenMP).
 # SERIAL=1 runs the plain serial pipeline on node1 (the baseline for speedup).
 # PROFILE=1 runs every rank under cProfile (results/mpi_docker/profiles/rank<r>.prof);
@@ -21,7 +22,7 @@ STAGES=${STAGES:-extract}   # run-all stages; extract is the distributed one
 PROFILE=${PROFILE:-0}       # 1 = cProfile on every rank
 SERIAL=${SERIAL:-0}         # 1 = serial baseline: normal pipeline on node1, no MPI at all
 TRAIN_IMAGES=${TRAIN_IMAGES:-}  # training-image folder, relative to the repo; empty = data/raw/train
-OUT=results/mpi_docker
+OUT=${OUT:-results/mpi_docker}  # output folder, relative to the repo (the presenter's live demo uses results/mpi_live)
 
 ENTRY=(python3 -m cricket_detector)
 rm -rf "$OUT/profiles"            # profiles always belong to the latest run only

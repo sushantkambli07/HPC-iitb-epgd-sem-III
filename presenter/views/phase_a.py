@@ -10,15 +10,6 @@ ui.header("4 · Optimisation journey · Step 2 · Phase A · 29 Nov", "Same answ
           "The biggest win came from noticing work that nobody used.")
 steps.summary("phaseA", "bit-identical")
 
-ui.talking_points([
-    "<b>A1, the big insight:</b> <code>probability=True</code> makes libsvm run its own internal 5-fold CV in every "
-    "fit, only to calibrate probabilities. The CV score uses <code>predict</code>, which never looks at them. Turning "
-    "it off inside the folds made each fold 3.2× cheaper.",
-    "<b>A2:</b> all ten folds and both final fits as one task list on a process pool, longest first.",
-    "Result: bit-identical. Same scores to every digit, same 19,356 support vectors, byte-identical output file; a "
-    "test checks it for every switch.",
-])
-
 st.subheader("The seven changes")
 st.markdown("""| ID | Change | Stage | Before → after | Speedup |
 |---|---|---|---:|---:|

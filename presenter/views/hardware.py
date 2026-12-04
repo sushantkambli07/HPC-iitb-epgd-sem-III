@@ -19,15 +19,6 @@ ui.kpis([
     ("No CUDA", "Intel Iris Xe only: GPU techniques were out of scope"),
 ], columns=5)
 
-ui.talking_points([
-    "Only 2 of the 10 cores are fast. Counting an E-core as ½–⅔ of a P-core, the chip is worth about "
-    "<b>6–7 P-cores</b>, so a perfectly parallel stage tops out around <b>5–7×</b>, not 12×.",
-    "All cores share one 15 W budget: the more cores are busy, the lower each one's clock.",
-    "Two details mattered later: <b>1.9 GB free disk</b> when the big runs started, and <b>Wi-Fi only</b> "
-    "(no Ethernet) for MPI across two laptops.",
-    "A laptop's state moves timings: one rerun on battery with apps open took <b>2×</b> as long.",
-])
-
 left, right = st.columns([1.1, 1])
 with left:
     st.subheader("The chip")

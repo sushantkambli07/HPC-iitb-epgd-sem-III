@@ -9,14 +9,6 @@ ui.header("7 · Lessons", "What broke, what surprised us, what we would tell the
           "Every failure is kept in the run ledger and written up in the runbook, so the next attempt does not "
           "repeat it. Several of them changed the plan for the better.")
 
-ui.talking_points([
-    "The first wall was storage, not compute: CSV text filled the disk twice. Fixing it became a 39× speedup.",
-    "Noise is real: the same Phase A code took 2× as long on battery with IDEs open. Since then we log the machine "
-    "state before every run.",
-    "We threw away our first B1 calibration because it moved probabilities by up to 0.45; libsvm's own pairwise "
-    "method moves them by at most 0.06.",
-])
-
 tab1, tab2, tab3 = st.tabs(["Failures", "Setbacks", "Eight learnings"])
 with tab1:
     st.markdown("""| What broke | Why | What we changed |

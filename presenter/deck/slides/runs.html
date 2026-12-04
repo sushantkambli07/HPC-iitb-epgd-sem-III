@@ -1,7 +1,7 @@
 <section id="runs" data-transition="fade">
   <div class="head">
-    <p class="eyebrow">All the runs · 21 Nov – 2 Dec 2026</p>
-    <h2 class="title">49 recorded runs in ten days, plus an MPI lab</h2>
+    <p class="eyebrow">All the runs · 21 Nov – 4 Dec 2026</p>
+    <h2 class="title">49 recorded runs in ten days, then MPI and a second laptop</h2>
   </div>
   <div class="stats4 rise" style="--i:1">
     <div class="stat hot"><p class="stat-num">49</p><p class="stat-cap">runs recorded</p></div>
@@ -10,7 +10,7 @@
     <div class="stat warn"><p class="stat-num">4</p><p class="stat-cap">failed runs</p></div>
   </div>
   <div class="rise" style="--i:2">
-    <table class="mtable">
+    <table class="mtable tight">
       <tr class="hrow"><th style="width:140px">Date</th><th style="width:340px">Workload</th><th style="width:640px">Runs</th><th>Result</th></tr>
       <tr><td>21–27 Nov</td><td>Original 326 + 64</td><td>10 × run-all, Python (one under cProfile)</td><td>608–1,733 s; F1 0.9014 every time</td></tr>
       <tr><td>21–27 Nov</td><td>Smoke, single stages</td><td>2 smoke runs, 6 profiled single stages</td><td>cProfile ×1.07, tracemalloc ×3.46</td></tr>
@@ -20,10 +20,11 @@
       <tr><td>28 Nov</td><td>All augmented</td><td>C++/OpenMP preset under VTune</td><td><span class="warn">2 failed at start-up</span>, then 7,557 s</td></tr>
       <tr><td>29 Nov</td><td>All augmented</td><td>Phase A, then the same preset again</td><td>3,236 s; rerun 6,596 s</td></tr>
       <tr><td>30 Nov</td><td>All augmented</td><td>Phase B × 4, under 4 VTune analyses</td><td class="hot">1,706–2,078 s; F1 0.9759</td></tr>
-      <tr><td>2 Dec</td><td>Docker, 3 containers</td><td>MPI hello world, ping-pong, data hashes</td><td>all checks pass</td></tr>
+      <tr><td>2–4 Dec</td><td>Docker, 3 then 4 nodes</td><td>MPI checks and ping-pong, then 10 × extraction</td><td>checks pass; <span class="hot">1.98–2.34×</span> on 4 ranks</td></tr>
+      <tr><td>3–4 Dec</td><td>AMD laptop, all augmented</td><td>Baseline and Phase B under AMD uProf</td><td>8,373 s → 979 s; F1 0.9755</td></tr>
     </table>
   </div>
-  <p class="foot">Source: final/run_history.jsonl, final/RESULTS.md · Cricket detector · HPC for AI/ML</p>
+  <p class="foot">Sources: final/run_history.jsonl, results/timings/step_log.csv, results/mpi_docker</p>
   <div class="pg"></div>
-  <aside>This is every run the pipeline recorded, 49 in ten days. 25 were complete five-stage pipelines; the rest were single stages, data checks and profiling. 19 ran under a profiler: 12 under VTune, 5 under cProfile and 2 under tracemalloc. On the original 326 photos we ran the Python pipeline ten times: the time ranged from 608 to 1,733 seconds depending on the machine state, but the F1 was 0.9014 every single time, so the pipeline is deterministic. On 27 November we moved to the augmented set: 500 images worked, but both attempts on all 2,858 images failed because the disk filled up. On 28 November we got the Python baseline, 14,862 seconds, and the first optimised C++ run, 7,557 seconds, after two runs that failed at start-up. Phase A followed on the 29th, and Phase B on the 30th, which we ran four times under four different VTune analyses. On 2 December we started the MPI lab in Docker. The rerun on the 29th, 6,596 seconds for the same preset, is a story of its own on the failures slide.</aside>
+  <aside>This is every run the pipeline recorded, 49 in ten days. 25 were complete five-stage pipelines; the rest were single stages, data checks and profiling. 19 ran under a profiler: 12 under VTune, 5 under cProfile and 2 under tracemalloc. On the original 326 photos we ran the Python pipeline ten times: the time ranged from 608 to 1,733 seconds depending on the machine state, but the F1 was 0.9014 every single time, so the pipeline is deterministic. On 27 November we moved to the augmented set: 500 images worked, but both attempts on all 2,858 images failed because the disk filled up. On 28 November we got the Python baseline, 14,862 seconds, and the first optimised C++ run, 7,557 seconds, after two runs that failed at start-up. Phase A followed on the 29th, and Phase B on the 30th, which we ran four times under four different VTune analyses. On 2 December we started the MPI lab in Docker, and on 4 December ran the extraction stage on four Docker nodes: ten runs, four ranks about twice as fast as one process. On 3 and 4 December we also repeated the baseline and Phase B on a second, AMD laptop under AMD uProf: 8,373 seconds before, 979 after. The rerun on the 29th, 6,596 seconds for the same preset, is a story of its own on the failures slide.</aside>
 </section>

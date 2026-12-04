@@ -19,7 +19,7 @@ SECTIONS: list[tuple[str, list[PageDef]]] = [
         PageDef("views/home.py", "Executive summary", ":material/home:",
                 "The result in one screen: 4.1 hours to 28 minutes, same answers"),
         PageDef("views/deck.py", "Presentation deck", ":material/slideshow:",
-                "The 23-slide deck with speaker notes, full-screen and offline copies"),
+                "The 26-slide deck with speaker notes, full-screen and offline copies"),
     ]),
     ("1 · The problem", [
         PageDef("views/problem.py", "Detector & workload", ":material/sports_cricket:",
@@ -66,6 +66,8 @@ SECTIONS: list[tuple[str, list[PageDef]]] = [
     ("6 · Live demo", [
         PageDef("views/live.py", "Live detector", ":material/play_circle:",
                 "Run the trained model on any image, Python vs C++/OpenMP extraction, timed"),
+        PageDef("views/mpi_live.py", "Live MPI run", ":material/dns:",
+                "Start the MPI pipeline on 50 images across 4 Docker nodes and watch the containers work"),
         PageDef("views/gallery.py", "Before / after gallery", ":material/compare:",
                 "Overlays of the same image from the baseline, Step 1 / Phase A and Phase B"),
     ]),

@@ -28,14 +28,6 @@ ui.kpis([
     (f"{n_runs}", f"recorded runs in ten days ({n_full} full pipelines), every number traceable"),
 ], columns=5)
 
-ui.talking_points([
-    "The detector is our Semester-1 project; in this capstone we did not change <i>what</i> it learns, only "
-    "<i>how fast</i> the whole pipeline runs.",
-    f"Python baseline {base['total_wall_s']:,.0f} s (4.1 h) → Phase B {b['total_wall_s']:,.0f} s (28 min) on the "
-    "same laptop: three steps, each measured and each checked for correctness.",
-    "Every number in this app is read from the run ledger the pipeline writes itself; nothing was copied by hand.",
-])
-
 left, right = st.columns([1.35, 1])
 with left:
     st.subheader("Three steps, four full runs")

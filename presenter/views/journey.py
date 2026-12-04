@@ -18,15 +18,6 @@ ui.kpis([
     (f"{b['f1']:.4f}", f"hold-out F1, was {base['f1']:.4f}: inside the ±0.01 gate"),
 ], columns=4)
 
-ui.talking_points([
-    "Step 1 halved the run, Phase A halved it again with bit-identical results, Phase B nearly halved it once more "
-    "within a quality gate set in advance.",
-    "Every speedup moved the bottleneck: extraction and RFE first, then the SVC's CV folds, then one serial SVC "
-    "fit, now one CV fold.",
-    "Caveat to say out loud: all four runs were made under the VTune profiler, one run each; they compare with each "
-    "other. Controlled timings without the profiler are still to do.",
-])
-
 st.subheader("Wall time of each full run")
 ui.show_chart(charts.totals(height=280))
 

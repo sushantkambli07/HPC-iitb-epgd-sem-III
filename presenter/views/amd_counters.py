@@ -35,16 +35,6 @@ if not mods.empty:
                       f"(IPC {t['IPC']:.2f}): RFE's tree building"))
 amd_ui.kpis(items, columns=len(items))
 
-amd_ui.talking_points([
-    "Extraction is far from both roofs: it is neither compute-bound nor memory-bound, it is <b>overhead-bound</b> "
-    "(the Python interpreter and many small NumPy calls per tile). That is why moving the descriptors to C++ "
-    "(the team's Step 1) was the right first move, and why it gave much more than a faster core could.",
-    "The native kernels themselves (LBP, SciPy filters) run at IPC 4–5: the libraries are fine; the glue around them "
-    "is the cost.",
-    "RFE's tree sort mispredicts branches and loses a third of its slots to bad speculation: data-dependent splits. "
-    "More threads (Step 1) help; a faster core alone does not.",
-])
-
 st.subheader("Roofline: every stage of the baseline against this laptop's limits")
 show_all = st.toggle("Show every stage (not only the four largest)", key="amd_roof_all")
 pts = pcm.sort_values("wall_s", ascending=False)

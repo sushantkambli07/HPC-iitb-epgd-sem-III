@@ -11,15 +11,6 @@ ui.header("4 · Optimisation journey · Step 3 · Phase B · 30 Nov", "Remove wo
           "set before the run. None of its four changes adds parallelism; each one removes work.")
 steps.summary("phaseB", "within the ±0.01 gate")
 
-ui.talking_points([
-    "<b>B1</b> removed the 1,616 s bottleneck: we already run five CV folds, so we fit libsvm's own pairwise Platt "
-    "calibration on their decision values instead of five extra internal fits. Our version matches libsvm's to "
-    "4 × 10⁻¹⁶ on the same inputs.",
-    "<b>B3</b>: RFE on every object tile but only 35,000 of 130,151 background tiles: 35 % of the rows, 23 % of the "
-    "time, because a tree's cost grows faster than its rows.",
-    "1,529 s saved: B1 762 s, B3 537 s, B2 177 s, the rest 55 s. The hold-out F1 rose to 0.9759.",
-])
-
 c1, c2, c3, c4 = st.columns(4)
 for col, (bid, title, text, gain) in zip((c1, c2, c3, c4), [
     ("B1", "Calibrate from the CV folds", "Each fold returns its one-vs-one decision values; pairwise Platt sigmoids "

@@ -13,7 +13,7 @@
     <div class="dkcard rise" style="--i:7"><h3 class="dk-title">A laptop is a noisy lab</h3><p class="dk-text">Battery and open apps changed one run by 2×. Log the machine state; use medians.</p></div>
     <div class="dkcard rise" style="--i:8"><h3 class="dk-title">Profilers cost time too</h3><p class="dk-text">Our headline runs were all under VTune; clean repeats without it come next.</p></div>
   </div>
-  <p class="foot">Cricket detector · HPC for AI/ML</p>
+  <p class="foot">HPC for AI/ML</p>
   <div class="pg"></div>
   <aside>If we started again, these are the eight things we would tell ourselves. Measure first: the profiler stopped us from wasting time on an optimisation that could only save 4.5 %, and showed us a problem we would never have guessed, idle threads spinning. Remove work before adding cores: our three biggest single gains came from not doing work twice, and on this laptop parallelism alone stops at 5 to 7×. Let Amdahl’s law choose what to do next: every time we fixed the biggest stage, a different one became the critical path. Text formats are not free: writing CSV was CPU work, and it also filled the disk. Decide how you will prove correctness before you change anything. Take control of every thread pool, because each library starts its own. Treat a laptop as a noisy lab: write down its state and repeat runs. And remember the profiler changes the timing too: all our headline numbers were measured under VTune, so the next job is clean repeated runs without it.</aside>
 </section>

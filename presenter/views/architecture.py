@@ -9,14 +9,6 @@ ui.header("1 · The problem", "Architecture & code",
           "every command, and switches for each optimisation. Defaults reproduce the baseline; presets turn the "
           "optimisations on and write to their own folders.")
 
-ui.talking_points([
-    "Five stages, each a command with a file contract between them, so any stage can be timed, profiled, "
-    "replaced (Python → C++) or parallelised on its own.",
-    "Every optimisation is a configuration switch that is <b>off by default</b>; a preset turns a set of them on "
-    "and writes to its own output folders, so earlier results are never overwritten.",
-    "Data are frozen with a SHA-256 manifest, so every run uses exactly the same images.",
-])
-
 tab1, tab2, tab3, tab4 = st.tabs(["System architecture", "HPC target architecture", "Configuration & presets",
                                   "Repository & commands"])
 with tab1:

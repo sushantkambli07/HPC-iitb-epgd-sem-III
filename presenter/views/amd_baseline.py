@@ -20,7 +20,6 @@ amd_ui.header(f"The Semester-1 code on AMD: {total:,.0f} s ({data.fh(total)})",
               "team's baseline page, so the two can be read side by side.")
 
 shares = {p: groups[p] / total * 100 for p in data.PARTS}
-f, limit = amd.amdahl_limit(groups, total)
 amd_ui.kpis([
     (f"{intel['total_wall_s'] / total:.2f}×", f"faster than the Intel baseline ({intel['total_wall_s']:,.0f} s), "
      "same code: the machine alone", True),
@@ -30,18 +29,6 @@ amd_ui.kpis([
     (f"{shares['File write / read']:.0f} %", f"CSV text write / read ({groups['File write / read']:,.0f} s)"),
     (f"{mon['peak_tree_rss_mb'] / 1000:.1f} GB" if mon else "–", "peak memory of the process tree"),
 ], columns=6)
-
-ratios = amd.parts_vs_intel("base", "amd_base").set_index("Part")["Intel ÷ AMD"]
-fast = max((p for p in data.PARTS if p != "Other"), key=lambda p: ratios.get(p) or 0)
-slow = min((p for p in data.PARTS if p != "Other"), key=lambda p: ratios.get(p) or 99)
-amd_ui.talking_points([
-    f"Same order of parts as on Intel. The newer chip helps most in <b>{fast.lower()}</b> "
-    f"({ratios[fast]:.2f}×) and least in <b>{slow.lower()}</b> ({ratios[slow]:.2f}×).",
-    "Every part is faster on AMD, but not by the same factor: the machine ratio depends on what each stage "
-    "spends its time on, so a single 'this chip is X× faster' number would mislead.",
-    f"Amdahl on this run: {f:.0%} of the time is in parts that can run in parallel, so parallelism alone tops "
-    f"out at {limit:.1f}×.",
-])
 
 st.subheader("Part by part: the same code on two laptops")
 df = amd.parts_vs_intel("base", "amd_base")
