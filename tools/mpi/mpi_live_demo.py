@@ -16,8 +16,10 @@ The communication pattern (SPMD: rank 0 is the root AND does its share of the wo
   5. ``Gatherv``  every rank's feature block (float32) lands on rank 0 as one raw buffer
   6. ``reduce``   MAX / MIN of the compute times (parallel time, load imbalance) and SUM of the tiles
 
-Usage (one OpenCV/BLAS thread per rank):
-    set OMP_NUM_THREADS=1 && mpiexec -n 4 python tools/mpi/mpi_live_demo.py --n 12 --out run.json
+Usage: on the Docker nodes (docker/mpi), the way the presenter page runs it (one OpenCV/BLAS thread per rank):
+    cd docker/mpi
+    docker compose exec -T -u mpiuser node1 mpirun --hostfile docker/mpi/hostfile -np 4 --map-by node         --mca btl self,vader,tcp --mca btl_tcp_if_include eth0 --mca oob_tcp_if_include eth0         -x PYTHONPATH=/work/src -x OMP_NUM_THREADS=1         python3 tools/mpi/mpi_live_demo.py --n 8 --images /work/data/raw/test --out /work/results/mpi_scatter/run.json
+Any other MPI works too (mpirun -np 4 python3 tools/mpi/mpi_live_demo.py --n 8 --out run.json).
 """
 from __future__ import annotations
 
@@ -223,8 +225,8 @@ def main() -> int:
     image_times = [e["t1"] - e["t0"] for e in flat_events if e["kind"] == "compute"]
     wall = max(i["t_end"] for i in infos)
     result = {
-        "meta": {"recorded": datetime.now().isoformat(timespec="seconds"), "ranks": size, "n_images": len(names),
-                 "folder": folder.name, "mpi": MPI.Get_library_version().splitlines()[0].strip(),
+        "meta": {"recorded": datetime.now().astimezone().isoformat(timespec="seconds"), "ranks": size, "n_images": len(names),
+                 "folder": folder.name, "mpi": MPI.Get_library_version().replace("\x00", "").splitlines()[0].strip(),
                  "mpi_version": "{}.{}".format(*MPI.Get_version()), "python": platform.python_version(),
                  "host": platform.node(), "omp_num_threads": os.environ.get("OMP_NUM_THREADS"),
                  "wall_s": wall, "compute_max_s": t_max, "compute_min_s": t_min,

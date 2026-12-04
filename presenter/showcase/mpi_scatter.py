@@ -1,37 +1,43 @@
-"""MPI on the laptop: run a small, instrumented MPI job on this machine and replay it as an animation.
+"""MPI scatter & gather on the Docker nodes: a small, instrumented MPI job, replayed as an animation.
 
-Not to be confused with ``mpi_live`` (the full pipeline on the four Docker nodes): this page runs MS-MPI / OpenMPI
-ranks directly on the laptop, on a handful of images, to show bcast, scatter, point-to-point and Gatherv.
+The job is ``tools/mpi/mpi_live_demo.py``: real ``mpi4py`` on Open MPI inside the team's four Docker nodes
+(``docker/mpi/docker-compose.yml``), started with ``mpirun`` on node1 exactly like ``run_pipeline_mpi.sh`` does
+(same hostfile, same MCA flags, ``--map-by node``). Nothing MPI is needed on Windows: no MS-MPI, no ``mpiexec``.
+Every rank time-stamps every MPI call; rank 0 writes them to one JSON file under ``results/mpi_scatter/`` (the repo
+is bind-mounted at /work on every node), and this module turns that file into a self-contained HTML/SVG animation.
 
-The job is ``tools/mpi/mpi_live_demo.py``: real ``mpi4py`` on the installed MPI (MS-MPI on Windows), the pipeline's
-own feature extraction on every rank. Every rank time-stamps every MPI call; rank 0 writes them to one JSON file.
-This module finds an MPI runtime and a Python that can run the job, runs it (streaming its progress lines), and
-turns the recorded events into a self-contained HTML/SVG animation (no network, no extra packages).
-
-The app never writes to the repository: runs go to the system temp folder. ``presenter/evidence/
-mpi_scatter_sample.json`` is a recorded run, shown until the first live run (and on machines without MPI).
+Not to be confused with ``mpi_live`` (the full pipeline on the same nodes): this page runs a handful of images to
+show bcast, scatter, point-to-point messages and Gatherv. The cluster checks and start buttons are shared with it.
+``presenter/evidence/mpi_scatter_sample.json`` is a recorded run, shown until the first live run.
 """
 
 from __future__ import annotations
 
 import json
-import os
-import shutil
 import subprocess
 import sys
-import tempfile
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Callable, Optional
 
 import streamlit as st
 
+from . import mpi_live as docker_mpi
 from . import paths
 
-JOB = paths.REPO / "tools" / "mpi" / "mpi_live_demo.py"
+JOB_REL = "tools/mpi/mpi_live_demo.py"
+JOB = paths.REPO / JOB_REL
 SAMPLE = paths.APP_DIR / "evidence" / "mpi_scatter_sample.json"
-RUN_DIR = Path(tempfile.gettempdir()) / "cricket_presenter" / "mpi_scatter"
-TIMEOUT_S = 180
+OUT_REL = "results/mpi_scatter"
+OUT_DIR = paths.REPO / OUT_REL
+TIMEOUT_S = 300
+MAX_RANKS = 8                       # docker/mpi/hostfile: 4 nodes x 2 slots
+NODES = docker_mpi.NODES
+# The MCA flags of run_pipeline_mpi.sh: TCP over the Docker network's eth0, no ptrace-based single copy.
+MCA = ["--mca", "btl", "self,vader,tcp", "--mca", "btl_tcp_if_include", "eth0", "--mca", "oob_tcp_if_include", "eth0",
+       "--mca", "btl_vader_single_copy_mechanism", "none"]
+_NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 
 IMAGE_SETS = (
     ("Sem-1 test photos", "data/raw/test"),
@@ -39,14 +45,6 @@ IMAGE_SETS = (
     ("Sem-1 training images committed in Git", "processed_images/processed_images/training_images"),
 )
 EXTS = {".png", ".jpg", ".jpeg", ".bmp"}
-
-# What the job imports (the pipeline package needs Python 3.11+).
-_NEEDED = ("mpi4py", "numpy", "cv2", "PIL", "psutil", "pandas", "skimage")
-_CHECK = ("import importlib.util as u, sys; "
-          f"m = [n for n in {_NEEDED!r} if u.find_spec(n) is None]; "
-          "ok = sys.version_info >= (3, 11) and not m; "
-          "print(sys.version.split()[0] + ('' if ok else ' missing: ' + (', '.join(m) or 'Python 3.11+'))); "
-          "sys.exit(0 if ok else 1)")
 
 
 def image_count(rel: str) -> int:
@@ -56,70 +54,91 @@ def image_count(rel: str) -> int:
     return sum(1 for p in folder.iterdir() if p.suffix.lower() in EXTS)
 
 
-def find_mpiexec() -> Optional[str]:
-    found = shutil.which("mpiexec") or shutil.which("mpirun")
-    if found:
-        return found
-    for base in (os.environ.get("MSMPI_BIN", ""), r"C:\Program Files\Microsoft MPI\Bin"):
-        exe = Path(base) / "mpiexec.exe"
-        if base and exe.is_file():
-            return str(exe)
-    return None
-
-
-def _python_candidates() -> list[Path]:
-    repo = paths.REPO
-    cands = [repo / ".venv" / "Scripts" / "python.exe", repo / ".venv" / "bin" / "python",
-             repo / ".conda-env" / "python.exe", repo / ".conda-env" / "bin" / "python", Path(sys.executable)]
-    seen, out = set(), []
-    for c in cands:
-        if c.is_file() and str(c).lower() not in seen:
-            seen.add(str(c).lower())
-            out.append(c)
-    return out
-
-
-@st.cache_data(ttl=600, show_spinner="Looking for MPI and a Python that can run the job…")
-def runtime() -> dict:
-    """mpiexec + the first Python with mpi4py and the pipeline's dependencies."""
-    info = {"mpiexec": find_mpiexec(), "python": None, "python_version": None, "tried": []}
-    for py in _python_candidates():
-        try:
-            res = subprocess.run([str(py), "-c", _CHECK], capture_output=True, text=True, timeout=60)
-        except Exception as exc:  # noqa: BLE001
-            info["tried"].append(f"{paths.rel(py)}: {exc}")
-            continue
-        line = (res.stdout or res.stderr).strip().splitlines()[-1:] or [""]
-        if res.returncode == 0:
-            info["python"], info["python_version"] = str(py), line[0]
-            break
-        info["tried"].append(f"{paths.rel(py)}: Python {line[0]}")
-    return info
-
-
-def free_memory_mb() -> Optional[float]:
+@st.cache_data(ttl="2m", show_spinner="Asking Docker about the four nodes (slow when the laptop is busy)…")
+def cluster():
+    """The Docker cluster (engine, image, the four nodes), as the Live MPI run page sees it, but patient: on a busy
+    laptop ``docker info`` can take more than 30 s, and a short timeout would report a running engine as down."""
+    run = docker_mpi._run  # noqa: SLF001 - the same never-raising docker helper as the Live MPI run page
+    info = run(["docker", "info", "--format", "{{.ServerVersion}}"], timeout=60)
+    version = info.stdout.strip()
+    nodes = {n: docker_mpi.Node(n) for n in NODES}
+    if info.returncode != 0 or not version:
+        msg = (info.stderr or info.stdout).strip().splitlines()
+        return docker_mpi.Cluster(False, msg[-1] if msg else "the Docker engine is not running", False, nodes)
+    image = run(["docker", "image", "inspect", docker_mpi.IMAGE, "--format", "{{.Id}}"], timeout=60).returncode == 0
+    ps = run([*docker_mpi.COMPOSE, "ps", "-a", "--format", "json"], timeout=60)
     try:
-        import psutil
-        return psutil.virtual_memory().available / 1024 ** 2
+        rows = docker_mpi._json_lines(ps.stdout) if ps.returncode == 0 else []  # noqa: SLF001
+    except json.JSONDecodeError:
+        rows = []
+    for row in rows:
+        svc = row.get("Service")
+        if svc in nodes:
+            nodes[svc].container = row.get("Name", "")
+            nodes[svc].state = (row.get("State") or "").lower() or "unknown"
+            nodes[svc].status = row.get("Status", "")
+    names = [v.container for v in nodes.values() if v.container]
+    if names:
+        insp = run(["docker", "inspect", "-f", "{{.Name}} {{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}", *names],
+                   timeout=60)
+        for line in insp.stdout.splitlines():
+            parts = line.split()
+            node = next((v for v in nodes.values() if len(parts) == 3 and v.container == parts[0].lstrip("/")), None)
+            if node:
+                node.cpus = int(parts[1]) / 1e9 or None
+                node.mem_mib = int(parts[2]) / 1024 ** 2 or None
+    return docker_mpi.Cluster(True, f"Docker Engine {version}", image, nodes)
+
+
+def refresh() -> None:
+    cluster.clear()
+    docker_mpi.refresh()
+
+
+def docker_run_busy() -> bool:
+    """True while the Live MPI run page is using the cluster (one MPI job at a time)."""
+    try:
+        run = docker_mpi.current()
+        return bool(run is not None and run.active)
     except Exception:  # noqa: BLE001
-        return None
+        return False
+
+
+def placement(ranks: int) -> dict:
+    """Which ranks ``--map-by node`` puts on which node."""
+    return docker_mpi.placement(ranks)
+
+
+def command(ranks: int, n_images: int, folder_rel: str, out_name: str) -> list[str]:
+    """The exact host command: docker compose exec on node1, mpirun across the nodes, the demo job."""
+    return [*docker_mpi.COMPOSE, "exec", "-T", "-u", "mpiuser", "node1",
+            "mpirun", *MCA, "--hostfile", "docker/mpi/hostfile", "-np", str(ranks), "--map-by", "node",
+            "-x", "PYTHONPATH=/work/src", "-x", "OMP_NUM_THREADS=1", "-x", "OPENBLAS_NUM_THREADS=1",
+            "-x", "MKL_NUM_THREADS=1", "-x", "PYTHONUNBUFFERED=1",
+            "python3", JOB_REL, "--n", str(n_images), "--images", f"/work/{folder_rel}",
+            "--out", f"/work/{OUT_REL}/{out_name}"]
+
+
+def pretty_command(ranks: int, n_images: int, folder_rel: str) -> str:
+    return (f"docker compose exec -T -u mpiuser node1 \\\n"
+            f"  mpirun --hostfile docker/mpi/hostfile -np {ranks} --map-by node \\\n"
+            f"    --mca btl self,vader,tcp --mca btl_tcp_if_include eth0 ... -x OMP_NUM_THREADS=1 \\\n"
+            f"  python3 {JOB_REL} --n {n_images} --images /work/{folder_rel} --out /work/{OUT_REL}/run.json")
 
 
 def run_job(ranks: int, n_images: int, folder_rel: str, on_progress: Callable[[dict], None]) -> tuple[dict, str]:
-    """Run the MPI job; return (recorded run, console tail). Raises RuntimeError on failure."""
-    rt = runtime()
-    if not (rt["mpiexec"] and rt["python"]):
-        raise RuntimeError("No MPI runtime or no suitable Python on this machine.")
-    RUN_DIR.mkdir(parents=True, exist_ok=True)
-    out = RUN_DIR / f"run_{time.strftime('%Y%m%d_%H%M%S')}_p{ranks}_n{n_images}.json"
-    cmd = [rt["mpiexec"], "-n", str(ranks), rt["python"], str(JOB), "--n", str(n_images),
-           "--images", str(paths.repo_path(folder_rel)), "--out", str(out)]
-    env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1", MKL_NUM_THREADS="1",
-               PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
+    """Run the MPI job on the Docker nodes; return (recorded run, console tail). Raises RuntimeError on failure."""
+    cl = cluster()
+    if not cl.ready:
+        raise RuntimeError("The Docker cluster is not ready: start Docker Desktop and the four nodes first.")
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    name = f"run_{time.strftime('%Y%m%d_%H%M%S')}_p{ranks}_n{n_images}.json"
+    out = OUT_DIR / name
     t0 = time.perf_counter()
     lines: list[str] = []
-    proc = subprocess.Popen(cmd, cwd=str(paths.REPO), env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                            text=True, encoding="utf-8", errors="replace", bufsize=1)
+    proc = subprocess.Popen(command(ranks, n_images, folder_rel, name), cwd=str(docker_mpi.DOCKER_DIR),
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                            errors="replace", bufsize=1, creationflags=_NO_WINDOW)
     try:
         assert proc.stdout is not None
         for raw in proc.stdout:
@@ -143,7 +162,7 @@ def run_job(ranks: int, n_images: int, folder_rel: str, on_progress: Callable[[d
             proc.kill()
     tail = "\n".join(lines[-40:])
     if proc.returncode != 0 or not out.is_file():
-        raise RuntimeError(f"mpiexec exited with code {proc.returncode}.\n\n{tail}")
+        raise RuntimeError(f"mpirun exited with code {proc.returncode}.\n\n{tail}")
     run = json.loads(out.read_text(encoding="utf-8"))
     run["meta"]["launch_s"] = time.perf_counter() - t0
     run["meta"]["source"] = "live"
@@ -156,6 +175,15 @@ def load_sample() -> Optional[dict]:
     run = json.loads(SAMPLE.read_text(encoding="utf-8"))
     run["meta"]["source"] = "sample"
     return run
+
+
+def recorded_local(meta: dict) -> str:
+    """The run's time stamp in this machine's time zone (the containers run on UTC)."""
+    try:
+        ts = datetime.fromisoformat(meta["recorded"])
+        return (ts.astimezone() if ts.tzinfo else ts).strftime("%Y-%m-%d %H:%M")
+    except Exception:  # noqa: BLE001
+        return str(meta.get("recorded", "")).replace("T", " ")
 
 
 # --------------------------------------------------------------------------------------------------------------
@@ -175,7 +203,7 @@ def rank_rows(run: dict) -> list[dict]:
         last = max((c["t1"] for c in comp), default=0.0)
         g = ev["gather"][0]
         rows.append({
-            "Rank": r["rank"], "PID": r["pid"], "Images": len(r["images"]),
+            "Rank": r["rank"], "Node": r["host"], "PID": r["pid"], "Images": len(r["images"]),
             "Received (MB)": round(ev["scatter"][0]["bytes"] / 1024 ** 2, 2),
             "Compute (s)": round(sum(c["t1"] - c["t0"] for c in comp), 2),
             "Per image (s)": round(sum(c["t1"] - c["t0"] for c in comp) / len(comp), 2) if comp else None,
@@ -384,7 +412,7 @@ function card(r) {
   el("text", {x: x + 12, y: y + 19, "font-size": 14, "font-weight": 700, fill: "#101828"}, g).textContent =
     r === 0 ? "Rank 0 · root" : "Rank " + r;
   el("text", {x: x + CW - 12, y: y + 19, "font-size": 10.5, fill: "#5F6B80", "text-anchor": "end"}, g).textContent =
-    `pid ${k.info.pid} · ${Math.round(k.info.rss_mb)} MB`;
+    `${k.info.host} · pid ${k.info.pid} · ${Math.round(k.info.rss_mb)} MB`;
   const sx = x + 12, sy = y + 27;
   el("rect", {x: sx - 1, y: sy - 1, width: 90, height: 66, rx: 6, fill: "#F2F4F7", stroke: "#E4E7EC"}, g);
   const img = el("image", {x: sx, y: sy, width: 88, height: 64, preserveAspectRatio: "xMidYMid slice",
@@ -552,9 +580,10 @@ const TXT = {
   bcast: ["MPI_Bcast", "comm.bcast(job, root=0)", "Rank 0 sends the SAME job description to every rank: the image " +
     "list and which block of images each rank owns. One call; afterwards every rank has an identical copy."],
   scatter: ["MPI_Scatter", "mine = comm.scatter(chunks, root=0)", `Rank 0 reads the files and hands each rank a ` +
-    `DIFFERENT block of images as raw bytes (${mb(R.meta.scatter_bytes)} in total). Rank 0 keeps its own block.`],
+    `DIFFERENT block of images as raw bytes (${mb(R.meta.scatter_bytes)} in total), over the network between the ` +
+    `nodes. Rank 0 keeps its own block.`],
   compute: ["Compute", "features_from_arrays(*preprocess(decode_rgb(data)))", "Every rank works only on its own " +
-    "images, in its own memory: 64 tiles × 3,290 descriptors per image. Nothing is shared; the only traffic is " +
+    "images, in its own container and memory: 64 tiles × 3,290 descriptors per image. Nothing is shared; the only traffic is " +
     "the small progress messages below."],
   gather: ["MPI_Gatherv", "comm.Gatherv(block, [buf, counts, displs, MPI.FLOAT], root=0)", `Every rank sends its ` +
     `feature block back; rank 0 puts each at its offset in ONE buffer (${mb(R.meta.gather_bytes)}, image order kept). ` +
@@ -563,7 +592,7 @@ const TXT = {
     "compute times is the parallel time, MIN shows the imbalance, SUM counts the tiles."],
   done: ["Done", "rank 0 holds the full feature matrix", `${R.meta.n_images} images · ${R.meta.tiles} tiles · ` +
     `${(R.meta.tiles * R.meta.features_per_tile).toLocaleString("en-US")} features gathered on rank 0 in ` +
-    `${fmt(R.meta.wall_s, 1)} s of MPI time, using ${P} processes.` + (R.meta.gathered_ok ? " Checksums verified." : "")],
+    `${fmt(R.meta.wall_s, 1)} s of MPI time, using ${P} ranks on ${new Set(R.ranks.map(r => r.host)).size} node(s).` + (R.meta.gathered_ok ? " Checksums verified." : "")],
 };
 function phaseAt(d) {
   if (d < WB.db) return "bcast"; if (d < WS.db) return "scatter"; if (d < WG.da) return "compute";
@@ -714,18 +743,22 @@ def workflow_svg(ranks: int, n_images: int, mean_bytes: float, launch_s: Optiona
     block_mb = per_rank * 64 * 3290 * 4 / 1024 ** 2
     workers = f"Ranks 1–{ranks - 1} · workers" if ranks > 2 else ("Rank 1 · worker" if ranks == 2 else
                                                                    "Workers (none: 1 rank)")
+    where = docker_mpi.placement(ranks)
+    worker_nodes = [n for n in NODES[1:] if where.get(n)]
+    worker_sub = (f"{worker_nodes[0]}–{worker_nodes[-1]}" if len(worker_nodes) > 1 else
+                  (worker_nodes[0] if worker_nodes else "no other node")) + " · compute only"
     out: list[str] = []
     add = out.append
 
     lanes = [("Presenter page", "this Streamlit app", 64, 78, "#F5F6F9"),
-             ("mpiexec", "MS-MPI launcher", 146, 66, "#FFFFFF"),
-             ("Rank 0 · root", "coordinates and computes", 216, 134, "#F4F5FF"),
-             (workers, "compute only", 354, 140, "#F5F6F9")]
+             ("docker exec → mpirun", "Open MPI, started on node1", 146, 66, "#FFFFFF"),
+             ("Rank 0 · node1", "root: coordinates + computes", 216, 134, "#F4F5FF"),
+             (workers, worker_sub, 354, 140, "#F5F6F9")]
     for title, sub, y, h, fill in lanes:
         add(f'<rect x="0" y="{y}" width="{WORKFLOW_W}" height="{h}" fill="{fill}"/>')
         add(f'<text x="12" y="{y + h / 2 - 3}" class="wf-lt">{escape(title)}</text>'
             f'<text x="12" y="{y + h / 2 + 13}" class="wf-ls">{escape(sub)}</text>')
-    phases = [("① Launch", "mpiexec · MPI_Init"), ("② Distribute", "MPI_Bcast · MPI_Scatter"),
+    phases = [("① Launch", "mpirun over SSH · MPI_Init"), ("② Distribute", "MPI_Bcast · MPI_Scatter"),
               ("③ Compute", "local work · MPI_Isend"), ("④ Collect", "MPI_Gatherv · MPI_Reduce"),
               ("⑤ Report", "verify · JSON · replay")]
     col = lambda i: 162 + i * 208  # noqa: E731
@@ -763,13 +796,13 @@ def workflow_svg(ranks: int, n_images: int, mean_bytes: float, launch_s: Optiona
                       for c in sorted(colors))
 
     # ① Launch
-    box(0, 70, 64, "1 · You press Run", ["the page builds the command", f"mpiexec -n {ranks} python …"],
+    box(0, 70, 64, "1 · You press Run", ["docker compose exec node1", f"mpirun -np {ranks} python3 …"],
         "#98A2B3", mono=1)
-    box(0, 151, 54, f"2 · start {ranks} processes", [f"ranks 0–{ranks - 1} · 1 thread each"], "#98A2B3")
-    box(0, 224, 64, "3 · start-up (every rank)", ["import the pipeline (≈ 8 s)", "MPI_Init · MPI_Barrier → t = 0"],
+    box(0, 151, 54, f"2 · mpirun starts {ranks} rank(s)", ["over SSH, --map-by node"], "#98A2B3")
+    box(0, 224, 64, "3 · start-up (every rank)", ["import the pipeline from /work", "MPI_Init · MPI_Barrier → t = 0"],
         "#98A2B3")
     if ranks > 1:
-        box(0, 372, 64, "3 · start-up (every rank)", ["own process, own memory", "≈ 158 MB each"], "#98A2B3",
+        box(0, 372, 64, "3 · start-up (every rank)", ["own container, own memory", "1 CPU per node"], "#98A2B3",
             stack=True)
     arrow(0, 0, 102, 172, "#98A2B3")
     arrow(0, 1, 185, 250, "#98A2B3")
@@ -782,12 +815,12 @@ def workflow_svg(ranks: int, n_images: int, mean_bytes: float, launch_s: Optiona
                                                  f"keeps its own {per_rank} image(s)"], "#9E77ED")
     if ranks > 1:
         box(1, 372, 76, "receive", ["the job (bcast)", f"its {per_rank} image(s) as bytes",
-                                    f"≈ {scatter_mb / ranks:.1f} MB (scatter)"], "#9E77ED", stack=True)
+                                    f"≈ {scatter_mb / ranks:.1f} MB over TCP (scatter)"], "#9E77ED", stack=True)
         arrow(1, 0, 246, 392, "#7A5AF8")
         arrow(1, 1, 310, 420, "#9E77ED")
 
     # ③ Compute
-    box(2, 70, 64, "live progress bar", ["reads rank 0's progress lines", "(stdout of mpiexec)"], "#98A2B3")
+    box(2, 70, 64, "live progress bar", ["reads rank 0's progress lines", "(mpirun output via docker)"], "#98A2B3")
     box(2, 222, 64, "6 · compute own images", ["decode → 8 × 8 = 64 tiles", "× 3,290 features, float32"])
     box(2, 294, 48, "between its images", ["iprobe + recv messages"], "#F79009")
     if ranks > 1:
@@ -810,7 +843,7 @@ def workflow_svg(ranks: int, n_images: int, mean_bytes: float, launch_s: Optiona
     # ⑤ Report
     box(4, 70, 64, "12 · replay on this page", ["KPIs · animation · timeline", "per-rank + message tables"],
         "#444CE7")
-    box(4, 151, 54, "11 · all ranks exit", ["mpiexec returns" + (f" (≈ {launch_s:.0f} s)" if launch_s else "")],
+    box(4, 151, 54, "11 · all ranks exit", ["mpirun returns" + (f" (≈ {launch_s:.0f} s)" if launch_s else "")],
         "#98A2B3")
     box(4, 222, 64, "10 · verify + write", ["checksum of every block ✓", "JSON: all ranks' events"], "#444CE7")
     if ranks > 1:
@@ -828,7 +861,7 @@ def workflow_svg(ranks: int, n_images: int, mean_bytes: float, launch_s: Optiona
             f'marker-end="url(#a{c[1:]})"/><text x="{x + 33}" y="530" class="wf-lg">{escape(label)}</text>')
         x += 46 + len(label) * 6.1
     add('<text x="12" y="522" class="wf-lg">Arrows: data crossing</text>'
-        '<text x="12" y="536" class="wf-lg">between processes</text>')
+        '<text x="12" y="536" class="wf-lg">between nodes (TCP)</text>')
 
     style = ("<style>text{font-family:'Source Sans Pro','Segoe UI',system-ui,sans-serif}"
              ".wf-lt{font-size:13px;font-weight:700;fill:#101828}.wf-ls{font-size:10.5px;fill:#5F6B80}"
