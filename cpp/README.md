@@ -88,6 +88,25 @@ the next target (Amdahl).
 py-spy only follows Python threads and the compiler inlines the descriptors, so for the C++ internals use a
 native profiler on the standalone driver (`tests/profile_driver.cpp`, real images, no Python):
 
+**gprof, one command (opt-in flag).** Nothing is built with `-pg` unless you ask for it: the instrumented
+binary is a separate file (`cpp/build/profile_driver_gprof[.exe]`), so the DLL/`.so` that Python loads
+and the normal `profile_driver` are never replaced. gprof cannot profile a library loaded by Python, so
+this profiles the standalone driver on real images, with 1 thread (gprof only samples the main thread).
+
+```bat
+run.bat smoke --cpp --gprof          :: pipeline as usual, then -> results\smoke_cpp\profiles\gprof\gprof_cpp.txt
+cpp\gprof.bat [out_dir] [images=4] [repeats=3]   :: just the profile (Windows, MinGW g++ + gprof on PATH)
+cpp\build.bat --gprof                :: just build cpp\build\profile_driver_gprof.exe
+```
+```bash
+cpp/gprof.sh [out_dir] [images=4] [repeats=3]    # Linux / WSL / MSYS2 -> results/profiles/gprof/gprof_cpp.txt
+cpp/build.sh --gprof                             # just build cpp/build/profile_driver_gprof
+```
+`-fno-inline` keeps each descriptor visible in the report but adds overhead, so use the gprof report for
+the *share* of time per function, never for timings.
+
+Manual steps (same thing by hand):
+
 ```bash
 python cpp/tests/dump_images.py --images 4                  # -> cpp/build/profile_input/
 # gprof (instrumentation; main thread only -> run with 1 thread; -fno-inline adds ~10x overhead)

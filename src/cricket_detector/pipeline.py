@@ -46,7 +46,6 @@ from cricket_detector.inference.grid_output import build_grid, combine_grids
 from cricket_detector.inference.marker import draw_overlays
 from cricket_detector.inference.predictor import Predictor, predictions_table
 from cricket_detector.modeling.artifacts import ModelBundle
-from cricket_detector.modeling.trainer import train_model
 from cricket_detector.observability import RunRecorder
 
 logger = logging.getLogger(__name__)
@@ -63,9 +62,8 @@ def resolve_splits(split: str) -> list[str]:
 
 
 # --------------------------------------------------------------------------- extract
-def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") -> None:
-    """Extract features for the requested split(s) (``features.backend``: python | cpp)."""
-    annotations = None
+def _extract_setup(config: AppConfig) -> tuple[dict, str]:
+    """Keyword arguments for ``extract_dataset`` and the backend label of the stage."""
     backend = config.features.backend
     extractor_kwargs: dict = {"prefetch": config.features.prefetch, "dtype": config.storage.dtype}
     stage_backend = "serial"
@@ -93,22 +91,69 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
         logger.info("Feature cache: %s", extractor_kwargs["cache"].directory)
     if config.features.prefetch:
         logger.info("Prefetching %d image(s) ahead", config.features.prefetch)
+    if config.features.distributed == "mpi":
+        from cricket_detector.features import mpi_backend
+
+        _, size = mpi_backend.rank_and_size()
+        stage_backend = f"mpi{size}-{stage_backend}"
+    return extractor_kwargs, stage_backend
+
+
+def _split_paths(config: AppConfig, name: str, annotations):
+    if name == "train":
+        annotations = annotations or load_annotations(config.paths.annotations)
+        paths = image_index.train_images(
+            config.paths.train_images, annotations,
+            config.data.image_extensions, config.data.train_subset,
+        )
+    else:
+        paths = image_index.test_images(
+            config.paths.test_images, config.data.image_extensions, config.data.test_subset
+        )
+    return paths, annotations
+
+
+def run_extract_worker(config: AppConfig, split: str = "all") -> None:
+    """MPI ranks > 0 (``features.distributed = mpi``): extract their share, then return.
+
+    Rank 0 runs :func:`run_extract` (listing, writing, run record); every other rank runs this,
+    joining the same collectives split by split. Nothing is written by the workers.
+    """
+    from cricket_detector.features import mpi_backend
+
+    extractor_kwargs, _ = _extract_setup(config)
+    for _name in resolve_splits(split):
+        with opencv_threads(config.features.opencv_threads):
+            mpi_backend.extract_dataset_mpi(
+                None, progress_every=config.runtime.progress_every, **extractor_kwargs
+            )
+
+
+def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") -> None:
+    """Extract features for the requested split(s).
+
+    ``features.backend``: python | cpp (per-image compute). ``features.distributed``: none |
+    mpi (images split across MPI ranks; this function then runs on rank 0, see
+    :func:`run_extract_worker`).
+    """
+    annotations = None
+    distributed = config.features.distributed == "mpi"
+    extractor_kwargs, stage_backend = _extract_setup(config)
     for name in resolve_splits(split):
         with recorder.stage(f"extract.{name}", backend=stage_backend) as st:
-            if name == "train":
-                annotations = annotations or load_annotations(config.paths.annotations)
-                paths = image_index.train_images(
-                    config.paths.train_images, annotations,
-                    config.data.image_extensions, config.data.train_subset,
-                )
-            else:
-                paths = image_index.test_images(
-                    config.paths.test_images, config.data.image_extensions, config.data.test_subset
-                )
+            paths, annotations = _split_paths(config, name, annotations)
             with opencv_threads(config.features.opencv_threads):  # A5
-                table, report = extract_dataset(
-                    paths, progress_every=config.runtime.progress_every, **extractor_kwargs
-                )
+                if distributed:  # E6a: this is rank 0; the other ranks run run_extract_worker
+                    from cricket_detector.features import mpi_backend
+
+                    table, report, mpi_stats = mpi_backend.extract_dataset_mpi(
+                        paths, progress_every=config.runtime.progress_every, **extractor_kwargs
+                    )
+                    st.update(mpi_stats)
+                else:
+                    table, report = extract_dataset(
+                        paths, progress_every=config.runtime.progress_every, **extractor_kwargs
+                    )
             if config.features.opencv_threads is not None:
                 st["opencv_threads"] = config.features.opencv_threads
             if "prepare" in extractor_kwargs:
@@ -159,6 +204,9 @@ def run_label(config: AppConfig, recorder: RunRecorder) -> None:
 # --------------------------------------------------------------------------- train
 def run_train(config: AppConfig, recorder: RunRecorder) -> None:
     """Train candidate models, keep the best, write bundle + training report."""
+    # imported here: extract (and MPI worker ranks) never need the training code
+    from cricket_detector.modeling.trainer import train_model
+
     with recorder.stage("train.read", format=config.table_format) as st:
         table = read_features(config.labelled_train_file, config.storage.dtype)
         st["rows"] = len(table)

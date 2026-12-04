@@ -163,6 +163,7 @@ class FeaturesConfig:
     cache: bool = False      # reuse per-image features from paths.cache across runs
     opencv_threads: int | None = None  # during extraction; null = OpenCV default, 0 = serial (A5)
     overlap_python: bool = False  # cpp: edge + shape descriptors in the load step (A6)
+    distributed: str = "none"  # none | mpi: images split across MPI ranks (E6a, mpiexec)
 
 
 @dataclass
@@ -266,6 +267,8 @@ class AppConfig:
             (0 <= self.marker.alpha <= 255, "marker.alpha must be in [0, 255]"),
             (self.features.backend in {"python", "cpp"}, "features.backend must be python|cpp"),
             (self.features.prefetch >= 0, "features.prefetch must be >= 0 (0 = off)"),
+            (self.features.distributed in {"none", "mpi"},
+             "features.distributed must be none|mpi"),
             (self.features.storage in TABLE_SUFFIXES,
              f"features.storage must be {'|'.join(TABLE_SUFFIXES)}"),
             (self.features.storage == "csv" or self.storage.format == "csv",

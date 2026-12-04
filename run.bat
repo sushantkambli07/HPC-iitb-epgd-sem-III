@@ -17,6 +17,9 @@ REM    --prefetch  load + resize the next 2 images in background threads
 REM    --opt       shortcut for --cpp --npz --prefetch
 REM    --rfe       feature-selection (RFE) forest on all cores
 REM    --cache     reuse per-image features across runs (development only, never for timings)
+REM    --gprof     after the pipeline, gprof-profile the C++ feature code (separate -pg build of
+REM                cpp\tests\profile_driver.cpp, 1 thread) -> results\^<tag^>\profiles\gprof\gprof_cpp.txt
+REM                Needs MinGW g++ + gprof on PATH. Pipeline, timings and output folder are unchanged.
 REM
 REM  Examples:
 REM    run.bat smoke                      Python baseline, smoke size
@@ -59,6 +62,7 @@ set "F_NPZ="
 set "F_PREFETCH="
 set "F_RFE="
 set "F_CACHE="
+set "F_GPROF="
 set "DRY_RUN="
 set "STAGES="
 set "EXTRA="
@@ -71,11 +75,12 @@ if /i "%~1"=="--prefetch" (set "F_PREFETCH=1" & shift & goto :parse)
 if /i "%~1"=="--opt"      (set "F_CPP=1" & set "F_NPZ=1" & set "F_PREFETCH=1" & shift & goto :parse)
 if /i "%~1"=="--rfe"      (set "F_RFE=1" & shift & goto :parse)
 if /i "%~1"=="--cache"    (set "F_CACHE=1" & shift & goto :parse)
+if /i "%~1"=="--gprof"    (set "F_GPROF=1" & shift & goto :parse)
 if /i "%~1"=="--dry-run"  (set "DRY_RUN=1" & shift & goto :parse)
 if /i "%~1"=="-o" goto :override
 set "ARG=%~1"
 if "%ARG:~0,2%"=="--" (
-    echo Unknown flag "%~1". Use: --cpp --npz --prefetch --opt --rfe --cache --dry-run
+    echo Unknown flag "%~1". Use: --cpp --npz --prefetch --opt --rfe --cache --gprof --dry-run
     exit /b 1
 )
 REM stages: cmd splits "train,predict" into two arguments, so join them back with commas
@@ -115,6 +120,7 @@ set "OPTS=%OPTS% -o paths.processed=data/processed/%TAG% -o paths.artifacts=arti
 if defined DRY_RUN (
     echo [dry-run] mode=%MODE% tag=%TAG% stages=%STAGES%
     echo [dry-run] python -m cricket_detector run-all -c "%CONFIG%" --stages %STAGES% %OPTS% %EXTRA%
+    if defined F_GPROF echo [dry-run] then: cpp\gprof.bat "results\%TAG%\profiles\gprof"
     exit /b 0
 )
 
@@ -210,6 +216,14 @@ echo [run] Optimisations: cpp=%F_CPP% npz=%F_NPZ% prefetch=%F_PREFETCH% rfe=%F_R
 echo [run] Outputs: results\%TAG%\
 "%PY%" -m cricket_detector run-all -c "%CONFIG%" --stages %STAGES% %OPTS% %EXTRA%
 if errorlevel 1 goto :fail
+
+REM ---- 5. gprof (only with --gprof; runs after the pipeline so its timings are unaffected) --
+if defined F_GPROF (
+    echo [gprof] Profiling the C++ feature code with gprof ...
+    call "cpp\gprof.bat" "%~dp0results\%TAG%\profiles\gprof"
+    if errorlevel 1 echo [gprof] WARN: gprof step failed - the pipeline results above are still complete.
+    cd /d "%~dp0"
+)
 
 echo.
 echo Done. Outputs:

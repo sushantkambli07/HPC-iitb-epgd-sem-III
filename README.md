@@ -50,6 +50,7 @@ keeping model quality the same.
 | `--opt` | shortcut for `--cpp --npz --prefetch` |
 | `--rfe` | feature-selection (RFE) forest on all cores |
 | `--cache` | reuse per-image features across runs (development only, not for timings) |
+| `--gprof` | after the pipeline, gprof report of the C++ feature code (needs MinGW `g++` + `gprof`; see `cpp/README.md`) |
 | `--dry-run` | print the pipeline command and stop |
 
 ```bat

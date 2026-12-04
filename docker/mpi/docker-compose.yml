@@ -1,0 +1,27 @@
+# Local 4-node MPI "cluster": separate containers = separate memory, Docker network = interconnect,
+# the repo bind-mounted at /work on every node = shared file system (code + data/raw + results).
+name: cricket-mpi
+
+x-node: &node
+  build:
+    context: ../..
+    dockerfile: docker/mpi/Dockerfile
+  image: cricket-mpi:latest
+  volumes:
+    - ../..:/work
+  networks: [mpinet]
+  # Per-node limits, overridable: NODE_CPUS=2 NODE_MEM=2g docker compose up -d
+  # Defaults fit a 6 GB laptop (4 nodes x 600 MB); raise them on a 16 GB machine.
+  cpus: ${NODE_CPUS:-1}
+  mem_limit: ${NODE_MEM:-600m}
+  init: true
+
+services:
+  # node1 runs rank 0, which gathers every feature block: give it more with NODE1_MEM
+  node1: { <<: *node, hostname: node1, mem_limit: "${NODE1_MEM:-${NODE_MEM:-600m}}" }
+  node2: { <<: *node, hostname: node2 }
+  node3: { <<: *node, hostname: node3 }
+  node4: { <<: *node, hostname: node4 }
+
+networks:
+  mpinet: {}

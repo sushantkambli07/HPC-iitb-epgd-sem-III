@@ -205,6 +205,31 @@ def _report_run(config: AppConfig, recorder: RunRecorder, record_path) -> None:
     logger.info("Results document updated: %s", written["report"])
 
 
+def _mpi_worker(config: AppConfig, args: argparse.Namespace, pipeline) -> int | None:
+    """On MPI ranks > 0: take part in the distributed extract stage and exit.
+
+    Returns ``None`` on rank 0 (which runs the command normally) and an exit code elsewhere.
+    Only ``extract`` and ``run-all`` (when it includes the extract stage) are distributed;
+    the later stages run on rank 0 alone, so the other ranks simply finish.
+    """
+    from cricket_detector.features import mpi_backend
+
+    rank, size = mpi_backend.rank_and_size()
+    if rank == 0:
+        logger.info("features.distributed=mpi: %d rank(s); rank 0 coordinates", size)
+        return None
+    logging.getLogger().setLevel(logging.WARNING)  # keep the console to rank 0's log
+    split = None
+    if args.command == "extract":
+        split = args.split
+    elif args.command == "run-all":
+        stages = [s.strip() for s in args.stages.split(",") if s.strip()]
+        split = "all" if "extract" in stages else None
+    if split is not None:
+        pipeline.run_extract_worker(config, split)
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -224,6 +249,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     from cricket_detector import pipeline
     from cricket_detector.data import preparation
+
+    if config.features.distributed == "mpi":  # E6a: launched under mpiexec / mpirun
+        worker = _mpi_worker(config, args, pipeline)
+        if worker is not None:
+            return worker
 
     cli_args = list(argv) if argv is not None else sys.argv[1:]
     metadata = {
@@ -282,6 +312,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         if record is not None:
             logger.info("Run record: %s", record)
             _report_run(config, recorder, record)
+        if status != "success" and config.features.distributed == "mpi":
+            from cricket_detector.features import mpi_backend
+
+            if mpi_backend.rank_and_size()[1] > 1:  # do not leave the worker ranks blocked
+                mpi_backend.comm_world().Abort(1)
     return 0 if status == "success" else 1
 
 
