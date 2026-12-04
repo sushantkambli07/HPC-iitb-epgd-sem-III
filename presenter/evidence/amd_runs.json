@@ -1,0 +1,34 @@
+{
+  "amd_base": {
+    "run_id": "20261203-191924-run-all-1a8a1f",
+    "command": "run-all",
+    "status": "success",
+    "total_wall_s": 8372.6964,
+    "f1": 0.9710045273674804,
+    "best_model": "SVC-RBF",
+    "cv_f1": null,
+    "peak_rss_mb": 8139.0,
+    "images": {
+      "train": 2282,
+      "test": 576
+    },
+    "config": "configs/default.yaml",
+    "cli": "cricket-detector run-all -o paths.annotations=data/raw/augmented_annotations"
+  },
+  "amd_phaseB": {
+    "run_id": "20261204-141226-run-all-fbd812",
+    "command": "run-all",
+    "status": "success",
+    "total_wall_s": 979.1689,
+    "f1": 0.9754574850552968,
+    "best_model": "SVC-RBF",
+    "cv_f1": null,
+    "peak_rss_mb": 5585.0,
+    "images": {
+      "train": 2282,
+      "test": 576
+    },
+    "config": "configs/experiments/augmented_phase_b.yaml",
+    "cli": "cricket-detector run-all -c configs/experiments/augmented_phase_b.yaml --no-progress -o paths.train_images=data/raw/train -o paths.test_images=data/raw/test -o paths.annotations=data/raw/augmented_annotations -o paths.processed=data/processed/w3_phase_b -o paths.artifacts=artifacts/w3_phase_b -o paths.results=results/w3_phase_b -o paths.final=results/w3_phase_b/final"
+  }
+}

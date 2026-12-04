@@ -1,0 +1,78 @@
+﻿PCM: C:\Program Files\AMD\AMDuProf\bin\AMDuProfPcm.exe -m ipc,fp,cache_fills -I 8000 -o I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\results\profiling\pcm\w3_phase_b\pcm.csv I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\.venv\Scripts\python.exe -m cricket_detector run-all -c configs/experiments/augmented_phase_b.yaml --no-progress -o paths.train_images=data/raw/train -o paths.test_images=data/raw/test -o paths.annotations=data/raw/augmented_annotations -o paths.processed=data/processed/w3_phase_b -o paths.artifacts=artifacts/w3_phase_b -o paths.results=results/w3_phase_b -o paths.final=results/w3_phase_b/final
+PCM time series: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\results\profiling\pcm\w3_phase_b\pcm-timeseries.csv  (982.69 s)
+{
+  "command": [
+    ".\\.venv\\Scripts\\python.exe",
+    "tools/profiling/pcm_run.py",
+    "--name",
+    "w3_phase_b",
+    "--metrics",
+    "ipc,fp,cache_fills",
+    "--interval",
+    "8000",
+    ".\\.venv\\Scripts\\python.exe",
+    "-m",
+    "cricket_detector",
+    "run-all",
+    "-c",
+    "configs/experiments/augmented_phase_b.yaml",
+    "--no-progress",
+    "-o",
+    "paths.train_images=data/raw/train",
+    "-o",
+    "paths.test_images=data/raw/test",
+    "-o",
+    "paths.annotations=data/raw/augmented_annotations",
+    "-o",
+    "paths.processed=data/processed/w3_phase_b",
+    "-o",
+    "paths.artifacts=artifacts/w3_phase_b",
+    "-o",
+    "paths.results=results/w3_phase_b",
+    "-o",
+    "paths.final=results/w3_phase_b/final"
+  ],
+  "exit_code": 0,
+  "wall_s": 982.95,
+  "samples": 409,
+  "logical_cpus": 12,
+  "mean_tree_cpu_pct": 734.9,
+  "mean_cores_busy": 7.35,
+  "peak_tree_cpu_pct": 1104.2,
+  "peak_tree_rss_mb": 7214.0,
+  "peak_processes": 19,
+  "peak_threads": 127,
+  "mean_system_cpu_pct": 78.3
+}
+Timeline: results\profiling\G\w3_phase_b\timeline.png
+Samples: results\profiling\G\w3_phase_b\samples.csv
+                 stage  wall_s  gflops  dram_gbs  intensity_flop_per_byte  ipc  eff_mhz  util_pct  low_confidence
+         extract.train  176.39    9.12      5.18                     1.76 1.48  3266.51     97.87           False
+   extract.train.write    2.45    7.02      6.78                     1.04 1.39  3123.90     99.78            True
+          extract.test   50.94    6.55      4.91                     1.34 1.42  3215.32     85.90           False
+    extract.test.write    0.47    0.02      1.08                     0.02 0.75  4044.62      9.28            True
+            label.read    1.35    0.02      1.08                     0.02 0.75  4044.62      9.28            True
+           label.merge    0.61    0.02      1.08                     0.02 0.75  4044.62      9.28            True
+           label.write   18.15    0.12      3.23                     0.04 1.13  4056.85     21.98           False
+            train.read    1.35    0.14      3.68                     0.04 1.54  4097.72     28.68            True
+         train.prepare    0.37    0.13      3.44                     0.04 1.50  4078.64     27.01            True
+       train.selection  114.87    5.93      5.10                     1.16 1.38  3044.41     82.83           False
+        train.sampling    3.91    2.20     15.23                     0.14 0.88  3263.36     87.15            True
+         train.scaling    0.44    2.20     15.23                     0.14 0.88  3263.36     87.15            True
+             train.pca    0.07    2.20     15.23                     0.14 0.88  3263.36     87.15            True
+           train.split    0.02    2.20     15.23                     0.14 0.88  3263.36     87.15            True
+          train.models  525.22    7.29     31.84                     0.23 0.71  3667.93     70.04           False
+        train.evaluate    6.79   13.74     12.37                     1.11 1.81  2958.91     75.83            True
+            train.save    0.62   14.05     10.66                     1.32 1.90  2991.91     68.84            True
+    predict.load_model    0.05   14.05     10.66                     1.32 1.90  2991.91     68.84            True
+    predict.train.read    1.71   14.05     10.66                     1.32 1.90  2991.91     68.84            True
+   predict.train.infer   50.76   22.45     12.63                     1.78 2.22  2768.29     91.24           False
+   predict.train.write    0.72   22.34     12.89                     1.73 2.19  2715.70     94.45            True
+predict.train.evaluate    1.28   22.34     12.89                     1.73 2.19  2715.70     94.45            True
+     predict.test.read    0.53   22.34     12.89                     1.73 2.19  2715.70     94.45            True
+    predict.test.infer   12.79   17.94     11.65                     1.54 2.05  2789.91     91.77            True
+    predict.test.write    0.16    7.54      9.06                     0.83 1.59  3033.93     88.39            True
+          predict.grid    0.02    0.02      7.28                     0.00 1.24  3227.46     86.70            True
+             mark.test    5.86    0.02      7.28                     0.00 1.24  3227.46     86.70            True
+written: results\profiling\pcm\w3_phase_b\stage_counters.csv
+DONE exit=0 run=20261204-141226-run-all-fbd812 minutes=16.4

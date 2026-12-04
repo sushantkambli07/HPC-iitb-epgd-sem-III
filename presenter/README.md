@@ -129,6 +129,13 @@ The sidebar follows the story. Each page ends with *previous / next* links, so y
 | **6 · Live demo** | Live detector · Before / after gallery | run one image live, race Python vs C++; overlays from each run |
 | **7 · Lessons** | Failures & learnings | what broke |
 
+**Alternate journey · AMD** (hidden until you switch on *Show the alternate journey (AMD)* in the sidebar; it then
+appears after *5 · Evidence*): the same Semester-1 pipeline profiled on a second laptop (AMD Ryzen AI 5 340) with
+AMD uProf, and the team's Phase B code run on it (8,373 s → 979 s). Five pages: The alternate journey · Baseline on
+AMD · Inside the CPU · Scaling laws · Optimised code on AMD. No other page changes when it is on. Plan and design:
+`docs/hpc/PRESENTER_ALTERNATE_JOURNEY_PLAN.md`; data: `presenter/showcase/amd.py`. A 5-minute cut: The alternate
+journey → Inside the CPU → Optimised code on AMD.
+
 **Suggested cuts.** For 10 minutes: Executive summary → The journey → Live detector → Failures & learnings. For 30 minutes:
 add Where the time went, Step 1, Phase A, Phase B and Correctness & quality. For a technical review, show every page.
 
