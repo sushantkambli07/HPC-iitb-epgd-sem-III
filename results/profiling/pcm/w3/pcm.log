@@ -1,0 +1,394 @@
+[32m[19:19:22.284] [INFO ] [GEN] Created output directory: C:\Users\jaisw\AppData\Local\Temp\AMDuProf-jaisw\AMDuProfPcm\AMDuProfPcm-Timeseries_Dec-03-2026_19-19-22[0m
+[32m[19:19:22.284] [INFO ] [CFG] Loading .conf XML from: C:\Program Files\AMD\AMDuProf\bin\Data\Config\ (filtered)[0m
+[32m[19:19:22.285] [INFO ] [CFG] Successfully loaded .conf - 1 PMU types loaded[0m
+[33m[19:19:22.285] [WARN ] [ARG] Logging interval (1024 ms) is not an exact multiple of the maximum sampling period (160 ms, from 'core'). Adjusted to 1120 ms.[0m
+[33m[19:19:22.287] [WARN ] [CFG] Counts are not attributed to the launched application; the following are collected system-wide: CORE. The launched application only bounds collection to its lifetime.[0m
+[33m[19:19:22.287] [WARN ] [DAT] IRPERF MSR is not available on this platform. Retired instructions will be counted with PMCx0C0 instead.[0m
+[32m[19:19:22.329] [INFO ] [ENG] Profiling started - waiting for completion[0m
+19:19:24 | INFO    | cricket_detector | cricket-detector 1.0.0 | command=run-all | run_id=20261203-191924-run-all-1a8a1f
+19:19:24 | INFO    | cricket_detector.pipeline | ==== EXTRACT ====
+19:19:24 | INFO    | cricket_detector | Stage extract.train: started
+19:19:28 | INFO    | cricket_detector.features.extractor | Extracted 10/2282 images (2.46 img/s)
+19:19:32 | INFO    | cricket_detector.features.extractor | Extracted 20/2282 images (2.50 img/s)
+19:19:36 | INFO    | cricket_detector.features.extractor | Extracted 30/2282 images (2.52 img/s)
+19:19:40 | INFO    | cricket_detector.features.extractor | Extracted 40/2282 images (2.53 img/s)
+19:19:43 | INFO    | cricket_detector.features.extractor | Extracted 50/2282 images (2.53 img/s)
+19:19:47 | INFO    | cricket_detector.features.extractor | Extracted 60/2282 images (2.53 img/s)
+19:19:52 | INFO    | cricket_detector.features.extractor | Extracted 70/2282 images (2.52 img/s)
+19:19:55 | INFO    | cricket_detector.features.extractor | Extracted 80/2282 images (2.52 img/s)
+19:19:59 | INFO    | cricket_detector.features.extractor | Extracted 90/2282 images (2.52 img/s)
+19:20:03 | INFO    | cricket_detector.features.extractor | Extracted 100/2282 images (2.52 img/s)
+19:20:07 | INFO    | cricket_detector.features.extractor | Extracted 110/2282 images (2.52 img/s)
+19:20:11 | INFO    | cricket_detector.features.extractor | Extracted 120/2282 images (2.52 img/s)
+19:20:15 | INFO    | cricket_detector.features.extractor | Extracted 130/2282 images (2.52 img/s)
+19:20:19 | INFO    | cricket_detector.features.extractor | Extracted 140/2282 images (2.53 img/s)
+19:20:23 | INFO    | cricket_detector.features.extractor | Extracted 150/2282 images (2.52 img/s)
+19:20:27 | INFO    | cricket_detector.features.extractor | Extracted 160/2282 images (2.52 img/s)
+19:20:31 | INFO    | cricket_detector.features.extractor | Extracted 170/2282 images (2.52 img/s)
+19:20:35 | INFO    | cricket_detector.features.extractor | Extracted 180/2282 images (2.52 img/s)
+19:20:39 | INFO    | cricket_detector.features.extractor | Extracted 190/2282 images (2.52 img/s)
+19:20:43 | INFO    | cricket_detector.features.extractor | Extracted 200/2282 images (2.52 img/s)
+19:20:47 | INFO    | cricket_detector.features.extractor | Extracted 210/2282 images (2.52 img/s)
+19:20:51 | INFO    | cricket_detector.features.extractor | Extracted 220/2282 images (2.52 img/s)
+19:20:55 | INFO    | cricket_detector.features.extractor | Extracted 230/2282 images (2.52 img/s)
+19:20:59 | INFO    | cricket_detector.features.extractor | Extracted 240/2282 images (2.52 img/s)
+19:21:03 | INFO    | cricket_detector.features.extractor | Extracted 250/2282 images (2.52 img/s)
+19:21:07 | INFO    | cricket_detector.features.extractor | Extracted 260/2282 images (2.52 img/s)
+19:21:11 | INFO    | cricket_detector.features.extractor | Extracted 270/2282 images (2.52 img/s)
+19:21:15 | INFO    | cricket_detector.features.extractor | Extracted 280/2282 images (2.52 img/s)
+19:21:19 | INFO    | cricket_detector.features.extractor | Extracted 290/2282 images (2.52 img/s)
+19:21:23 | INFO    | cricket_detector.features.extractor | Extracted 300/2282 images (2.52 img/s)
+19:21:27 | INFO    | cricket_detector.features.extractor | Extracted 310/2282 images (2.52 img/s)
+19:21:31 | INFO    | cricket_detector.features.extractor | Extracted 320/2282 images (2.52 img/s)
+19:21:35 | INFO    | cricket_detector.features.extractor | Extracted 330/2282 images (2.52 img/s)
+19:21:39 | INFO    | cricket_detector.features.extractor | Extracted 340/2282 images (2.52 img/s)
+19:21:43 | INFO    | cricket_detector.features.extractor | Extracted 350/2282 images (2.52 img/s)
+19:21:47 | INFO    | cricket_detector.features.extractor | Extracted 360/2282 images (2.52 img/s)
+19:21:51 | INFO    | cricket_detector.features.extractor | Extracted 370/2282 images (2.51 img/s)
+19:21:55 | INFO    | cricket_detector.features.extractor | Extracted 380/2282 images (2.51 img/s)
+19:21:59 | INFO    | cricket_detector.features.extractor | Extracted 390/2282 images (2.51 img/s)
+19:22:03 | INFO    | cricket_detector.features.extractor | Extracted 400/2282 images (2.51 img/s)
+19:22:07 | INFO    | cricket_detector.features.extractor | Extracted 410/2282 images (2.51 img/s)
+19:22:11 | INFO    | cricket_detector.features.extractor | Extracted 420/2282 images (2.51 img/s)
+19:22:15 | INFO    | cricket_detector.features.extractor | Extracted 430/2282 images (2.51 img/s)
+19:22:19 | INFO    | cricket_detector.features.extractor | Extracted 440/2282 images (2.51 img/s)
+19:22:23 | INFO    | cricket_detector.features.extractor | Extracted 450/2282 images (2.51 img/s)
+19:22:27 | INFO    | cricket_detector.features.extractor | Extracted 460/2282 images (2.51 img/s)
+19:22:31 | INFO    | cricket_detector.features.extractor | Extracted 470/2282 images (2.51 img/s)
+19:22:35 | INFO    | cricket_detector.features.extractor | Extracted 480/2282 images (2.51 img/s)
+19:22:39 | INFO    | cricket_detector.features.extractor | Extracted 490/2282 images (2.51 img/s)
+19:22:43 | INFO    | cricket_detector.features.extractor | Extracted 500/2282 images (2.51 img/s)
+19:22:47 | INFO    | cricket_detector.features.extractor | Extracted 510/2282 images (2.51 img/s)
+19:22:51 | INFO    | cricket_detector.features.extractor | Extracted 520/2282 images (2.51 img/s)
+19:22:55 | INFO    | cricket_detector.features.extractor | Extracted 530/2282 images (2.51 img/s)
+19:22:59 | INFO    | cricket_detector.features.extractor | Extracted 540/2282 images (2.51 img/s)
+19:23:03 | INFO    | cricket_detector.features.extractor | Extracted 550/2282 images (2.51 img/s)
+19:23:07 | INFO    | cricket_detector.features.extractor | Extracted 560/2282 images (2.51 img/s)
+19:23:11 | INFO    | cricket_detector.features.extractor | Extracted 570/2282 images (2.51 img/s)
+19:23:15 | INFO    | cricket_detector.features.extractor | Extracted 580/2282 images (2.51 img/s)
+19:23:19 | INFO    | cricket_detector.features.extractor | Extracted 590/2282 images (2.51 img/s)
+19:23:23 | INFO    | cricket_detector.features.extractor | Extracted 600/2282 images (2.51 img/s)
+19:23:27 | INFO    | cricket_detector.features.extractor | Extracted 610/2282 images (2.51 img/s)
+19:23:31 | INFO    | cricket_detector.features.extractor | Extracted 620/2282 images (2.51 img/s)
+19:23:35 | INFO    | cricket_detector.features.extractor | Extracted 630/2282 images (2.51 img/s)
+19:23:39 | INFO    | cricket_detector.features.extractor | Extracted 640/2282 images (2.51 img/s)
+19:23:43 | INFO    | cricket_detector.features.extractor | Extracted 650/2282 images (2.51 img/s)
+19:23:47 | INFO    | cricket_detector.features.extractor | Extracted 660/2282 images (2.51 img/s)
+19:23:51 | INFO    | cricket_detector.features.extractor | Extracted 670/2282 images (2.51 img/s)
+19:23:55 | INFO    | cricket_detector.features.extractor | Extracted 680/2282 images (2.51 img/s)
+19:23:59 | INFO    | cricket_detector.features.extractor | Extracted 690/2282 images (2.51 img/s)
+19:24:03 | INFO    | cricket_detector.features.extractor | Extracted 700/2282 images (2.51 img/s)
+19:24:07 | INFO    | cricket_detector.features.extractor | Extracted 710/2282 images (2.51 img/s)
+19:24:11 | INFO    | cricket_detector.features.extractor | Extracted 720/2282 images (2.51 img/s)
+19:24:15 | INFO    | cricket_detector.features.extractor | Extracted 730/2282 images (2.51 img/s)
+19:24:19 | INFO    | cricket_detector.features.extractor | Extracted 740/2282 images (2.51 img/s)
+19:24:23 | INFO    | cricket_detector.features.extractor | Extracted 750/2282 images (2.51 img/s)
+19:24:27 | INFO    | cricket_detector.features.extractor | Extracted 760/2282 images (2.51 img/s)
+19:24:31 | INFO    | cricket_detector.features.extractor | Extracted 770/2282 images (2.51 img/s)
+19:24:35 | INFO    | cricket_detector.features.extractor | Extracted 780/2282 images (2.51 img/s)
+19:24:39 | INFO    | cricket_detector.features.extractor | Extracted 790/2282 images (2.51 img/s)
+19:24:43 | INFO    | cricket_detector.features.extractor | Extracted 800/2282 images (2.51 img/s)
+19:24:47 | INFO    | cricket_detector.features.extractor | Extracted 810/2282 images (2.51 img/s)
+19:24:51 | INFO    | cricket_detector.features.extractor | Extracted 820/2282 images (2.51 img/s)
+19:24:55 | INFO    | cricket_detector.features.extractor | Extracted 830/2282 images (2.51 img/s)
+19:24:59 | INFO    | cricket_detector.features.extractor | Extracted 840/2282 images (2.51 img/s)
+19:25:03 | INFO    | cricket_detector.features.extractor | Extracted 850/2282 images (2.51 img/s)
+19:25:07 | INFO    | cricket_detector.features.extractor | Extracted 860/2282 images (2.50 img/s)
+19:25:11 | INFO    | cricket_detector.features.extractor | Extracted 870/2282 images (2.50 img/s)
+19:25:15 | INFO    | cricket_detector.features.extractor | Extracted 880/2282 images (2.50 img/s)
+19:25:19 | INFO    | cricket_detector.features.extractor | Extracted 890/2282 images (2.50 img/s)
+19:25:23 | INFO    | cricket_detector.features.extractor | Extracted 900/2282 images (2.50 img/s)
+19:25:27 | INFO    | cricket_detector.features.extractor | Extracted 910/2282 images (2.50 img/s)
+19:25:31 | INFO    | cricket_detector.features.extractor | Extracted 920/2282 images (2.50 img/s)
+19:25:35 | INFO    | cricket_detector.features.extractor | Extracted 930/2282 images (2.50 img/s)
+19:25:40 | INFO    | cricket_detector.features.extractor | Extracted 940/2282 images (2.50 img/s)
+19:25:44 | INFO    | cricket_detector.features.extractor | Extracted 950/2282 images (2.50 img/s)
+19:25:48 | INFO    | cricket_detector.features.extractor | Extracted 960/2282 images (2.50 img/s)
+19:25:52 | INFO    | cricket_detector.features.extractor | Extracted 970/2282 images (2.50 img/s)
+19:25:56 | INFO    | cricket_detector.features.extractor | Extracted 980/2282 images (2.50 img/s)
+19:26:00 | INFO    | cricket_detector.features.extractor | Extracted 990/2282 images (2.50 img/s)
+19:26:04 | INFO    | cricket_detector.features.extractor | Extracted 1000/2282 images (2.50 img/s)
+19:26:08 | INFO    | cricket_detector.features.extractor | Extracted 1010/2282 images (2.50 img/s)
+19:26:12 | INFO    | cricket_detector.features.extractor | Extracted 1020/2282 images (2.50 img/s)
+19:26:16 | INFO    | cricket_detector.features.extractor | Extracted 1030/2282 images (2.50 img/s)
+19:26:20 | INFO    | cricket_detector.features.extractor | Extracted 1040/2282 images (2.50 img/s)
+19:26:24 | INFO    | cricket_detector.features.extractor | Extracted 1050/2282 images (2.50 img/s)
+19:26:28 | INFO    | cricket_detector.features.extractor | Extracted 1060/2282 images (2.50 img/s)
+19:26:32 | INFO    | cricket_detector.features.extractor | Extracted 1070/2282 images (2.50 img/s)
+19:26:36 | INFO    | cricket_detector.features.extractor | Extracted 1080/2282 images (2.50 img/s)
+19:26:40 | INFO    | cricket_detector.features.extractor | Extracted 1090/2282 images (2.50 img/s)
+19:26:45 | INFO    | cricket_detector.features.extractor | Extracted 1100/2282 images (2.50 img/s)
+19:26:49 | INFO    | cricket_detector.features.extractor | Extracted 1110/2282 images (2.50 img/s)
+19:26:53 | INFO    | cricket_detector.features.extractor | Extracted 1120/2282 images (2.50 img/s)
+19:26:57 | INFO    | cricket_detector.features.extractor | Extracted 1130/2282 images (2.50 img/s)
+19:27:01 | INFO    | cricket_detector.features.extractor | Extracted 1140/2282 images (2.49 img/s)
+19:27:05 | INFO    | cricket_detector.features.extractor | Extracted 1150/2282 images (2.49 img/s)
+19:27:09 | INFO    | cricket_detector.features.extractor | Extracted 1160/2282 images (2.49 img/s)
+19:27:13 | INFO    | cricket_detector.features.extractor | Extracted 1170/2282 images (2.49 img/s)
+19:27:17 | INFO    | cricket_detector.features.extractor | Extracted 1180/2282 images (2.49 img/s)
+19:27:21 | INFO    | cricket_detector.features.extractor | Extracted 1190/2282 images (2.49 img/s)
+19:27:25 | INFO    | cricket_detector.features.extractor | Extracted 1200/2282 images (2.49 img/s)
+19:27:30 | INFO    | cricket_detector.features.extractor | Extracted 1210/2282 images (2.49 img/s)
+19:27:34 | INFO    | cricket_detector.features.extractor | Extracted 1220/2282 images (2.49 img/s)
+19:27:38 | INFO    | cricket_detector.features.extractor | Extracted 1230/2282 images (2.49 img/s)
+19:27:42 | INFO    | cricket_detector.features.extractor | Extracted 1240/2282 images (2.49 img/s)
+19:27:46 | INFO    | cricket_detector.features.extractor | Extracted 1250/2282 images (2.49 img/s)
+19:27:50 | INFO    | cricket_detector.features.extractor | Extracted 1260/2282 images (2.49 img/s)
+19:27:54 | INFO    | cricket_detector.features.extractor | Extracted 1270/2282 images (2.49 img/s)
+19:27:58 | INFO    | cricket_detector.features.extractor | Extracted 1280/2282 images (2.49 img/s)
+19:28:02 | INFO    | cricket_detector.features.extractor | Extracted 1290/2282 images (2.49 img/s)
+19:28:06 | INFO    | cricket_detector.features.extractor | Extracted 1300/2282 images (2.49 img/s)
+19:28:10 | INFO    | cricket_detector.features.extractor | Extracted 1310/2282 images (2.49 img/s)
+19:28:14 | INFO    | cricket_detector.features.extractor | Extracted 1320/2282 images (2.49 img/s)
+19:28:18 | INFO    | cricket_detector.features.extractor | Extracted 1330/2282 images (2.49 img/s)
+19:28:22 | INFO    | cricket_detector.features.extractor | Extracted 1340/2282 images (2.49 img/s)
+19:28:26 | INFO    | cricket_detector.features.extractor | Extracted 1350/2282 images (2.49 img/s)
+19:28:30 | INFO    | cricket_detector.features.extractor | Extracted 1360/2282 images (2.49 img/s)
+19:28:35 | INFO    | cricket_detector.features.extractor | Extracted 1370/2282 images (2.49 img/s)
+19:28:39 | INFO    | cricket_detector.features.extractor | Extracted 1380/2282 images (2.49 img/s)
+19:28:43 | INFO    | cricket_detector.features.extractor | Extracted 1390/2282 images (2.49 img/s)
+19:28:47 | INFO    | cricket_detector.features.extractor | Extracted 1400/2282 images (2.49 img/s)
+19:28:51 | INFO    | cricket_detector.features.extractor | Extracted 1410/2282 images (2.49 img/s)
+19:28:55 | INFO    | cricket_detector.features.extractor | Extracted 1420/2282 images (2.49 img/s)
+19:28:59 | INFO    | cricket_detector.features.extractor | Extracted 1430/2282 images (2.49 img/s)
+19:29:03 | INFO    | cricket_detector.features.extractor | Extracted 1440/2282 images (2.49 img/s)
+19:29:07 | INFO    | cricket_detector.features.extractor | Extracted 1450/2282 images (2.49 img/s)
+19:29:11 | INFO    | cricket_detector.features.extractor | Extracted 1460/2282 images (2.49 img/s)
+19:29:15 | INFO    | cricket_detector.features.extractor | Extracted 1470/2282 images (2.49 img/s)
+19:29:19 | INFO    | cricket_detector.features.extractor | Extracted 1480/2282 images (2.49 img/s)
+19:29:23 | INFO    | cricket_detector.features.extractor | Extracted 1490/2282 images (2.49 img/s)
+19:29:27 | INFO    | cricket_detector.features.extractor | Extracted 1500/2282 images (2.49 img/s)
+19:29:31 | INFO    | cricket_detector.features.extractor | Extracted 1510/2282 images (2.49 img/s)
+19:29:35 | INFO    | cricket_detector.features.extractor | Extracted 1520/2282 images (2.49 img/s)
+19:29:39 | INFO    | cricket_detector.features.extractor | Extracted 1530/2282 images (2.49 img/s)
+19:29:43 | INFO    | cricket_detector.features.extractor | Extracted 1540/2282 images (2.49 img/s)
+19:29:47 | INFO    | cricket_detector.features.extractor | Extracted 1550/2282 images (2.49 img/s)
+19:29:51 | INFO    | cricket_detector.features.extractor | Extracted 1560/2282 images (2.49 img/s)
+19:29:55 | INFO    | cricket_detector.features.extractor | Extracted 1570/2282 images (2.49 img/s)
+19:29:59 | INFO    | cricket_detector.features.extractor | Extracted 1580/2282 images (2.49 img/s)
+19:30:03 | INFO    | cricket_detector.features.extractor | Extracted 1590/2282 images (2.49 img/s)
+19:30:07 | INFO    | cricket_detector.features.extractor | Extracted 1600/2282 images (2.49 img/s)
+19:30:11 | INFO    | cricket_detector.features.extractor | Extracted 1610/2282 images (2.49 img/s)
+19:30:15 | INFO    | cricket_detector.features.extractor | Extracted 1620/2282 images (2.49 img/s)
+19:30:19 | INFO    | cricket_detector.features.extractor | Extracted 1630/2282 images (2.49 img/s)
+19:30:23 | INFO    | cricket_detector.features.extractor | Extracted 1640/2282 images (2.49 img/s)
+19:30:27 | INFO    | cricket_detector.features.extractor | Extracted 1650/2282 images (2.49 img/s)
+19:30:32 | INFO    | cricket_detector.features.extractor | Extracted 1660/2282 images (2.49 img/s)
+19:30:36 | INFO    | cricket_detector.features.extractor | Extracted 1670/2282 images (2.49 img/s)
+19:30:40 | INFO    | cricket_detector.features.extractor | Extracted 1680/2282 images (2.49 img/s)
+19:30:44 | INFO    | cricket_detector.features.extractor | Extracted 1690/2282 images (2.48 img/s)
+19:30:48 | INFO    | cricket_detector.features.extractor | Extracted 1700/2282 images (2.48 img/s)
+19:30:52 | INFO    | cricket_detector.features.extractor | Extracted 1710/2282 images (2.48 img/s)
+19:30:56 | INFO    | cricket_detector.features.extractor | Extracted 1720/2282 images (2.48 img/s)
+19:31:00 | INFO    | cricket_detector.features.extractor | Extracted 1730/2282 images (2.48 img/s)
+19:31:04 | INFO    | cricket_detector.features.extractor | Extracted 1740/2282 images (2.48 img/s)
+19:31:08 | INFO    | cricket_detector.features.extractor | Extracted 1750/2282 images (2.48 img/s)
+19:31:12 | INFO    | cricket_detector.features.extractor | Extracted 1760/2282 images (2.48 img/s)
+19:31:16 | INFO    | cricket_detector.features.extractor | Extracted 1770/2282 images (2.48 img/s)
+19:31:20 | INFO    | cricket_detector.features.extractor | Extracted 1780/2282 images (2.48 img/s)
+19:31:24 | INFO    | cricket_detector.features.extractor | Extracted 1790/2282 images (2.48 img/s)
+19:31:28 | INFO    | cricket_detector.features.extractor | Extracted 1800/2282 images (2.48 img/s)
+19:31:32 | INFO    | cricket_detector.features.extractor | Extracted 1810/2282 images (2.48 img/s)
+19:31:36 | INFO    | cricket_detector.features.extractor | Extracted 1820/2282 images (2.48 img/s)
+19:31:41 | INFO    | cricket_detector.features.extractor | Extracted 1830/2282 images (2.48 img/s)
+19:31:45 | INFO    | cricket_detector.features.extractor | Extracted 1840/2282 images (2.48 img/s)
+19:31:50 | INFO    | cricket_detector.features.extractor | Extracted 1850/2282 images (2.48 img/s)
+19:31:55 | INFO    | cricket_detector.features.extractor | Extracted 1860/2282 images (2.48 img/s)
+19:31:59 | INFO    | cricket_detector.features.extractor | Extracted 1870/2282 images (2.48 img/s)
+19:32:04 | INFO    | cricket_detector.features.extractor | Extracted 1880/2282 images (2.47 img/s)
+19:32:08 | INFO    | cricket_detector.features.extractor | Extracted 1890/2282 images (2.47 img/s)
+19:32:12 | INFO    | cricket_detector.features.extractor | Extracted 1900/2282 images (2.47 img/s)
+19:32:16 | INFO    | cricket_detector.features.extractor | Extracted 1910/2282 images (2.47 img/s)
+19:32:20 | INFO    | cricket_detector.features.extractor | Extracted 1920/2282 images (2.47 img/s)
+19:32:27 | INFO    | cricket_detector.features.extractor | Extracted 1930/2282 images (2.46 img/s)
+19:32:34 | INFO    | cricket_detector.features.extractor | Extracted 1940/2282 images (2.46 img/s)
+19:32:38 | INFO    | cricket_detector.features.extractor | Extracted 1950/2282 images (2.46 img/s)
+19:32:42 | INFO    | cricket_detector.features.extractor | Extracted 1960/2282 images (2.46 img/s)
+19:32:46 | INFO    | cricket_detector.features.extractor | Extracted 1970/2282 images (2.46 img/s)
+19:32:50 | INFO    | cricket_detector.features.extractor | Extracted 1980/2282 images (2.46 img/s)
+19:32:54 | INFO    | cricket_detector.features.extractor | Extracted 1990/2282 images (2.46 img/s)
+19:32:58 | INFO    | cricket_detector.features.extractor | Extracted 2000/2282 images (2.46 img/s)
+19:33:02 | INFO    | cricket_detector.features.extractor | Extracted 2010/2282 images (2.46 img/s)
+19:33:06 | INFO    | cricket_detector.features.extractor | Extracted 2020/2282 images (2.46 img/s)
+19:33:10 | INFO    | cricket_detector.features.extractor | Extracted 2030/2282 images (2.46 img/s)
+19:33:14 | INFO    | cricket_detector.features.extractor | Extracted 2040/2282 images (2.46 img/s)
+19:33:18 | INFO    | cricket_detector.features.extractor | Extracted 2050/2282 images (2.46 img/s)
+19:33:22 | INFO    | cricket_detector.features.extractor | Extracted 2060/2282 images (2.46 img/s)
+19:33:26 | INFO    | cricket_detector.features.extractor | Extracted 2070/2282 images (2.46 img/s)
+19:33:30 | INFO    | cricket_detector.features.extractor | Extracted 2080/2282 images (2.46 img/s)
+19:33:35 | INFO    | cricket_detector.features.extractor | Extracted 2090/2282 images (2.46 img/s)
+19:33:39 | INFO    | cricket_detector.features.extractor | Extracted 2100/2282 images (2.46 img/s)
+19:33:43 | INFO    | cricket_detector.features.extractor | Extracted 2110/2282 images (2.46 img/s)
+19:33:47 | INFO    | cricket_detector.features.extractor | Extracted 2120/2282 images (2.46 img/s)
+19:33:51 | INFO    | cricket_detector.features.extractor | Extracted 2130/2282 images (2.46 img/s)
+19:33:55 | INFO    | cricket_detector.features.extractor | Extracted 2140/2282 images (2.46 img/s)
+19:33:59 | INFO    | cricket_detector.features.extractor | Extracted 2150/2282 images (2.46 img/s)
+19:34:03 | INFO    | cricket_detector.features.extractor | Extracted 2160/2282 images (2.46 img/s)
+19:34:07 | INFO    | cricket_detector.features.extractor | Extracted 2170/2282 images (2.46 img/s)
+19:34:11 | INFO    | cricket_detector.features.extractor | Extracted 2180/2282 images (2.46 img/s)
+19:34:15 | INFO    | cricket_detector.features.extractor | Extracted 2190/2282 images (2.46 img/s)
+19:34:20 | INFO    | cricket_detector.features.extractor | Extracted 2200/2282 images (2.46 img/s)
+19:34:24 | INFO    | cricket_detector.features.extractor | Extracted 2210/2282 images (2.46 img/s)
+19:34:28 | INFO    | cricket_detector.features.extractor | Extracted 2220/2282 images (2.46 img/s)
+19:34:32 | INFO    | cricket_detector.features.extractor | Extracted 2230/2282 images (2.46 img/s)
+19:34:36 | INFO    | cricket_detector.features.extractor | Extracted 2240/2282 images (2.46 img/s)
+19:34:40 | INFO    | cricket_detector.features.extractor | Extracted 2250/2282 images (2.46 img/s)
+19:34:44 | INFO    | cricket_detector.features.extractor | Extracted 2260/2282 images (2.46 img/s)
+19:34:48 | INFO    | cricket_detector.features.extractor | Extracted 2270/2282 images (2.46 img/s)
+19:34:52 | INFO    | cricket_detector.features.extractor | Extracted 2280/2282 images (2.46 img/s)
+19:34:53 | INFO    | cricket_detector.features.extractor | Extracted 2282/2282 images (2.46 img/s)
+19:35:17 | INFO    | cricket_detector | Stage extract.train: success in 953.37 s
+19:35:17 | INFO    | cricket_detector | Stage extract.train.write: started
+19:41:23 | INFO    | cricket_detector | Stage extract.train.write: success in 365.61 s
+19:41:23 | INFO    | cricket_detector | Stage extract.test: started
+19:41:27 | INFO    | cricket_detector.features.extractor | Extracted 10/576 images (2.33 img/s)
+19:41:31 | INFO    | cricket_detector.features.extractor | Extracted 20/576 images (2.38 img/s)
+19:41:35 | INFO    | cricket_detector.features.extractor | Extracted 30/576 images (2.40 img/s)
+19:41:39 | INFO    | cricket_detector.features.extractor | Extracted 40/576 images (2.41 img/s)
+19:41:44 | INFO    | cricket_detector.features.extractor | Extracted 50/576 images (2.40 img/s)
+19:41:51 | INFO    | cricket_detector.features.extractor | Extracted 60/576 images (2.14 img/s)
+19:41:57 | INFO    | cricket_detector.features.extractor | Extracted 70/576 images (2.03 img/s)
+19:42:04 | INFO    | cricket_detector.features.extractor | Extracted 80/576 images (1.96 img/s)
+19:42:10 | INFO    | cricket_detector.features.extractor | Extracted 90/576 images (1.90 img/s)
+19:42:16 | INFO    | cricket_detector.features.extractor | Extracted 100/576 images (1.87 img/s)
+19:42:22 | INFO    | cricket_detector.features.extractor | Extracted 110/576 images (1.86 img/s)
+19:42:26 | INFO    | cricket_detector.features.extractor | Extracted 120/576 images (1.89 img/s)
+19:42:30 | INFO    | cricket_detector.features.extractor | Extracted 130/576 images (1.92 img/s)
+19:42:34 | INFO    | cricket_detector.features.extractor | Extracted 140/576 images (1.95 img/s)
+19:42:39 | INFO    | cricket_detector.features.extractor | Extracted 150/576 images (1.98 img/s)
+19:42:43 | INFO    | cricket_detector.features.extractor | Extracted 160/576 images (2.00 img/s)
+19:42:47 | INFO    | cricket_detector.features.extractor | Extracted 170/576 images (2.02 img/s)
+19:42:51 | INFO    | cricket_detector.features.extractor | Extracted 180/576 images (2.04 img/s)
+19:42:55 | INFO    | cricket_detector.features.extractor | Extracted 190/576 images (2.06 img/s)
+19:43:00 | INFO    | cricket_detector.features.extractor | Extracted 200/576 images (2.07 img/s)
+19:43:05 | INFO    | cricket_detector.features.extractor | Extracted 210/576 images (2.06 img/s)
+19:43:13 | INFO    | cricket_detector.features.extractor | Extracted 220/576 images (1.99 img/s)
+19:43:21 | INFO    | cricket_detector.features.extractor | Extracted 230/576 images (1.94 img/s)
+19:43:29 | INFO    | cricket_detector.features.extractor | Extracted 240/576 images (1.91 img/s)
+19:43:35 | INFO    | cricket_detector.features.extractor | Extracted 250/576 images (1.90 img/s)
+19:43:41 | INFO    | cricket_detector.features.extractor | Extracted 260/576 images (1.88 img/s)
+19:43:48 | INFO    | cricket_detector.features.extractor | Extracted 270/576 images (1.86 img/s)
+19:43:55 | INFO    | cricket_detector.features.extractor | Extracted 280/576 images (1.84 img/s)
+19:44:02 | INFO    | cricket_detector.features.extractor | Extracted 290/576 images (1.82 img/s)
+19:44:08 | INFO    | cricket_detector.features.extractor | Extracted 300/576 images (1.81 img/s)
+19:44:14 | INFO    | cricket_detector.features.extractor | Extracted 310/576 images (1.81 img/s)
+19:44:20 | INFO    | cricket_detector.features.extractor | Extracted 320/576 images (1.80 img/s)
+19:44:27 | INFO    | cricket_detector.features.extractor | Extracted 330/576 images (1.79 img/s)
+19:44:33 | INFO    | cricket_detector.features.extractor | Extracted 340/576 images (1.79 img/s)
+19:44:38 | INFO    | cricket_detector.features.extractor | Extracted 350/576 images (1.79 img/s)
+19:44:43 | INFO    | cricket_detector.features.extractor | Extracted 360/576 images (1.80 img/s)
+19:44:50 | INFO    | cricket_detector.features.extractor | Extracted 370/576 images (1.79 img/s)
+19:44:56 | INFO    | cricket_detector.features.extractor | Extracted 380/576 images (1.78 img/s)
+19:45:02 | INFO    | cricket_detector.features.extractor | Extracted 390/576 images (1.78 img/s)
+19:45:08 | INFO    | cricket_detector.features.extractor | Extracted 400/576 images (1.77 img/s)
+19:45:15 | INFO    | cricket_detector.features.extractor | Extracted 410/576 images (1.77 img/s)
+19:45:21 | INFO    | cricket_detector.features.extractor | Extracted 420/576 images (1.76 img/s)
+19:45:30 | INFO    | cricket_detector.features.extractor | Extracted 430/576 images (1.74 img/s)
+19:45:39 | INFO    | cricket_detector.features.extractor | Extracted 440/576 images (1.72 img/s)
+19:45:48 | INFO    | cricket_detector.features.extractor | Extracted 450/576 images (1.70 img/s)
+19:45:56 | INFO    | cricket_detector.features.extractor | Extracted 460/576 images (1.69 img/s)
+19:46:03 | INFO    | cricket_detector.features.extractor | Extracted 470/576 images (1.68 img/s)
+19:46:11 | INFO    | cricket_detector.features.extractor | Extracted 480/576 images (1.67 img/s)
+19:46:19 | INFO    | cricket_detector.features.extractor | Extracted 490/576 images (1.66 img/s)
+19:46:26 | INFO    | cricket_detector.features.extractor | Extracted 500/576 images (1.65 img/s)
+19:46:32 | INFO    | cricket_detector.features.extractor | Extracted 510/576 images (1.65 img/s)
+19:46:39 | INFO    | cricket_detector.features.extractor | Extracted 520/576 images (1.65 img/s)
+19:46:45 | INFO    | cricket_detector.features.extractor | Extracted 530/576 images (1.65 img/s)
+19:46:52 | INFO    | cricket_detector.features.extractor | Extracted 540/576 images (1.64 img/s)
+19:46:58 | INFO    | cricket_detector.features.extractor | Extracted 550/576 images (1.64 img/s)
+19:47:05 | INFO    | cricket_detector.features.extractor | Extracted 560/576 images (1.64 img/s)
+19:47:11 | INFO    | cricket_detector.features.extractor | Extracted 570/576 images (1.64 img/s)
+19:47:15 | INFO    | cricket_detector.features.extractor | Extracted 576/576 images (1.64 img/s)
+19:47:18 | INFO    | cricket_detector | Stage extract.test: success in 355.11 s
+19:47:18 | INFO    | cricket_detector | Stage extract.test.write: started
+19:49:19 | INFO    | cricket_detector | Stage extract.test.write: success in 121.49 s
+19:49:19 | INFO    | cricket_detector.pipeline | ==== LABEL ====
+19:49:19 | INFO    | cricket_detector | Stage label.read: started
+19:49:57 | INFO    | cricket_detector | Stage label.read: success in 37.93 s
+19:49:57 | INFO    | cricket_detector | Stage label.merge: started
+19:50:34 | INFO    | cricket_detector.pipeline | Label distribution: {0: 130151, 1: 1519, 2: 6776, 3: 7602}
+19:50:34 | INFO    | cricket_detector | Stage label.merge: success in 36.48 s
+19:50:34 | INFO    | cricket_detector | Stage label.write: started
+19:58:24 | INFO    | cricket_detector | Stage label.write: success in 469.73 s
+19:58:25 | INFO    | cricket_detector.pipeline | ==== TRAIN ====
+19:58:25 | INFO    | cricket_detector | Stage train.read: started
+19:59:04 | INFO    | cricket_detector | Stage train.read: success in 39.24 s
+19:59:04 | INFO    | cricket_detector | Stage train.prepare: started
+19:59:05 | INFO    | cricket_detector.modeling.trainer | Training matrix (146048, 3290), classes {0: 130151, 1: 1519, 2: 6776, 3: 7602}
+19:59:05 | INFO    | cricket_detector | Stage train.prepare: success in 0.82 s
+19:59:05 | INFO    | cricket_detector | Stage train.selection: started
+20:31:12 | INFO    | cricket_detector.modeling.selection | Selected 250 features (hybrid: k=500 -> RFE)
+20:31:12 | INFO    | cricket_detector | Stage train.selection: success in 1926.86 s
+20:31:12 | INFO    | cricket_detector | Stage train.sampling: started
+20:31:12 | INFO    | cricket_detector.modeling.sampling | After undersampling: {0: 15897, 1: 1519, 2: 6776, 3: 7602}
+20:31:16 | INFO    | cricket_detector.modeling.sampling | After oversampling: {0: 15897, 1: 15897, 2: 15897, 3: 15897}
+20:31:16 | INFO    | cricket_detector | Stage train.sampling: success in 4.18 s
+20:31:16 | INFO    | cricket_detector | Stage train.scaling: started
+20:31:17 | INFO    | cricket_detector | Stage train.scaling: success in 0.61 s
+20:31:17 | INFO    | cricket_detector | Stage train.pca: started
+20:31:17 | INFO    | cricket_detector.modeling.trainer | PCA: 117 components (95% variance)
+20:31:17 | INFO    | cricket_detector | Stage train.pca: success in 0.13 s
+20:31:17 | INFO    | cricket_detector | Stage train.split: started
+20:31:17 | INFO    | cricket_detector | Stage train.split: success in 0.05 s
+20:31:17 | INFO    | cricket_detector | Stage train.cv.RandomForest: started
+20:32:09 | INFO    | cricket_detector | Stage train.cv.RandomForest: success in 51.76 s
+20:32:09 | INFO    | cricket_detector.modeling.trainer | RandomForest CV f1_weighted: 0.9234 (+/- 0.0017)
+20:32:09 | INFO    | cricket_detector | Stage train.fit.RandomForest: started
+20:32:22 | INFO    | cricket_detector | Stage train.fit.RandomForest: success in 13.11 s
+20:32:22 | INFO    | cricket_detector | Stage train.cv.SVC-RBF: started
+I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+21:01:38 | INFO    | cricket_detector | Stage train.cv.SVC-RBF: success in 1757.50 s
+21:01:38 | INFO    | cricket_detector.modeling.trainer | SVC-RBF CV f1_weighted: 0.9624 (+/- 0.0015)
+21:01:38 | INFO    | cricket_detector | Stage train.fit.SVC-RBF: started
+I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+21:25:17 | INFO    | cricket_detector | Stage train.fit.SVC-RBF: success in 1419.16 s
+21:25:17 | INFO    | cricket_detector.modeling.trainer | Best model: SVC-RBF (CV f1_weighted 0.9624)
+21:25:17 | INFO    | cricket_detector | Stage train.evaluate: started
+21:25:41 | INFO    | cricket_detector | Stage train.evaluate: success in 23.67 s
+21:25:41 | INFO    | cricket_detector.modeling.trainer | Hold-out weighted F1 0.9710, accuracy 0.9711
+21:25:41 | INFO    | cricket_detector | Stage train.save: started
+21:25:42 | INFO    | cricket_detector | Stage train.save: success in 0.95 s
+21:25:43 | INFO    | cricket_detector.pipeline | ==== PREDICT ====
+21:25:43 | INFO    | cricket_detector | Stage predict.load_model: started
+21:25:43 | INFO    | cricket_detector | Stage predict.load_model: success in 0.12 s
+21:25:43 | INFO    | cricket_detector | Stage predict.train.read: started
+21:26:31 | INFO    | cricket_detector | Stage predict.train.read: success in 47.50 s
+21:26:31 | INFO    | cricket_detector | Stage predict.train.infer: started
+21:35:32 | INFO    | cricket_detector.inference.predictor | Predicted 146048 tiles; 5306 (3.6%) set to Background by the margin rule
+21:35:33 | INFO    | cricket_detector | Stage predict.train.infer: success in 541.77 s
+21:35:33 | INFO    | cricket_detector | Stage predict.train.write: started
+21:35:34 | INFO    | cricket_detector | Stage predict.train.write: success in 1.11 s
+21:35:34 | INFO    | cricket_detector | Stage predict.train.evaluate: started
+21:35:35 | INFO    | cricket_detector | Stage predict.train.evaluate: success in 1.41 s
+21:35:35 | INFO    | cricket_detector | Stage predict.test.read: started
+21:35:49 | INFO    | cricket_detector | Stage predict.test.read: success in 14.34 s
+21:35:49 | INFO    | cricket_detector | Stage predict.test.infer: started
+21:38:12 | INFO    | cricket_detector.inference.predictor | Predicted 36864 tiles; 2612 (7.1%) set to Background by the margin rule
+21:38:12 | INFO    | cricket_detector | Stage predict.test.infer: success in 142.82 s
+21:38:12 | INFO    | cricket_detector | Stage predict.test.write: started
+21:38:13 | INFO    | cricket_detector | Stage predict.test.write: success in 0.26 s
+21:38:13 | INFO    | cricket_detector | Stage predict.grid: started
+21:38:13 | INFO    | cricket_detector | Stage predict.grid: success in 0.03 s
+21:38:13 | INFO    | cricket_detector.pipeline | Submission grid written: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\results\group_03_output.csv (2858 rows)
+21:38:13 | INFO    | cricket_detector.pipeline | ==== MARK ====
+21:38:13 | INFO    | cricket_detector | Stage mark.test: started
+21:38:55 | INFO    | cricket_detector | Stage mark.test: success in 42.24 s
+21:38:55 | INFO    | cricket_detector.pipeline | test: 576 overlay(s) written to I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\results\marked\test
+21:38:55 | INFO    | cricket_detector | Run record: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\results\runs\20261203-191924-run-all-1a8a1f\run.json
+[32m[21:38:56.973] [INFO ] [RPT] Fetching raw samples...[0m
+[32m[21:38:57.991] [INFO ] [GEN] Session file written: C:\Users\jaisw\AppData\Local\Temp\AMDuProf-jaisw\AMDuProfPcm\AMDuProfPcm-Timeseries_Dec-03-2026_19-19-22\session.ses[0m
+[32m[21:38:58.118] [INFO ] [GEN] Raw data written to: C:\Users\jaisw\AppData\Local\Temp\AMDuProf-jaisw\AMDuProfPcm\AMDuProfPcm-Timeseries_Dec-03-2026_19-19-22\raw.data[0m
+[32m[21:38:58.214] [INFO ] [RPT] Report type: XML time-series report for -m config[0m
+[32m[21:38:58.218] [INFO ] [RPT] Generating XML time-series report...[0m
+[32m[21:38:58.352] [INFO ] [RPT] XML time-series report written: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\results\profiling\pcm\w3\pcm.csv-timeseries.csv[0m
+[32m[21:38:58.399] [INFO ] [GEN] Profile Complete[0m

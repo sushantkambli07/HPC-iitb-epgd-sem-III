@@ -1,0 +1,27 @@
+{
+  "name": "w1_test",
+  "metrics": "ipc,fp,cache_fills,pipeline_util",
+  "requested_interval_ms": 1024,
+  "command": [
+    "I:\\Abhishek\\HPC\\HPC-iitb-epgd-sem-III\\.venv\\Scripts\\cricket-detector.exe",
+    "run-all",
+    "--workload",
+    "W1",
+    "-o",
+    "data.train_subset=40",
+    "-o",
+    "data.test_subset=10",
+    "-o",
+    "paths.processed=data/processed/w1",
+    "-o",
+    "paths.artifacts=artifacts/w1",
+    "-o",
+    "paths.results=results/w1"
+  ],
+  "duration_s": null,
+  "exit_code": 0,
+  "start_epoch": 1796297512.916,
+  "end_epoch": 1796297574.257,
+  "wall_s": 61.34,
+  "note": "system-wide core counters; rows are consecutive sample intervals from start_epoch"
+}

@@ -1,0 +1,23 @@
+{
+  "name": "w2",
+  "metrics": "ipc,fp,cache_fills,pipeline_util",
+  "requested_interval_ms": 1024,
+  "command": [
+    "I:\\Abhishek\\HPC\\HPC-iitb-epgd-sem-III\\.venv\\Scripts\\cricket-detector.exe",
+    "run-all",
+    "-o",
+    "data.test_subset=64",
+    "-o",
+    "paths.processed=data/processed/w2",
+    "-o",
+    "paths.artifacts=artifacts/w2",
+    "-o",
+    "paths.results=results/w2"
+  ],
+  "duration_s": null,
+  "exit_code": 0,
+  "start_epoch": 1796302181.242,
+  "end_epoch": 1796302679.383,
+  "wall_s": 498.14,
+  "note": "system-wide core counters; rows are consecutive sample intervals from start_epoch"
+}

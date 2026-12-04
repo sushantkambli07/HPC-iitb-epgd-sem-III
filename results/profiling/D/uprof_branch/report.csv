@@ -1,0 +1,100 @@
+
+"AMD uProf (Version:6.0.1520.0)"
+PERFORMANCE ANALYSIS REPORT
+
+EXECUTION
+Target Path:,"C:\Users\jaisw\AppData\Local\Programs\Python\Python313\python.exe"
+Command Line Arguments:,"-m cricket_detector run-all -o data.train_subset=40 -o data.test_subset=10 -o paths.processed=data/processed/w1 -o paths.artifacts=artifacts/w1 -o paths.results=results/w1 "
+Working Directory:,"I:\Abhishek\HPC\HPC-iitb-epgd-sem-III"
+Environment Variables:
+CPU Details:,"Family(0x1a), Model(0x60), Number of Cores(12)"
+Operating System:,"Win1125H2-64"
+Collect Command:,"AMDuProfCLI.exe collect --config branch -o results\profiling\D\uprof_branch C:\Users\jaisw\AppData\Local\Programs\Python\Python313\python.exe -m cricket_detector run-all -o data.train_subset=40 -o data.test_subset=10 -o paths.processed=data/processed/w1 -o paths.artifacts=artifacts/w1 -o paths.results=results/w1"
+Report Command:,"AMDuProfCLI.exe report -i results\profiling\D\uprof_branch"
+
+PROFILE DETAILS
+Profile Session Type:,"Investigate Branching"
+Profile Scope:,"Single Application"
+CPU Mask:,"0-11"
+CPU Affinity Mask:,"0-11"
+Profile Start Time:,"Thu Dec  3 21:45:40 2026"
+Profile End Time:,"Thu Dec  3 21:47:16 2026"
+Profile Duration:,"95.989 seconds"
+Data Folder:,"I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\results\profiling\D\uprof_branch"
+Virtual Machine:,"Yes"
+Hypervisor Vendor:,"Microsoft Hyper-V"
+Call Stack Sampling:,"False"
+Selected View:,"Branch"
+
+MONITORED EVENTS
+PMC Events:,Name,Interval,Unitmask,Countmask,Invert Countmask,User,OS,Description
+,"CYCLES_NOT_IN_HALT (PMCx076)",250000,0x00,0x00,False,True,False,"The number of cpu cycles when the thread is not in halt state."
+,"RETIRED_INST (PMCx0C0)",250000,0x00,0x00,False,True,False,"The number of instructions retired from execution. This count includes exceptions and interrupts. Each exception or interrupt is counted as one instruction."
+,"RETIRED_BR_INST (PMCx0C2)",25000,0x00,0x00,False,True,False,"The number of branch instructions retired. This includes all types of architectural control flow changes, including exceptions and interrupts.
+            "
+,"RETIRED_BR_INST_MISP (PMCx0C3)",25000,0x00,0x00,False,True,False,"The number of retired branch instructions, that were mispredicted.Note that only EX direct mispredicts and indirect target mispredicts are counted.
+            "
+,"ExRetBrnTkn (PMCx0C4)",25000,0x00,0x00,False,True,False,"The number of taken branches that were retired. This includes all types of architectural control flow changes, including exceptions and interrupts."
+,"ExRetBrnTknMisp (PMCx0C5)",25000,0x00,0x00,False,True,False,"The number of retired taken branch instructions that were mispredicted. Note that only EX mispredicts are counted."
+,"ExRetNearRet (PMCx0C8)",25000,0x00,0x00,False,True,False,"The number of near return instructions (RET [C3] or RET Iw [C2]) retired."
+,"ExRetNearRetMispred (PMCx0C9)",25000,0x00,0x00,False,True,False,"The number of near returns retired that were not correctly predicted by the return address predictor. Each such mispredict incurs the same penalty as a mispredicted conditional branch instruction. Note that only EX mispredicts are counted ."
+,"ExRetBrnIndMisp (PMCx0CA)",25000,0x00,0x00,False,True,False,"The number of indirect branches retired that were not correctly predicted. Each such mispredict incurs the same penalty as a mispredicted conditional branch instruction. Note that only EX mispredicts are counted ."
+
+
+DERIVED METRICS
+Metric Name,Expression,Description
+"CPI","CYCLES_NOT_IN_HALT / RETIRED_INST","The average number of CPU cycles consumed to retire an instruction. This metric is computed as the ratio of CYCLES_NOT_IN_HALT to RETIRED_INST event. The higher values means the application consumes more CPU cycles to retire an instruction due to high cache misses, branch mispredictions, pipeline stalls, I/O or any other bottlenecks. If the CPI values exceeds a threshold value, it will be highlighted in pink."
+"RETIRED_BR_INST (PTI)","( RETIRED_BR_INST * 1000 ) / RETIRED_INST","The number of retired branch instructions per thousand retired instructions."
+"RETIRED_BR_INST_MISP (PTI)","( RETIRED_BR_INST_MISP * 1000 ) / RETIRED_INST","The number of retired mispredicted branches per thousand retired instructions. Branch mispredictions incur significant performance penalty and this metric value should be reduced."
+"RETIRED_BR_INST_MISP_RATIO","RETIRED_BR_INST_MISP / RETIRED_BR_INST","This metric is computed as retired mispredicted branches divided by the total number of retired branch instructions."
+"%RETIRED_BR_INST_MISP","( RETIRED_BR_INST_MISP * 100 ) / RETIRED_BR_INST","The percentage of retired mispredicted branches with respect to the total number of retired branches."
+"RETIRED_BR_INST_RATE","RETIRED_BR_INST / RETIRED_INST","The number of retired branch instructions rate. This metric is computed as retired branches divided by the total number of retired instructions."
+"RETIRED_BR_INST_MISP_RATE","RETIRED_BR_INST_MISP / RETIRED_INST","This metric is computed as retired mispredicted branches divided by the total number of retired instructions."
+
+
+APPLICATION PERFORMANCE SNAPSHOT
+Thread Count,"148"
+
+
+"10 HOTTEST FUNCTIONS (Sort Event - CYCLES_NOT_IN_HALT)"
+FUNCTION,"CYCLES_NOT_IN_HALT","RETIRED_INST","CPI","RETIRED_BR_INST (PTI)","RETIRED_BR_INST_MISP (PTI)","RETIRED_BR_INST_MISP_RATIO","%RETIRED_BR_INST_MISP","RETIRED_BR_INST_RATE","RETIRED_BR_INST_MISP_RATE",Module
+"_sorting.cp313-win_amd64.pyd!0x180007b66",4742.0000,5207.0000,0.9107,166.7179,19.9731,0.1198,11.9802,0.1667,0.0200,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007b9f",3767.0000,3939.0000,0.9563,164.2549,20.7413,0.1263,12.6275,0.1643,0.0207,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007b56",2629.0000,2833.0000,0.9280,165.5489,15.2842,0.0923,9.2324,0.1655,0.0153,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007b5e",2467.0000,2769.0000,0.8909,162.7663,20.0795,0.1234,12.3364,0.1628,0.0201,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x1800078ba",1597.0000,2208.0000,0.7233,167.9801,17.7536,0.1057,10.5689,0.1680,0.0178,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_criterion.cp313-win_amd64.pyd!0x18000f4c5",1487.0000,5669.0000,0.2623,84.4593,0.1235,0.0015,0.1462,0.0845,0.0001,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\tree\_criterion.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007ba2",1164.0000,1193.0000,0.9757,171.8357,19.6144,0.1141,11.4146,0.1718,0.0196,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x18000789c",1054.0000,1448.0000,0.7279,170.5110,16.0912,0.0944,9.4370,0.1705,0.0161,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007b5b",1048.0000,1218.0000,0.8604,167.5698,20.6076,0.1230,12.2979,0.1676,0.0206,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007bda",1031.0000,1155.0000,0.8926,164.0693,16.3636,0.0997,9.9736,0.1641,0.0164,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+
+"10 HOTTEST PROCESSES (Sort Event - CYCLES_NOT_IN_HALT)"
+PROCESS,"CYCLES_NOT_IN_HALT","RETIRED_INST","CPI","RETIRED_BR_INST (PTI)","RETIRED_BR_INST_MISP (PTI)","RETIRED_BR_INST_MISP_RATIO","%RETIRED_BR_INST_MISP","RETIRED_BR_INST_RATE","RETIRED_BR_INST_MISP_RATE"
+"c:\users\jaisw\appdata\local\programs\python\python313\python.exe (PID:47496)",181784.0000,475089.0000,0.3826,168.9425,2.6235,0.0155,1.5529,0.1689,0.0026
+
+"10 HOTTEST MODULES (Sort Event - CYCLES_NOT_IN_HALT)"
+MODULE,"CYCLES_NOT_IN_HALT","RETIRED_INST","CPI","RETIRED_BR_INST (PTI)","RETIRED_BR_INST_MISP (PTI)","RETIRED_BR_INST_MISP_RATIO","%RETIRED_BR_INST_MISP","RETIRED_BR_INST_RATE","RETIRED_BR_INST_MISP_RATE"
+"c:\users\jaisw\appdata\local\programs\python\python313\python313.dll",32294.0000,79158.0000,0.4080,237.4555,2.0326,0.0086,0.8560,0.2375,0.0020
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\numpy\_core\_multiarray_umath.cp313-win_amd64.pyd",31278.0000,94938.0000,0.3295,166.9258,1.5589,0.0093,0.9339,0.1669,0.0016
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd",29838.0000,34610.0000,0.8621,167.9081,18.4398,0.1098,10.9821,0.1679,0.0184
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\cv2\cv2.pyd",23534.0000,60078.0000,0.3917,171.6652,1.1618,0.0068,0.6768,0.1717,0.0012
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\tree\_criterion.cp313-win_amd64.pyd",13350.0000,53053.0000,0.2516,116.7870,0.1941,0.0017,0.1662,0.1168,0.0002
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\skimage\feature\_texture.cp313-win_amd64.pyd",12931.0000,51908.0000,0.2491,143.7389,0.4180,0.0029,0.2908,0.1437,0.0004
+"c:\windows\system32\ucrtbase.dll",8330.0000,27632.0000,0.3015,135.6217,1.3390,0.0099,0.9873,0.1356,0.0013
+"c:\windows\system32\ntdll.dll",5912.0000,10189.0000,0.5802,195.1713,1.8549,0.0095,0.9504,0.1952,0.0019
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\scipy\ndimage\_nd_image.cp313-win_amd64.pyd",3981.0000,20911.0000,0.1904,181.6938,0.0861,0.0005,0.0474,0.1817,0.0001
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\tree\_partitioner.cp313-win_amd64.pyd",3234.0000,6775.0000,0.4773,104.6790,1.4170,0.0135,1.3536,0.1047,0.0014
+
+"10 HOTTEST THREADS (Sort Event - CYCLES_NOT_IN_HALT)"
+THREAD,"CYCLES_NOT_IN_HALT","RETIRED_INST","CPI","RETIRED_BR_INST (PTI)","RETIRED_BR_INST_MISP (PTI)","RETIRED_BR_INST_MISP_RATIO","%RETIRED_BR_INST_MISP","RETIRED_BR_INST_RATE","RETIRED_BR_INST_MISP_RATE",THREAD ID
+"Thread-36352 (PID:47496)",156111.0000,422001.0000,0.3699,165.8686,2.6926,0.0162,1.6234,0.1659,0.0027,"36352"
+"Thread-31776 (PID:47496)",1801.0000,3597.0000,0.5007,201.6125,1.6681,0.0083,0.8274,0.2016,0.0017,"31776"
+"Thread-53172 (PID:47496)",1662.0000,3536.0000,0.4700,205.0339,1.5837,0.0077,0.7724,0.2050,0.0016,"53172"
+"Thread-45352 (PID:47496)",1651.0000,3398.0000,0.4859,208.1224,1.6775,0.0081,0.8060,0.2081,0.0017,"45352"
+"Thread-34108 (PID:47496)",1644.0000,3597.0000,0.4570,203.6697,1.4735,0.0072,0.7235,0.2037,0.0015,"34108"
+"Thread-44756 (PID:47496)",1622.0000,3649.0000,0.4445,201.1236,1.1784,0.0059,0.5859,0.2011,0.0012,"44756"
+"Thread-57484 (PID:47496)",1612.0000,3505.0000,0.4599,204.0799,1.6833,0.0082,0.8248,0.2041,0.0017,"57484"
+"Thread-42716 (PID:47496)",1607.0000,3648.0000,0.4405,203.4814,1.5351,0.0075,0.7544,0.2035,0.0015,"42716"
+"Thread-58292 (PID:47496)",1591.0000,3449.0000,0.4613,202.2325,1.5657,0.0077,0.7742,0.2022,0.0016,"58292"
+"Thread-32992 (PID:47496)",1589.0000,3435.0000,0.4626,211.5866,1.1645,0.0055,0.5504,0.2116,0.0012,"32992"

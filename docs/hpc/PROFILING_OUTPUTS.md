@@ -6,9 +6,12 @@ How the measurements were made is in [PROFILING_PLAN.md](PROFILING_PLAN.md). The
 them are summarised in its §16.1.
 
 > **Two kinds of output**
-> - **Committed to git** (safe, shared with the group): `docs/submission/` (deck + figures) and the tools.
-> - **Local only** (`results/` is git-ignored): the raw measurements. They are only on the laptop that ran
->   the suite. §7 shows how to zip them for the group or the submission.
+> - **Committed to git**: `docs/submission/` (deck + figures), the tools, and the raw measurements in
+>   `results/profiling/`, `results/timings/`, `results/benchmarks/` and `results/system/` (about 19 MB).
+> - **Local only**: the AMD uProf session databases in `results/profiling/D/uprof_*/` (917 MB; three
+>   files are over GitHub's 100 MB limit). Only each session's `report.csv` is in git. They are needed
+>   only to open a session in the uProf GUI; share them separately (e.g. Google Drive).
+>   The per-run folders `results/runs/`, `results/w1/` … also stay local; `step_log.csv` holds their stages.
 
 ---
 
@@ -43,7 +46,7 @@ docs/
     figures/C*.png                 charts C1–C16 (tools/analysis/make_charts.py, uprof_charts.py)
     figures/uprof_*.png            AMD uProf GUI and PCM report screenshots
     figures/profiler_*.png         snakeviz and speedscope screenshots
-results/                           (git-ignored, local only)
+results/                           (profiling/, timings/, benchmarks/, system/ are in git)
   timings/step_log.csv             every stage of every run (the step log)
   runs/<run_id>/                   one folder per W3 run: run.json, run.log, steps.csv
   w1/ w2/ w2scale/ ...             the same for the smaller workloads (runs/<run_id>/ inside)
@@ -142,7 +145,7 @@ needs the optimised run and is not made yet.
 
 ---
 
-## 6. Raw measurements (`results/`, local only)
+## 6. Raw measurements (`results/`)
 
 ### 6.1 Timings and runs
 
@@ -203,9 +206,9 @@ needs the optimised run and is not made yet.
 
 ## 7. Collect everything in one zip
 
-`results/` is not in git. To share the raw data with the group, or to attach it to the submission,
-run this from the repository root (PowerShell). It leaves out the 917 MB of uProf session binaries
-and keeps their `report.csv`.
+The measurements are in git, but a single zip is handy for the submission or for anyone without
+the repository. Run this from the repository root (PowerShell). It leaves out the 917 MB of uProf
+session binaries and keeps their `report.csv`.
 
 ```powershell
 $out = "Group03_profiling_outputs"
