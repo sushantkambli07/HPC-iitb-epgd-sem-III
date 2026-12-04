@@ -35,3 +35,6 @@ results/*
 # --- Secrets -------------------------------------------------------------------
 .env
 *.pem
+
+# zip of the raw profiling outputs (docs/hpc/PROFILING_OUTPUTS.md section 7)
+Group03_profiling_outputs*

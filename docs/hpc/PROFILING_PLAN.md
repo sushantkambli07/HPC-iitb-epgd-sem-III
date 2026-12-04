@@ -803,6 +803,8 @@ Keep extra slides (uProf screenshots, methodology, noise) as backup for the viva
 
 ## 16. Implementation status (3 Dec 2026)
 
+Every output file, where it is and how to use it: [PROFILING_OUTPUTS.md](PROFILING_OUTPUTS.md).
+
 Branch `feature/baseline-profiling` (from `main`). Correctness: on W1 the feature CSV is byte-identical
 and the CV scores, hold-out F1 (0.888811), best model and submission grid equal `main`, with the
 status line on and off. 44 tests pass (8 new in `tests/test_profiling_tools.py`).
