@@ -95,6 +95,7 @@ features:
   cache: false                      # reuse per-image features across runs (data/cache); keep off for benchmarks
   opencv_threads: null              # OpenCV threads during extraction; null = OpenCV default, 0 = serial (A5)
   overlap_python: false             # cpp only: edge + shape descriptors in the prefetch loaders (A6)
+  distributed: none                 # none | mpi = images split across MPI ranks (E6a); launch with mpiexec
 
 runtime:
   log_level: INFO

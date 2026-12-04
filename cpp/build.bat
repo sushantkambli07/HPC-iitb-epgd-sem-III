@@ -7,6 +7,10 @@ setlocal
 cd /d "%~dp0"
 if not exist build mkdir build
 
+REM Optional: build.bat --gprof -> build\profile_driver_gprof.exe, gprof-instrumented (-pg).
+REM Needs MinGW g++ (MSVC has no gprof). The DLL and the normal profile driver are not touched.
+if /i "%~1"=="--gprof" goto :gprof
+
 where cl >nul 2>nul && goto :msvc
 
 REM 1) vswhere (ships with every Visual Studio / Build Tools installer)
@@ -64,6 +68,18 @@ echo [build] MinGW g++
 REM -static: bundle libgomp/libstdc++ so no extra DLLs are needed at runtime
 g++ -O3 -std=c++17 -ffp-contract=off -fopenmp -shared -static -Iinclude src\cricket_features.cpp -o build\cricket_features.dll
 if errorlevel 1 exit /b 1
+
+:gprof
+where g++ >nul 2>nul || (
+    echo [build] --gprof needs MinGW-w64 g++ and gprof on PATH ^(MSYS2: pacman -S mingw-w64-ucrt-x86_64-gcc^)
+    exit /b 1
+)
+echo [build] MinGW g++ with -pg ^(gprof^)
+REM -fno-inline keeps each descriptor visible in the report (adds overhead: never use it for timings)
+g++ -O2 -pg -fno-inline -fno-omit-frame-pointer -std=c++17 -ffp-contract=off -fopenmp -static -Iinclude tests\profile_driver.cpp src\cricket_features.cpp -o build\profile_driver_gprof.exe
+if errorlevel 1 exit /b 1
+echo Built cpp\build\profile_driver_gprof.exe ^(gprof-instrumented, not for timings^)
+exit /b 0
 
 :done
 echo Built cpp\build\cricket_features.dll

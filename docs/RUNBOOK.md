@@ -40,6 +40,7 @@ Flags (combine freely):
 | `--opt` | `--cpp --npz --prefetch` | all of the above |
 | `--rfe` | feature-selection (RFE) forest on all cores | `training.feature_selection.rfe_n_jobs=-1` |
 | `--cache` | reuse per-image features across runs; **never use it for timings** | `features.cache=true` |
+| `--gprof` | after the pipeline, gprof-profile the C++ feature code (separate `-pg` build of `cpp/tests/profile_driver.cpp`, 1 thread) → `results/<tag>/profiles/gprof/gprof_cpp.txt`. Needs MinGW `g++` + `gprof` on PATH; pipeline, timings and output folder are unchanged | none |
 | `--dry-run` | print the pipeline command and stop | none |
 
 More options:
