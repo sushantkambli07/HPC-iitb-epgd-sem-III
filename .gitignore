@@ -34,10 +34,20 @@ results/*
 # feature matrices are 50-260 MB each; GitHub rejects files over 100 MB
 results/mpi_docker/processed/
 results/mpi_docker/runs/
+# baseline profiling (docs/hpc/PROFILING_OUTPUTS.md): the measurements behind the charts and the
+# deck. The uProf session databases are left out (917 MB, files up to 189 MB; GitHub rejects
+# files over 100 MB) - only each session's report.csv is committed.
+!results/profiling/
+!results/timings/
+!results/benchmarks/
+!results/system/
+results/profiling/D/uprof_*/*
+!results/profiling/D/uprof_*/report.csv
 # final/RESULTS.md and final/run_history.jsonl ARE committed; their temp/backup files are not
 final/*.tmp
 final/*.bak
 *.prof
+!results/profiling/C/*.prof
 *.lprof
 *.joblib
 *.pkl
@@ -49,3 +59,6 @@ final/*.bak
 cpp/build/
 
 input/
+
+# zip of the raw profiling outputs (docs/hpc/PROFILING_OUTPUTS.md section 7)
+Group03_profiling_outputs*

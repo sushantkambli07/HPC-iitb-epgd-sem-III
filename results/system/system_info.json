@@ -1,0 +1,50 @@
+{
+  "collected_at": "2026-12-03T17:14:42",
+  "machine_id": "8472f4e234",
+  "os": "Windows-11-10.0.26200-SP0",
+  "cpu_model": "AMD Ryzen AI 5 340 w/ Radeon 840M",
+  "physical_cores": 6,
+  "logical_cores": 12,
+  "cpu_base_or_max_mhz": 2000.0,
+  "cpu_current_mhz": 2000.0,
+  "cache": "L2 6144 KB, L3 16384 KB",
+  "ram_total_gb": 15.3,
+  "ram_available_gb": 1.4,
+  "disk_free_gb": 62.1,
+  "gpus": [
+    "AMD Radeon(TM) 840M Graphics"
+  ],
+  "power_plan": "Power Scheme GUID: 381b4222-f694-41f0-9685-ff5bb260df2e  (Balanced)",
+  "on_battery": false,
+  "python": "3.13.9",
+  "packages": {
+    "numpy": "2.5.5",
+    "pandas": "3.1.1",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "scikit-image": "0.26.0",
+    "opencv-python-headless": "5.1.0.95",
+    "imbalanced-learn": "0.14.2",
+    "joblib": "1.6.0",
+    "threadpoolctl": "3.8.0",
+    "mpi4py": "4.1.2",
+    "py-spy": "0.4.4",
+    "line_profiler": "5.1.0",
+    "cricket-detector": "1.0.0"
+  },
+  "blas_threadpools": [
+    {
+      "internal_api": "openblas",
+      "num_threads": 12,
+      "version": "0.3.34.237.2",
+      "architecture": "SkylakeX"
+    }
+  ],
+  "thread_env": {
+    "OMP_NUM_THREADS": null,
+    "MKL_NUM_THREADS": null,
+    "OPENBLAS_NUM_THREADS": null,
+    "NUMEXPR_NUM_THREADS": null
+  },
+  "mpiexec": null
+}

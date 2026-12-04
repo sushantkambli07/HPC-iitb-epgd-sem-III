@@ -24,10 +24,19 @@ st.logo(str(APP_DIR / "assets" / "logo_sidebar.svg"), size="large",
         icon_image=str(APP_DIR / "assets" / "logo_icon.svg"))
 ui.inject_css()
 
-pages = {
-    section: [st.Page(p.file, title=p.title, icon=p.icon, default=(p.file == "views/home.py")) for p in items]
-    for section, items in registry.SECTIONS
-}
+with st.sidebar:
+    # Off by default: the walkthrough is the team's story; switch on to add the AMD section after Evidence.
+    show_alt = st.toggle("Show the alternate journey (AMD)", value=False, key="show_alt",
+                         help="Adds a separate section: the same pipeline profiled on an AMD Zen 5 laptop with AMD "
+                              "uProf. No other page changes.")
+
+pages = {}
+for section, items in registry.SECTIONS:
+    pages[section] = [st.Page(p.file, title=p.title, icon=p.icon, default=(p.file == "views/home.py"))
+                      for p in items]
+    if show_alt and section == registry.ALT_AFTER:
+        name, alt_pages = registry.ALT_SECTION
+        pages[name] = [st.Page(p.file, title=p.title, icon=p.icon) for p in alt_pages]
 current = st.navigation(pages, position="sidebar", expanded=True)
 
 with st.sidebar:

@@ -1,0 +1,148 @@
+[32m[18:19:41.279] [INFO ] [GEN] Created output directory: C:\Users\jaisw\AppData\Local\Temp\AMDuProf-jaisw\AMDuProfPcm\AMDuProfPcm-Timeseries_Dec-03-2026_18-19-41[0m
+[32m[18:19:41.280] [INFO ] [CFG] Loading .conf XML from: C:\Program Files\AMD\AMDuProf\bin\Data\Config\ (filtered)[0m
+[32m[18:19:41.281] [INFO ] [CFG] Successfully loaded .conf - 1 PMU types loaded[0m
+[33m[18:19:41.281] [WARN ] [ARG] Logging interval (1024 ms) is not an exact multiple of the maximum sampling period (224 ms, from 'core'). Adjusted to 1120 ms.[0m
+[33m[18:19:41.282] [WARN ] [CFG] Counts are not attributed to the launched application; the following are collected system-wide: CORE. The launched application only bounds collection to its lifetime.[0m
+[33m[18:19:41.282] [WARN ] [DAT] IRPERF MSR is not available on this platform. Retired instructions will be counted with PMCx0C0 instead.[0m
+[32m[18:19:41.331] [INFO ] [ENG] Profiling started - waiting for completion[0m
+18:19:42 | INFO    | cricket_detector | cricket-detector 1.0.0 | command=run-all | run_id=20261203-181942-run-all-78c143
+18:19:42 | INFO    | cricket_detector.pipeline | ==== EXTRACT ====
+18:19:42 | INFO    | cricket_detector | Stage extract.train: started
+18:19:42 | INFO    | cricket_detector.data.images | Ignoring 1956 unlabelled image(s) in I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\data\raw\train (not in any annotation file)
+18:19:47 | INFO    | cricket_detector.features.extractor | Extracted 10/326 images (2.19 img/s)
+18:19:51 | INFO    | cricket_detector.features.extractor | Extracted 20/326 images (2.30 img/s)
+18:19:55 | INFO    | cricket_detector.features.extractor | Extracted 30/326 images (2.32 img/s)
+18:20:00 | INFO    | cricket_detector.features.extractor | Extracted 40/326 images (2.33 img/s)
+18:20:04 | INFO    | cricket_detector.features.extractor | Extracted 50/326 images (2.34 img/s)
+18:20:08 | INFO    | cricket_detector.features.extractor | Extracted 60/326 images (2.34 img/s)
+18:20:12 | INFO    | cricket_detector.features.extractor | Extracted 70/326 images (2.35 img/s)
+18:20:16 | INFO    | cricket_detector.features.extractor | Extracted 80/326 images (2.36 img/s)
+18:20:20 | INFO    | cricket_detector.features.extractor | Extracted 90/326 images (2.37 img/s)
+18:20:24 | INFO    | cricket_detector.features.extractor | Extracted 100/326 images (2.38 img/s)
+18:20:29 | INFO    | cricket_detector.features.extractor | Extracted 110/326 images (2.39 img/s)
+18:20:33 | INFO    | cricket_detector.features.extractor | Extracted 120/326 images (2.39 img/s)
+18:20:37 | INFO    | cricket_detector.features.extractor | Extracted 130/326 images (2.40 img/s)
+18:20:41 | INFO    | cricket_detector.features.extractor | Extracted 140/326 images (2.40 img/s)
+18:20:45 | INFO    | cricket_detector.features.extractor | Extracted 150/326 images (2.40 img/s)
+18:20:49 | INFO    | cricket_detector.features.extractor | Extracted 160/326 images (2.40 img/s)
+18:20:53 | INFO    | cricket_detector.features.extractor | Extracted 170/326 images (2.40 img/s)
+18:20:57 | INFO    | cricket_detector.features.extractor | Extracted 180/326 images (2.40 img/s)
+18:21:02 | INFO    | cricket_detector.features.extractor | Extracted 190/326 images (2.40 img/s)
+18:21:06 | INFO    | cricket_detector.features.extractor | Extracted 200/326 images (2.40 img/s)
+18:21:10 | INFO    | cricket_detector.features.extractor | Extracted 210/326 images (2.39 img/s)
+18:21:14 | INFO    | cricket_detector.features.extractor | Extracted 220/326 images (2.40 img/s)
+18:21:18 | INFO    | cricket_detector.features.extractor | Extracted 230/326 images (2.40 img/s)
+18:21:23 | INFO    | cricket_detector.features.extractor | Extracted 240/326 images (2.40 img/s)
+18:21:27 | INFO    | cricket_detector.features.extractor | Extracted 250/326 images (2.40 img/s)
+18:21:31 | INFO    | cricket_detector.features.extractor | Extracted 260/326 images (2.40 img/s)
+18:21:35 | INFO    | cricket_detector.features.extractor | Extracted 270/326 images (2.40 img/s)
+18:21:39 | INFO    | cricket_detector.features.extractor | Extracted 280/326 images (2.40 img/s)
+18:21:43 | INFO    | cricket_detector.features.extractor | Extracted 290/326 images (2.41 img/s)
+18:21:47 | INFO    | cricket_detector.features.extractor | Extracted 300/326 images (2.41 img/s)
+18:21:51 | INFO    | cricket_detector.features.extractor | Extracted 310/326 images (2.41 img/s)
+18:21:55 | INFO    | cricket_detector.features.extractor | Extracted 320/326 images (2.41 img/s)
+18:21:58 | INFO    | cricket_detector.features.extractor | Extracted 326/326 images (2.41 img/s)
+18:21:58 | INFO    | cricket_detector | Stage extract.train: success in 135.72 s
+18:21:58 | INFO    | cricket_detector | Stage extract.train.write: started
+18:22:42 | INFO    | cricket_detector | Stage extract.train.write: success in 43.95 s
+18:22:42 | INFO    | cricket_detector | Stage extract.test: started
+18:22:47 | INFO    | cricket_detector.features.extractor | Extracted 10/64 images (2.28 img/s)
+18:22:51 | INFO    | cricket_detector.features.extractor | Extracted 20/64 images (2.34 img/s)
+18:22:55 | INFO    | cricket_detector.features.extractor | Extracted 30/64 images (2.36 img/s)
+18:22:59 | INFO    | cricket_detector.features.extractor | Extracted 40/64 images (2.37 img/s)
+18:23:03 | INFO    | cricket_detector.features.extractor | Extracted 50/64 images (2.37 img/s)
+18:23:07 | INFO    | cricket_detector.features.extractor | Extracted 60/64 images (2.38 img/s)
+18:23:09 | INFO    | cricket_detector.features.extractor | Extracted 64/64 images (2.38 img/s)
+18:23:09 | INFO    | cricket_detector | Stage extract.test: success in 27.01 s
+18:23:09 | INFO    | cricket_detector | Stage extract.test.write: started
+18:23:18 | INFO    | cricket_detector | Stage extract.test.write: success in 8.54 s
+18:23:18 | INFO    | cricket_detector.pipeline | ==== LABEL ====
+18:23:18 | INFO    | cricket_detector | Stage label.read: started
+18:23:22 | INFO    | cricket_detector | Stage label.read: success in 4.74 s
+18:23:22 | INFO    | cricket_detector | Stage label.merge: started
+18:23:23 | INFO    | cricket_detector.pipeline | Label distribution: {0: 18593, 1: 217, 2: 968, 3: 1086}
+18:23:23 | INFO    | cricket_detector | Stage label.merge: success in 0.37 s
+18:23:23 | INFO    | cricket_detector | Stage label.write: started
+18:24:07 | INFO    | cricket_detector | Stage label.write: success in 44.70 s
+18:24:08 | INFO    | cricket_detector.pipeline | ==== TRAIN ====
+18:24:08 | INFO    | cricket_detector | Stage train.read: started
+18:24:12 | INFO    | cricket_detector | Stage train.read: success in 4.76 s
+18:24:12 | INFO    | cricket_detector | Stage train.prepare: started
+18:24:13 | INFO    | cricket_detector.modeling.trainer | Training matrix (20864, 3290), classes {0: 18593, 1: 217, 2: 968, 3: 1086}
+18:24:13 | INFO    | cricket_detector | Stage train.prepare: success in 0.20 s
+18:24:13 | INFO    | cricket_detector | Stage train.selection: started
+18:27:02 | INFO    | cricket_detector.modeling.selection | Selected 250 features (hybrid: k=500 -> RFE)
+18:27:02 | INFO    | cricket_detector | Stage train.selection: success in 169.42 s
+18:27:02 | INFO    | cricket_detector | Stage train.sampling: started
+18:27:02 | INFO    | cricket_detector.modeling.sampling | After undersampling: {0: 2271, 1: 217, 2: 968, 3: 1086}
+18:27:02 | INFO    | cricket_detector.modeling.sampling | After oversampling: {0: 2271, 1: 2271, 2: 2271, 3: 2271}
+18:27:02 | INFO    | cricket_detector | Stage train.sampling: success in 0.15 s
+18:27:02 | INFO    | cricket_detector | Stage train.scaling: started
+18:27:02 | INFO    | cricket_detector | Stage train.scaling: success in 0.10 s
+18:27:02 | INFO    | cricket_detector | Stage train.pca: started
+18:27:02 | INFO    | cricket_detector.modeling.trainer | PCA: 115 components (95% variance)
+18:27:02 | INFO    | cricket_detector | Stage train.pca: success in 0.04 s
+18:27:02 | INFO    | cricket_detector | Stage train.split: started
+18:27:02 | INFO    | cricket_detector | Stage train.split: success in 0.00 s
+18:27:02 | INFO    | cricket_detector | Stage train.cv.RandomForest: started
+18:27:09 | INFO    | cricket_detector | Stage train.cv.RandomForest: success in 6.97 s
+18:27:09 | INFO    | cricket_detector.modeling.trainer | RandomForest CV f1_weighted: 0.8505 (+/- 0.0081)
+18:27:09 | INFO    | cricket_detector | Stage train.fit.RandomForest: started
+18:27:11 | INFO    | cricket_detector | Stage train.fit.RandomForest: success in 1.43 s
+18:27:11 | INFO    | cricket_detector | Stage train.cv.SVC-RBF: started
+I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+18:27:26 | INFO    | cricket_detector | Stage train.cv.SVC-RBF: success in 14.92 s
+18:27:26 | INFO    | cricket_detector.modeling.trainer | SVC-RBF CV f1_weighted: 0.8824 (+/- 0.0091)
+18:27:26 | INFO    | cricket_detector | Stage train.fit.SVC-RBF: started
+I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\.venv\Lib\site-packages\sklearn\svm\_base.py:236: FutureWarning: The `probability` parameter was deprecated in 1.9 and will be removed in version 1.11. Use `CalibratedClassifierCV(SVC(), ensemble=False)` instead of `SVC(probability=True)`
+  warnings.warn(
+18:27:33 | INFO    | cricket_detector | Stage train.fit.SVC-RBF: success in 7.43 s
+18:27:33 | INFO    | cricket_detector.modeling.trainer | Best model: SVC-RBF (CV f1_weighted 0.8824)
+18:27:33 | INFO    | cricket_detector | Stage train.evaluate: started
+18:27:33 | INFO    | cricket_detector | Stage train.evaluate: success in 0.48 s
+18:27:33 | INFO    | cricket_detector.modeling.trainer | Hold-out weighted F1 0.9003, accuracy 0.9009
+18:27:33 | INFO    | cricket_detector | Stage train.save: started
+18:27:34 | INFO    | cricket_detector | Stage train.save: success in 0.27 s
+18:27:34 | INFO    | cricket_detector.pipeline | ==== PREDICT ====
+18:27:34 | INFO    | cricket_detector | Stage predict.load_model: started
+18:27:34 | INFO    | cricket_detector | Stage predict.load_model: success in 0.02 s
+18:27:34 | INFO    | cricket_detector | Stage predict.train.read: started
+18:27:39 | INFO    | cricket_detector | Stage predict.train.read: success in 4.97 s
+18:27:39 | INFO    | cricket_detector | Stage predict.train.infer: started
+18:27:50 | INFO    | cricket_detector.inference.predictor | Predicted 20864 tiles; 2227 (10.7%) set to Background by the margin rule
+18:27:50 | INFO    | cricket_detector | Stage predict.train.infer: success in 11.22 s
+18:27:50 | INFO    | cricket_detector | Stage predict.train.write: started
+18:27:50 | INFO    | cricket_detector | Stage predict.train.write: success in 0.10 s
+18:27:50 | INFO    | cricket_detector | Stage predict.train.evaluate: started
+18:27:51 | INFO    | cricket_detector | Stage predict.train.evaluate: success in 0.64 s
+18:27:51 | INFO    | cricket_detector | Stage predict.test.read: started
+18:27:52 | INFO    | cricket_detector | Stage predict.test.read: success in 0.83 s
+18:27:52 | INFO    | cricket_detector | Stage predict.test.infer: started
+18:27:54 | INFO    | cricket_detector.inference.predictor | Predicted 4096 tiles; 642 (15.7%) set to Background by the margin rule
+18:27:54 | INFO    | cricket_detector | Stage predict.test.infer: success in 2.28 s
+18:27:54 | INFO    | cricket_detector | Stage predict.test.write: started
+18:27:54 | INFO    | cricket_detector | Stage predict.test.write: success in 0.02 s
+18:27:54 | INFO    | cricket_detector | Stage predict.grid: started
+18:27:54 | INFO    | cricket_detector | Stage predict.grid: success in 0.01 s
+18:27:54 | INFO    | cricket_detector.pipeline | Submission grid written: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\results\w2\group_03_output.csv (390 rows)
+18:27:54 | INFO    | cricket_detector.pipeline | ==== MARK ====
+18:27:54 | INFO    | cricket_detector | Stage mark.test: started
+18:27:57 | INFO    | cricket_detector | Stage mark.test: success in 3.31 s
+18:27:57 | INFO    | cricket_detector.pipeline | test: 64 overlay(s) written to I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\results\w2\marked\test
+18:27:57 | INFO    | cricket_detector | Run record: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\results\w2\runs\20261203-181942-run-all-78c143\run.json
+[32m[18:27:58.803] [INFO ] [RPT] Fetching raw samples...[0m
+[32m[18:27:59.154] [INFO ] [GEN] Session file written: C:\Users\jaisw\AppData\Local\Temp\AMDuProf-jaisw\AMDuProfPcm\AMDuProfPcm-Timeseries_Dec-03-2026_18-19-41\session.ses[0m
+[32m[18:27:59.199] [INFO ] [GEN] Raw data written to: C:\Users\jaisw\AppData\Local\Temp\AMDuProf-jaisw\AMDuProfPcm\AMDuProfPcm-Timeseries_Dec-03-2026_18-19-41\raw.data[0m
+[32m[18:27:59.233] [INFO ] [RPT] Report type: XML time-series report for -m config[0m
+[32m[18:27:59.236] [INFO ] [RPT] Generating XML time-series report...[0m
+[32m[18:27:59.293] [INFO ] [RPT] XML time-series report written: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\results\profiling\pcm\w2\pcm.csv-timeseries.csv[0m
+[32m[18:27:59.312] [INFO ] [GEN] Profile Complete[0m

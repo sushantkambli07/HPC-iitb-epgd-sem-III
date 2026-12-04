@@ -77,6 +77,35 @@ SECTIONS: list[tuple[str, list[PageDef]]] = [
 
 ORDER: list[PageDef] = [p for _, pages in SECTIONS for p in pages]
 
+# The alternate journey (AMD laptop, AMD uProf): a separate section, shown only when the sidebar switch is on, and
+# placed after ALT_AFTER. It is not part of SECTIONS / ORDER, so the team's pages, their numbering and their
+# Back / Next links stay exactly as they are; its own pages link into the main walkthrough at both ends.
+ALT_AFTER = "5 · Evidence"
+ALT_SECTION: tuple[str, list[PageDef]] = ("Alternate journey · AMD", [
+    PageDef("views/amd_overview.py", "The alternate journey", ":material/alt_route:",
+            "Same code, a second laptop (AMD Zen 5) and a second profiler (uProf): what agrees, what differs"),
+    PageDef("views/amd_baseline.py", "Baseline on AMD", ":material/hourglass_top:",
+            "8,373 s on AMD vs 14,862 s on Intel, part by part; cores busy; memory and disk"),
+    PageDef("views/amd_counters.py", "Inside the CPU", ":material/developer_board:",
+            "Roofline, top-down, uProf per library: why extraction is slow (overhead, not memory)"),
+    PageDef("views/amd_scaling.py", "Scaling laws", ":material/trending_up:",
+            "RFE on 1–12 threads (Amdahl, Karp–Flatt, USL), growth with data size, noise"),
+    PageDef("views/amd_after.py", "Optimised code on AMD", ":material/bolt:",
+            "The team's Phase B code on the AMD laptop: before → after, and against Intel"),
+])
+
+
+def alt_neighbours(file: str) -> tuple[PageDef | None, PageDef | None]:
+    """Back / Next for an alternate-journey page: within the section, then out to the main walkthrough."""
+    pages = ALT_SECTION[1]
+    idx = next(i for i, p in enumerate(pages) if p.file == file)
+    after = next(i for i, (name, _) in enumerate(SECTIONS) if name == ALT_AFTER)
+    before_page = SECTIONS[after][1][-1]
+    after_page = SECTIONS[after + 1][1][0] if after + 1 < len(SECTIONS) else None
+    prev_page = pages[idx - 1] if idx > 0 else before_page
+    next_page = pages[idx + 1] if idx + 1 < len(pages) else after_page
+    return prev_page, next_page
+
 
 def section_of(file: str) -> str:
     for name, pages in SECTIONS:

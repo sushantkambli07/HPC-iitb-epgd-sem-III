@@ -1,0 +1,30 @@
+{
+  "command": [
+    "I:\\Abhishek\\HPC\\HPC-iitb-epgd-sem-III\\.venv\\Scripts\\python.exe",
+    "tools/profiling/pcm_run.py",
+    "--name",
+    "w3",
+    "--metrics",
+    "ipc,fp,cache_fills",
+    "--",
+    "cricket-detector",
+    "run-all",
+    "-o",
+    "paths.annotations=data/raw/augmented_annotations"
+  ],
+  "started_epoch": 1796305762.14,
+  "exit_code": 0,
+  "wall_s": 8379.28,
+  "samples": 3826,
+  "logical_cpus": 12,
+  "mean_tree_cpu_pct": 177.2,
+  "mean_cores_busy": 1.77,
+  "peak_tree_cpu_pct": 1132.4,
+  "peak_tree_rss_mb": 8017.0,
+  "peak_processes": 20,
+  "peak_threads": 200,
+  "mean_system_cpu_pct": 22.7,
+  "peak_tree_write_mbs": 39.48,
+  "peak_disk_write_mbs": 792.4,
+  "skipped_samples": 0
+}

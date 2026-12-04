@@ -1,0 +1,83 @@
+
+"AMD uProf (Version:6.0.1520.0)"
+PERFORMANCE ANALYSIS REPORT
+
+EXECUTION
+Target Path:,"C:\Users\jaisw\AppData\Local\Programs\Python\Python313\python.exe"
+Command Line Arguments:,"-m cricket_detector run-all -o data.train_subset=40 -o data.test_subset=10 -o paths.processed=data/processed/w1 -o paths.artifacts=artifacts/w1 -o paths.results=results/w1 "
+Working Directory:,"I:\Abhishek\HPC\HPC-iitb-epgd-sem-III"
+Environment Variables:
+CPU Details:,"Family(0x1a), Model(0x60), Number of Cores(12)"
+Operating System:,"Win1125H2-64"
+Collect Command:,"AMDuProfCLI.exe collect --config hotspots -g -o results\profiling\D\uprof_hotspots_callgraph C:\Users\jaisw\AppData\Local\Programs\Python\Python313\python.exe -m cricket_detector run-all -o data.train_subset=40 -o data.test_subset=10 -o paths.processed=data/processed/w1 -o paths.artifacts=artifacts/w1 -o paths.results=results/w1"
+Report Command:,"AMDuProfCLI.exe report -i results\profiling\D\uprof_hotspots_callgraph"
+
+PROFILE DETAILS
+Profile Session Type:,"Hotspots"
+Profile Scope:,"Single Application"
+CPU Mask:,"0-11"
+CPU Affinity Mask:,"0-11"
+Profile Start Time:,"Fri Dec  4 10:11:21 2026"
+Profile End Time:,"Fri Dec  4 10:12:23 2026"
+Profile Duration:,"61.532 seconds"
+Data Folder:,"I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\results\profiling\D\uprof_hotspots_callgraph"
+Virtual Machine:,"Yes"
+Hypervisor Vendor:,"Microsoft Hyper-V"
+Call Stack Sampling:,"True"
+Call Stack Unwind Depth:,"128"
+Call Stack Scope:,"User space"
+Call Stack Overcome frame-pointer omission:,"False"
+Call Stack Unwind Frequency:,"1"
+Selected View:,"Time based hotspots"
+
+MONITORED EVENTS
+TBP Events:,Name,Interval,Description
+,"CPU_TIME","10.000 milliseconds","CPU Time is the time in which the CPU core is executing the code."
+
+
+APPLICATION PERFORMANCE SNAPSHOT
+Thread Count,"157"
+
+
+"10 HOTTEST FUNCTIONS (Sort Event - CPU_TIME)"
+FUNCTION,"CPU_TIME" (seconds),Module
+"_sorting.cp313-win_amd64.pyd!0x180007b66",1.0400,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"ntdll.dll!0x180166a64",0.7500,"c:\windows\system32\ntdll.dll"
+"python313.dll!0x18004f335",0.7200,"c:\users\jaisw\appdata\local\programs\python\python313\python313.dll"
+"_sorting.cp313-win_amd64.pyd!0x180007b9f",0.6600,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x1800078ba",0.5500,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007b5e",0.5400,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"python313.dll!0x180243056",0.5200,"c:\users\jaisw\appdata\local\programs\python\python313\python313.dll"
+"_multiarray_umath.cp313-win_amd64.pyd!0x180008282",0.5000,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\numpy\_core\_multiarray_umath.cp313-win_amd64.pyd"
+"_multiarray_umath.cp313-win_amd64.pyd!0x1800e6140",0.4300,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\numpy\_core\_multiarray_umath.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007b56",0.4000,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+
+"10 HOTTEST PROCESSES (Sort Event - CPU_TIME)"
+PROCESS,"CPU_TIME" (seconds)
+"c:\users\jaisw\appdata\local\programs\python\python313\python.exe (PID:24228)",46.9000
+
+"10 HOTTEST MODULES (Sort Event - CPU_TIME)"
+MODULE,"CPU_TIME" (seconds)
+"c:\users\jaisw\appdata\local\programs\python\python313\python313.dll",9.1100
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\numpy\_core\_multiarray_umath.cp313-win_amd64.pyd",8.9600
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd",6.3900
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\cv2\cv2.pyd",5.4000
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\skimage\feature\_texture.cp313-win_amd64.pyd",3.7000
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\tree\_criterion.cp313-win_amd64.pyd",2.8700
+"c:\windows\system32\ntdll.dll",2.3200
+"c:\windows\system32\ucrtbase.dll",2.0200
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\scipy\ndimage\_nd_image.cp313-win_amd64.pyd",1.4900
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\tree\_partitioner.cp313-win_amd64.pyd",0.7000
+
+"10 HOTTEST THREADS (Sort Event - CPU_TIME)"
+THREAD,"CPU_TIME" (seconds),THREAD ID
+"Thread-37140 (PID:24228)",40.3500,"37140"
+"Thread-39408 (PID:24228)",0.5500,"39408"
+"Thread-45408 (PID:24228)",0.4600,"45408"
+"Thread-40612 (PID:24228)",0.4500,"40612"
+"Thread-40300 (PID:24228)",0.4300,"40300"
+"Thread-26276 (PID:24228)",0.4300,"26276"
+"Thread-57508 (PID:24228)",0.4300,"57508"
+"Thread-50672 (PID:24228)",0.4200,"50672"
+"Thread-48792 (PID:24228)",0.3500,"48792"
+"Thread-32236 (PID:24228)",0.3300,"32236"

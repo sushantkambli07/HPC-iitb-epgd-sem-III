@@ -35,6 +35,20 @@ Run every tool from the **repository root**. Outputs go to `results/` (git-ignor
 | `analysis/` | `amdahl_calculator.py` | Best possible speedup from the measured serial fraction | Wk 2 Amdahl/Gustafson | console |
 | `analysis/` | `scaling_analysis.py` | Speedup, efficiency, Karp-Flatt, Amdahl fit | Wk 12 scaling | `results/analysis/*.{csv,md,png}` |
 | `mpi/` | `hello_world.py`, `mpi_hello.py` | MPI starts on every host and ranks can talk? collectives OK? latency/bandwidth | Wk 9-11 MPI, Wk 1 latency vs bandwidth | console |
+| `analysis/` | `machine_roofs.py` | Roofs of this laptop: STREAM triad at L2/L3/DRAM, float64 GEMM 1/all threads | Wk 5 roofline | `results/profiling/A/machine_roofs.json` |
+| `profiling/` | `pcm_run.py` | AMD uProf PCM core counters (GFLOP/s, DRAM-fill GB/s, IPC, top-down) during a run | Wk 6 hardware counters | `results/profiling/pcm/<name>/` |
+| `profiling/` | `pcm_stage_join.py` | Counters per pipeline stage = one roofline point per stage | Wk 5 roofline | `stage_counters.{csv,md}` |
+| `profiling/` | `uprof_attach_on_stage.ps1` | Attach uProf to a running pipeline when a given stage starts | Wk 6 sampling profilers | `results/profiling/manual/` |
+| `profiling/` | `profile_suite.ps1` | Run profiling phases A-G of the plan unattended, timing every step | - | `results/profiling/suite_log.csv` |
+| `analysis/` | `make_charts.py` | All charts C1-C17 of the profiling plan | - | `results/charts/`, `docs/submission/figures/` |
+| `analysis/` | `uprof_charts.py` | Chart C12 (IPC, branch, L1D, top-down per library) from the uProf CLI `report.csv` files, no GUI needed | Wk 6 hardware counters | `results/charts/C12_*`, `results/profiling/D/uprof_modules.csv/.md` |
+| `report/` | `build_pptx.py` | Presentation deck from the charts and measured numbers | Guidelines §1 PPT | `docs/submission/Group03_HPC_Profiling.pptx` |
+| `report/` | `screenshot_page.mjs` | Headless-Chrome screenshot of a local page (PCM HTML report, snakeviz, speedscope), optionally clicking first | - | `docs/submission/figures/uprof_pcm_html_*.png`, `profiler_*.png` |
+
+Every `cricket-detector` command also writes a **step log**: `results/runs/<id>/steps.csv` and the
+history `results/timings/step_log.csv` (start/end time, wall, CPU, CPU/wall, memory, items/s per
+stage), and shows a **live status line** in a terminal (stage, bar, rate, ETA; RFE steps; CV folds;
+CSV size while writing). Plan: [`docs/hpc/PROFILING_PLAN.md`](../docs/hpc/PROFILING_PLAN.md).
 
 ## Typical workflow (maps to the report sections)
 
