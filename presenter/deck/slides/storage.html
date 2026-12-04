@@ -21,7 +21,7 @@
     <p class="band-label">Step 1 total</p>
     <p class="band-text">14,862 s → 7,557 s (1.97×). Amdahl again: with these three parts at zero time the run could not go below 6,695 s, because the untouched SVC was now 67 % of it.</p>
   </div>
-  <p class="foot">Sources: final/HARDWARE.md 3.7, runbook/RESULTS_LOG.md (28 Nov) · Group 03</p>
+  <p class="foot">Sources: final/HARDWARE.md 3.7, runbook/RESULTS_LOG.md (28 Nov)</p>
   <div class="pg"></div>
   <aside>The other two parts of step one. First the files. One image produces 210,560 numbers. As CSV text that is 3.74 MB; as float32 binary it is 0.84 MB. Writing and reading the CSV cost 1,637 seconds in the Python run, and the time went into formatting and parsing text, not the disk. Switching to binary .npz tables cut that to 42 seconds, 39× faster, and the feature files from 18.4 to 8.3 GB. Second, RFE. Recursive feature elimination removes 20 features per round over 13 rounds, and each round needs the previous one: a loop-carried dependency, exactly the week 3 example of a loop you cannot parallelise. But inside each round the 50 trees of the random forest are independent, so we gave the forest every core: 5.24× faster, with the same 250 features. Together with the C++ extraction, step one halved the run. And Amdahl warned us immediately: the SVC, which we had not touched, was now two-thirds of the run.</aside>
 </section>

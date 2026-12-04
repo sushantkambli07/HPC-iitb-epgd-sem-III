@@ -24,7 +24,7 @@
       <div class="ritem"><x-icon name="Chart" class="rico"></x-icon><p class="rtext">Two laptops: measure the Wi-Fi link, then split the CV folds</p></div>
     </div>
   </div>
-  <p class="foot">Sources: final/PERFORMANCE_REPORT.md §3, runbook/MPI_PLAN.md · Group 03</p>
+  <p class="foot">Sources: final/PERFORMANCE_REPORT.md §3, runbook/MPI_PLAN.md</p>
   <div class="pg"></div>
   <aside>Where do the remaining 28 minutes go? Half of the run is now the model stage, and almost all of that is one SVC cross-validation fold of 852 seconds; the other folds and fits run beside it. So by Amdahl’s law, unless that one fold gets faster, the run cannot go below about 891 seconds, at most 1.9× better than today. That makes the first next step obvious: B5, Intel’s oneDAL SVC, which is installed and was 1.8× faster to fit and about 13× faster to predict on synthetic data, but which we have not yet measured on our data. Second, A6 moves the serial edge and shape step off the main thread, which should end the OpenMP spin in extraction. Third, honest numbers: repeat every preset without the profiler, plugged in, and report medians. Then per-fold timings and one fewer copy of the data in memory. And finally MPI: extraction across ranks, a strong-scaling study from 1 to 12 processes, and two laptops, where the extra machine finally shortens the SVC folds.</aside>
 </section>

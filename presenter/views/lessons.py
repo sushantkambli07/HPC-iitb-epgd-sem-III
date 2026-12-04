@@ -5,7 +5,7 @@ from showcase import data, ui
 
 FILE = "views/lessons.py"
 
-ui.header("7 · Lessons & next steps", "What broke, what surprised us, what we would tell the next team",
+ui.header("7 · Lessons", "What broke, what surprised us, what we would tell the next team",
           "Every failure is kept in the run ledger and written up in the runbook, so the next attempt does not "
           "repeat it. Several of them changed the plan for the better.")
 
@@ -26,7 +26,8 @@ with tab1:
 | Second C++ run stopped at 0.2 s | `NameError: dtype`, left over from merging the C++ branch | Fixed the merge; the third run took 7,557 s |
 | Every full-run VTune profile stopped early | 1,000 MB data limit; one main-thread stream fills 908–969 MB of it | Compare shares, not totals; profile long stages alone, `-data-limit=0` |
 | All hardware counters read 0 | Memory Integrity (HVCI) blocks the VTune sampling driver | Software sampling only; HVCI off for one session is runbook 5a.5 |
-| A 29-minute run profiled for 59 minutes | The Python process spun at exit and kept VTune collecting: a 13.3 GB result | Stopped by hand; documented as the exit spin, runbook 5a.8 |""")
+| A 29-minute run profiled for 59 minutes | The Python process spun at exit and kept VTune collecting: a 13.3 GB result | Stopped by hand; documented as the exit spin, runbook 5a.8 |
+| MPI run on the augmented set stopped at 0.1 s (4 Dec) | `AnnotationError`: image3000.png annotated twice. Without its own annotation folder the augmented set's labels had been rebuilt in `data/annotations`, next to the originals | `run_pipeline_mpi.sh` passes the augmented set's annotation and test folders; the next three runs succeeded |""")
     runs = data.runs_table()
     failed = runs[runs["Status"] == "failed"].sort_values("Started")
     if not failed.empty:

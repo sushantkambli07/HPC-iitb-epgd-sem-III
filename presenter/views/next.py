@@ -6,7 +6,7 @@ FILE = "views/next.py"
 b = data.key_run("phaseB")
 stage_df = data.stages(b["run_id"])
 
-ui.header("7 · Lessons & next steps", "Where the remaining 28 minutes go",
+ui.header("7 · Lessons", "Where the remaining 28 minutes go",
           "Half of the Phase B run is now the model stage, and almost all of that is one SVC cross-validation fold. "
           "Amdahl's law says exactly how much more is possible without touching it.")
 
@@ -43,7 +43,8 @@ items = [
      "median. Turns the headline into a benchmark.", "trust in the numbers"),
     ("Per-fold timing, one fewer copy", "Record each CV fold's time; remove the extra in-memory copy of the data "
      "(peak 7.3 GB, planned ≈ 6 GB).", "memory, visibility"),
-    ("MPI extraction and strong scaling", "Hybrid MPI × OpenMP extraction, then P = 1–12 on one laptop.",
+    ("MPI: hybrid ranks and a rank sweep", "MPI extraction works: 1.98× with 4 Python ranks on 4 Docker nodes "
+     "(4 Dec). Next: C++/OpenMP inside each rank (hybrid MPI × OpenMP), all augmented images, ranks 1 → 8.",
      "extraction, scaling study"),
     ("Two laptops", "Measure the Wi-Fi link, then split the CV folds across machines: the only way past the "
      "one-fold floor without changing the model.", "the model stage"),

@@ -11,10 +11,11 @@ if not base or not b:
 
 speedup = base["total_wall_s"] / b["total_wall_s"]
 st.markdown(
-    f"""<div class="sc-hero"><p class="sc-eyebrow">Group 03 · Cricket object detector · HPC for AI/ML capstone</p>
+    f"""<div class="sc-hero"><p class="sc-eyebrow">Cricket object detector · HPC for AI/ML capstone</p>
 <h1>From {base['total_wall_s'] / 3600:.1f} hours <span>to {b['total_wall_s'] / 60:.0f} minutes</span></h1>
 <p>The same classical computer-vision training pipeline, made {speedup:.2f}× faster on one 15 W laptop
-in three measured steps, with the model's answers checked at every step.</p></div>""",
+in three measured steps, with the model's answers checked at every step.</p>
+<p class="sc-team">{" · ".join(ui.TEAM)}</p></div>""",
     unsafe_allow_html=True)
 
 n_runs = len(data.history())

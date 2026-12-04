@@ -19,7 +19,7 @@
     </table>
   </div>
   <p class="footnote">Gains are stage speedups from single runs under VTune. Also used: profilers (W6), Amdahl and noise (W2, W12), MPI collectives (W9–11, in progress).</p>
-  <p class="foot">Sources: runbook/HPC_TECHNIQUES_PLAN.md, runbook/OPTIMISATION_PLAN_AUGMENTED.md · Group 03</p>
+  <p class="foot">Sources: runbook/HPC_TECHNIQUES_PLAN.md, runbook/OPTIMISATION_PLAN_AUGMENTED.md</p>
   <div class="pg"></div>
   <aside>This is the full list of techniques that made it into the pipeline, each with the course idea behind it. From weeks 3 and 4 on OpenMP: the C++ descriptor library with an OpenMP loop over tiles, explicit control of library thread pools, and tasking, where we flattened all cross-validation folds and final fits into one task list. From week 1: binary storage instead of text, a bigger kernel cache, and embarrassingly parallel chunks for inference and overlays. And from the optimisation checklist, the most important idea of all: remove work before you parallelise it. Three of the biggest gains, no calibration inside the CV folds, calibration from the folds instead, and one kernel pass at prediction, are all about doing less work, not about more cores. Each technique was a separate switch in the configuration, off by default, so the baseline could always be reproduced.</aside>
 </section>

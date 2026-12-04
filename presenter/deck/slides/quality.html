@@ -27,7 +27,7 @@
     <x-icon name="Verified" class="ico"></x-icon>
     <p class="online-text">Deterministic: the 10 full runs on the original images took from 608 s to 1,733 s, and every one gave F1 0.9014058134. Timings move with the machine; answers do not. 127 pytest tests guard the code paths.</p>
   </div>
-  <p class="foot">Sources: final/RESULTS.md, tools/analysis/quality_gate.py · Group 03</p>
+  <p class="foot">Sources: final/RESULTS.md, tools/analysis/quality_gate.py</p>
   <div class="pg"></div>
   <aside>Speed means nothing if the answers change, so every step had a correctness check, and we used three different strengths. For the C++ features the check was numerical parity: every feature within a relative 1e-9 of Python. That still moved 8 tiles out of 182,912, all of them ones the model was unsure about, and the hold-out F1 did not change in any digit. For Phase A the bar was much higher: bit-identical. The cross-validation score and the hold-out F1 are identical to ten digits, the same 19,356 support vectors, and the MD5 hash of the output grid file is the same. For Phase B we knew the results would move, because calibration and RFE sampling change the model, so we set a quality gate in advance: every metric within ±0.01. The quality-gate script compared run against run, and it passed; the hold-out F1 actually went up. Underneath all of this, the pipeline is deterministic: ten runs on the original images took anywhere from 608 to 1,733 seconds, and every single one gave the same F1 to ten digits.</aside>
 </section>

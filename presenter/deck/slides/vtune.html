@@ -34,7 +34,7 @@
       <div class="cap-row"><p class="cap-name" style="width:180px">Phase B</p><p class="cap-text">NtDelayExecution, workers asleep in a wait, is the top hotspot at 28.9 %</p></div>
     </div>
   </div>
-  <p class="foot">Source: final/PERFORMANCE_REPORT.md §4, runbook/05a_vtune.md · Group 03</p>
+  <p class="foot">Source: final/PERFORMANCE_REPORT.md §4, runbook/05a_vtune.md</p>
   <div class="pg"></div>
   <aside>VTune showed us how the cores were spending their time. The blue part of each bar is useful CPU time, the amber part is threads spinning while they wait for work. Python used about one core, 1.2 CPUs, and even then 19 % of its CPU time was spin, from OpenCV’s idle pool. After the C++ change the machine is genuinely busy, 8.2 CPUs, and the nine OpenMP workers each used between 214 and 242 seconds of CPU, so the dynamic schedule balanced the tiles well. But the workers spin 59 % of their time: after each image they wait for the edge and shape features, which still run serially in Python. In Phase A we made OpenCV serial, which removed almost 900 seconds of its spin, but OpenMP’s own spin roughly doubled, because the same waiting simply moved from one thread pool to the other. In Phase B the other stages got so much faster that this fixed spin became 32 % of the CPU time, and the top hotspot is now a Windows sleep call. The lesson: spin is a symptom of a serial step, and the fix is to remove that serial step, which is our switch A6, not to tune the pool. One caution: each profile stopped at VTune’s 1,000 MB data limit at a different point, so compare the shares, not the totals.</aside>
 </section>

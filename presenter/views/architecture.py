@@ -62,7 +62,7 @@ src/cricket_detector/
     pipeline.py     stage orchestration         cli.py   command line
     observability.py  run.json + run_history.jsonl + RESULTS.md
 tools/              profiling, monitoring, benchmarking, analysis (performance report, quality gate), mpi
-docker/mpi/         3-node Open MPI lab (compose)
+docker/mpi/         Open MPI on Docker: 3-node lab and 4-node pipeline cluster (compose)
 runbook/            step-by-step guides 01-09, plans, RESULTS_LOG.md
 final/              RESULTS.md, PERFORMANCE_REPORT.md, HARDWARE.md, run_history.jsonl, figures/
 presenter/          this app""", language=None)

@@ -11,6 +11,7 @@ import streamlit as st
 from . import data, paths, registry
 
 INK, BRAND, BRAND_DEEP, BRAND_SOFT, AMBER, MUTED = "#0E1526", "#444CE7", "#3538CD", "#ECEEFE", "#F79009", "#5F6B80"
+TEAM = ("Abhishek Jaiswal", "Siddhesh Shirke", "Swapnil Katale", "Sushant Kambli")
 
 CSS = """
 <style>
@@ -24,6 +25,8 @@ CSS = """
 .sc-hero h1 span {color: #A3AAFF;}
 .sc-hero p {font-size: 1.12rem; margin: 0; max-width: 60rem;}
 .sc-hero .sc-eyebrow {color: #A3AAFF;}
+.sc-hero p.sc-team {font-size: .98rem; color: #EEF1F7; margin-top: 1rem; padding-top: .8rem;
+  border-top: 1px solid rgba(255,255,255,.14);}
 .sc-kpis {display: grid; gap: .8rem; margin: .4rem 0 1.1rem 0;}
 .sc-kpi {background: #FDFDFE; border: 1px solid #E1E4EB; border-radius: 14px; padding: .9rem 1.1rem;
   box-shadow: 0 2px 12px rgba(16,24,40,.04);}
@@ -105,9 +108,7 @@ def flow(steps: list[tuple[str, str, bool]]) -> None:
 
 
 def talking_points(points: list[str]) -> None:
-    """Presenter cues; hidden when 'Show talking points' is off in the sidebar."""
-    if not st.session_state.get("show_talk", True):
-        return
+    """Presenter cues at the top of a page."""
     items = "".join(f"<li>{p}</li>" for p in points)
     st.markdown(f'<div class="sc-talk"><b>Talking points</b><ul>{items}</ul></div>', unsafe_allow_html=True)
 

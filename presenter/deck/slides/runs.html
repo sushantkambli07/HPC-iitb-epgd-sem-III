@@ -23,7 +23,7 @@
       <tr><td>2 Dec</td><td>Docker, 3 containers</td><td>MPI hello world, ping-pong, data hashes</td><td>all checks pass</td></tr>
     </table>
   </div>
-  <p class="foot">Source: final/run_history.jsonl, final/RESULTS.md · Cricket detector · HPC for AI/ML · Group 03</p>
+  <p class="foot">Source: final/run_history.jsonl, final/RESULTS.md · Cricket detector · HPC for AI/ML</p>
   <div class="pg"></div>
   <aside>This is every run the pipeline recorded, 49 in ten days. 25 were complete five-stage pipelines; the rest were single stages, data checks and profiling. 19 ran under a profiler: 12 under VTune, 5 under cProfile and 2 under tracemalloc. On the original 326 photos we ran the Python pipeline ten times: the time ranged from 608 to 1,733 seconds depending on the machine state, but the F1 was 0.9014 every single time, so the pipeline is deterministic. On 27 November we moved to the augmented set: 500 images worked, but both attempts on all 2,858 images failed because the disk filled up. On 28 November we got the Python baseline, 14,862 seconds, and the first optimised C++ run, 7,557 seconds, after two runs that failed at start-up. Phase A followed on the 29th, and Phase B on the 30th, which we ran four times under four different VTune analyses. On 2 December we started the MPI lab in Docker. The rerun on the 29th, 6,596 seconds for the same preset, is a story of its own on the failures slide.</aside>
 </section>

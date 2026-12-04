@@ -21,7 +21,7 @@
       <div class="cap-row"><p class="cap-name" style="width:220px">Overhead</p><p class="cap-text">cProfile ×1.07, tracemalloc ×3.46 on the same workload: profiled times are never benchmarks</p></div>
     </div>
   </div>
-  <p class="foot">Sources: docs/hpc/HPC_IMPROVEMENTS.md, runbook/RESULTS_LOG.md · Group 03</p>
+  <p class="foot">Sources: docs/hpc/HPC_IMPROVEMENTS.md, runbook/RESULTS_LOG.md</p>
   <div class="pg"></div>
   <aside>Profiling told us where inside extraction the time went. The descriptor micro-benchmark split one image into its parts: LBP was the largest at 26 %, then HSV colour and HOG at 18 % each, Gabor 16 %, and resizing 12 %. line_profiler then showed that two-thirds of Gabor is the filter2D call itself; building the kernels was only 4.5 %, so the loop-invariant hoisting we had planned would save little. We dropped it. That is a useful “predicted not to help, measured to confirm” result. VTune on the full Python run showed one busy core, 1.2 CPUs on average, with the time spread across NumPy, scikit-image, the Python interpreter and OpenCV. It also showed something we had not expected: OpenCV’s own thread pool was spinning on 11 idle threads, 19 % of all CPU time, for about one second of real work. And we measured the profilers themselves: cProfile added 7 %, tracemalloc 3.5×, so profiled times are only compared with each other.</aside>
 </section>

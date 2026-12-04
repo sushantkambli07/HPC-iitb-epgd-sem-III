@@ -31,14 +31,12 @@ pages = {
 current = st.navigation(pages, position="sidebar", expanded=True)
 
 with st.sidebar:
-    st.toggle("Show talking points", value=True, key="show_talk",
-              help="Presenter cues on every page. Turn off when the audience drives the screen.")
     runs = data.history()
     if runs:
         best = data.key_run("phaseB")
         base = data.key_run("base")
         st.caption(f"{len(runs)} recorded runs · baseline {base['total_wall_s']:,.0f} s → "
                    f"Phase B {best['total_wall_s']:,.0f} s ({base['total_wall_s'] / best['total_wall_s']:.2f}×)")
-    st.caption("Group 03 · IIT Bombay EPGD · HPC for AI/ML")
+    st.caption("IIT Bombay EPGD · HPC for AI/ML  \n**Team**  \n" + "  \n".join(ui.TEAM))
 
 current.run()

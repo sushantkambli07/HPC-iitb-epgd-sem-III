@@ -21,7 +21,7 @@
       <p class="ccard-concl">Remove serial work first, then add cores.</p>
     </div>
   </div>
-  <p class="foot">Run 20261121-133522 · source: docs/hpc/BASELINE_RESULTS.md · Group 03</p>
+  <p class="foot">Run 20261121-133522 · source: docs/hpc/BASELINE_RESULTS.md</p>
   <div class="pg"></div>
   <aside>The first measured baseline, on the original 326 training and 64 test photos, took 1,010 seconds. Three blocks made up 90 % of it: feature extraction, RFE feature selection and the CSV text files. All three ran on one core: their CPU time divided by wall time is about 1, on a machine with 12 hardware threads. The CSV block is interesting: it looks like I/O, but the files were written at 13 to 16 MB/s on a disk that does 400, so the time went into turning 68 million floats into text and back, on one core. Amdahl’s law then told us the order of work. Parallelising extraction alone could never give more than 1.66×; extraction plus RFE, at most 2.89×. Only after removing the serial CSV work does the ceiling rise to about 6 to 7×. So the plan became: remove serial work first, then add cores.</aside>
 </section>
