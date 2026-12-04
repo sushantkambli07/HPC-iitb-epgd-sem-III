@@ -66,6 +66,8 @@ SECTIONS: list[tuple[str, list[PageDef]]] = [
     ("6 · Live demo", [
         PageDef("views/live.py", "Live detector", ":material/play_circle:",
                 "Run the trained model on any image, Python vs C++/OpenMP extraction, timed"),
+        PageDef("views/mpi_live.py", "MPI live: scatter & gather", ":material/device_hub:",
+                "A real MPI job, live: bcast, scatter of images, point-to-point messages, Gatherv, reduce, animated"),
         PageDef("views/gallery.py", "Before / after gallery", ":material/compare:",
                 "Overlays of the same image from the baseline, Step 1 / Phase A and Phase B"),
     ]),
