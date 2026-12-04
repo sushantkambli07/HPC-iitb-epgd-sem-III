@@ -503,8 +503,8 @@ File → Import Session) → choose the session folder, e.g. `results\profiling\
 |---|---|---|---|---|
 | U1 | Summary dashboard | `assess` | IPC, CPI, top hot functions and modules | slide 4 / 5.1 |
 | U2 | Function hotspots sorted by samples, grouped by module | `hotspots` | `python313.dll`, `cv2`, NumPy, `_texture`, sklearn `_tree` | 5.1 |
-| U3 | Call graph or flame graph | `hotspots` | the path from `extract_image_features` down to `local_binary_pattern` | 5.1 |
-| U4 | Process / thread view during RFE and CV | `tbp` on W2 | one busy thread in RFE; joblib workers in CV | 5.1 (H1) |
+| U3 | Call graph or flame graph | `hotspots_callgraph` (`hotspots -g`; the other sessions have no call stacks) | the path from `extract_image_features` down to `local_binary_pattern` | 5.1 |
+| U4 | Process / thread view during RFE and CV | `hotspots` (W1: timeline + per-thread view) | one busy thread in RFE; joblib workers in CV | 5.1 (H1) |
 | U5 | Metrics: L1 DC miss %, DTLB miss | `data_access` | low miss rate in the tile loops (H8) | 5.1 |
 | U6 | Pipeline utilisation (top-down) | `pipeline_util` | Retiring vs Back-end bound | 5.1 (C11) |
 | U7 | Branch view | `branch` | HOG `_hoghistogram` mispredicts | appendix |

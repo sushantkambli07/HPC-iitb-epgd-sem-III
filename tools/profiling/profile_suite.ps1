@@ -118,6 +118,17 @@ foreach ($cfg in "assess", "hotspots", "pipeline_util", "data_access", "branch")
         Remove-Item Env:\__PYVENV_LAUNCHER__ -ErrorAction SilentlyContinue
     }.GetNewClosure()
 }
+# hotspots again with call stacks (-g): the GUI call graph / flame graph (screenshot U3) needs them
+$ph = if ($Phases -contains "DU") { "DU" } else { "D" }
+Add-Step $ph "uProf hotspots + call stacks on W1" {
+    $env:CRICKET_WORKLOAD = "W1-uprof-callgraph"
+    $env:__PYVENV_LAUNCHER__ = $Py
+    $out = "results\profiling\D\uprof_hotspots_callgraph"
+    if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+    & $Cli collect --config hotspots -g -o $out $BasePy -m cricket_detector run-all @W1
+    & $Cli report -i $out | Out-Null
+    Remove-Item Env:\__PYVENV_LAUNCHER__ -ErrorAction SilentlyContinue
+}
 Add-Step "D" "PCM counters on W2" {
     $env:CRICKET_WORKLOAD = "W2-pcm"
     & $Py tools/profiling/pcm_run.py --name w2 -- cricket-detector run-all @W2
