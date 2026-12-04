@@ -1,0 +1,191 @@
+{
+  "config_files": [],
+  "html_report": {
+    "aggregate_level": [
+      "system"
+    ],
+    "boost_frequency_mhz": 0.0,
+    "ccx_ids": [],
+    "flags": {
+      "is_cumulative": false,
+      "is_kpi": false,
+      "is_profile": false,
+      "is_roofline": false,
+      "is_roofline_collected": false,
+      "is_timeseries": true
+    },
+    "max_memory_bandwidth_gbps": 0.0,
+    "metric": [
+      "ipc",
+      "fp",
+      "cache_fills",
+      "pipeline_util",
+      "default"
+    ],
+    "nbr_mem_channels": 0,
+    "percentile": 95.0,
+    "precision": 3,
+    "psi": {
+      "available": false,
+      "cpu_aggregated": {
+        "average": 0.0,
+        "maximum": 0.0,
+        "minimum": 0.0,
+        "p95": 0.0,
+        "sum": 0.0
+      },
+      "io_aggregated": {
+        "average": 0.0,
+        "maximum": 0.0,
+        "minimum": 0.0,
+        "p95": 0.0,
+        "sum": 0.0
+      },
+      "memory_aggregated": {
+        "average": 0.0,
+        "maximum": 0.0,
+        "minimum": 0.0,
+        "p95": 0.0,
+        "sum": 0.0
+      },
+      "notstalled_aggregated": {
+        "average": 0.0,
+        "maximum": 0.0,
+        "minimum": 0.0,
+        "p95": 0.0,
+        "sum": 0.0
+      },
+      "requested": false
+    }
+  },
+  "pmu_info": {
+    "core": {
+      "collector_mode": "driver",
+      "pmc_count": 6
+    }
+  },
+  "predefined_values": {
+    "cpu_frequency_mhz": 1996.0,
+    "event_sets_per_pmu": {
+      "core": 14
+    },
+    "l3_cache_size": 512.0,
+    "mux_intervals_per_pmu": {
+      "core": 16
+    }
+  },
+  "profile": {
+    "collection_source": "metric_xml",
+    "collector": "AMD CountMode",
+    "command": "C:\\Program Files\\AMD\\AMDuProf\\bin\\AMDuProfPcm.exe -m ipc,fp,cache_fills,pipeline_util -I 1024 -o I:\\Abhishek\\HPC\\HPC-iitb-epgd-sem-III\\results\\profiling\\pcm\\w2\\pcm.csv I:\\Abhishek\\HPC\\HPC-iitb-epgd-sem-III\\.venv\\Scripts\\cricket-detector.exe run-all -o data.test_subset=64 -o paths.processed=data/processed/w2 -o paths.artifacts=artifacts/w2 -o paths.results=results/w2",
+    "cpu_mask": "0-11",
+    "df_mask": "0",
+    "duration": 497,
+    "end_time": "2026-12-03 18:27:59",
+    "l3_mask": "0",
+    "launch_app": "I:\\Abhishek\\HPC\\HPC-iitb-epgd-sem-III\\.venv\\Scripts\\cricket-detector.exe run-all -o data.test_subset=64 -o paths.processed=data/processed/w2 -o paths.artifacts=artifacts/w2 -o paths.results=results/w2",
+    "log_interval_ms": 1120,
+    "metric_arg": "ipc,fp,cache_fills,pipeline_util",
+    "scale_mux_counts": true,
+    "start_time": "2026-12-03 18:19:41",
+    "type": "core",
+    "umc_mask": "0"
+  },
+  "raw_data_file": "C:\\Users\\jaisw\\AppData\\Local\\Temp\\AMDuProf-jaisw\\AMDuProfPcm\\AMDuProfPcm-Timeseries_Dec-03-2026_18-19-41\\raw.data",
+  "requested_pmu_types": "core",
+  "system": {
+    "bios_version": "1.13.0",
+    "ccd_ccx_map": {
+      "0": [
+        0
+      ]
+    },
+    "ccx_count": 1,
+    "ccx_cpu_map": {
+      "0": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    "cores_per_socket": 12,
+    "cpu_family": "0x1a",
+    "cpu_model": "0x60",
+    "hostname": "ABHISHEK",
+    "iod_cpu_map": {
+      "0": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    "model_name": "AMD Ryzen AI 5 340 w/ Radeon 840M              ",
+    "msr_availability": {
+      "aperf": true,
+      "irperf": false,
+      "mperf": true
+    },
+    "num_cpus": 12,
+    "numa_cpu_map": {
+      "0": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    "numa_nodes": 1,
+    "os": "Windows",
+    "package_cpu_map": {
+      "0": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    "physical_cores": 6,
+    "root_partition": true,
+    "smt_hw": true,
+    "smt_os": true,
+    "sockets": 1,
+    "vm_name": "Microsoft Hyper-V",
+    "zen_type": "0x5"
+  },
+  "timestamp": "2026-12-03 18:27:59",
+  "version": "6.0.1520.0 (Public)"
+}

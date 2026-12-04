@@ -1,0 +1,33 @@
+command      : run-all -o data.train_subset=40 -o data.test_subset=10 -o paths.processed=data/processed/w1 -o paths.artifacts=artifacts/w1 -o paths.results=results/w1
+exit code    : 0
+wall         : 176.9 s (tracemalloc adds overhead)
+traced peak  : 373.7 MB (Python + NumPy allocations)
+traced now   : 123.9 MB
+process peak : 756.4 MB RSS (operating system view)
+
+Top 25 allocation sites still alive at the end (by size):
+    63.84 MB    432024 blocks  <frozen importlib._bootstrap_external>:785
+    12.29 MB     95898 blocks  <frozen importlib._bootstrap>:488
+     3.52 MB       489 blocks  _array_api.py:938
+     2.73 MB      6453 blocks  <frozen abc>:106
+     0.62 MB      6842 blocks  linecache.py:172
+     0.59 MB       230 blocks  doccer.py:79
+     0.58 MB      5577 blocks  <frozen abc>:123
+     0.56 MB      4141 blocks  <frozen importlib._bootstrap_external>:128
+     0.51 MB      4616 blocks  <frozen importlib._bootstrap_external>:1705
+     0.47 MB     12699 blocks  agl.py:5084
+     0.47 MB      7478 blocks  inspect.py:3096
+     0.41 MB       118 blocks  _docstring.py:124
+     0.39 MB        98 blocks  pyplot.py:287
+     0.35 MB      3374 blocks  dataclasses.py:498
+     0.32 MB      2223 blocks  <frozen importlib._bootstrap_external>:870
+     0.29 MB      1627 blocks  <frozen abc>:107
+     0.28 MB      4147 blocks  functools.py:59
+     0.27 MB       359 blocks  inspect.py:916
+     0.25 MB        47 blocks  __init__.py:1452
+     0.24 MB       665 blocks  enum.py:568
+     0.24 MB      1456 blocks  enum.py:274
+     0.24 MB       201 blocks  <frozen importlib._bootstrap_external>:1702
+     0.24 MB      3671 blocks  <frozen importlib._bootstrap>:49
+     0.24 MB      6328 blocks  colors.py:1288
+     0.23 MB      3832 blocks  artist.py:163

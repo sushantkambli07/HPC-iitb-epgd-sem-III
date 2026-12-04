@@ -1,0 +1,211 @@
+images=10 wall=5.38s (with instrumentation)
+unit: milliseconds
+
+Timer unit: 0.001 s
+
+Total time: 5.37597 s
+File: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\src\cricket_detector\features\extractor.py
+Function: extract_image_features at line 28
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+    28                                           def extract_image_features(path: Path) -> np.ndarray:
+    29                                               """Return the ``(64, 3290)`` float64 feature matrix of one image (row-major tiles)."""
+    30        10        587.0     58.7     10.9      image_rgb, image_gray = preprocess(load_rgb(path))
+    31        10          0.2      0.0      0.0      features = np.empty((TILES_PER_IMAGE, N_FEATURES), dtype=np.float64)
+    32       650          3.4      0.0      0.1      for i, j, tile_gray, tile_rgb in iter_tiles(image_rgb, image_gray):
+    33       640       4785.4      7.5     89.0          features[i * GRID_SIZE + j] = tile_feature_vector(tile_gray, tile_rgb)
+    34        10          0.0      0.0      0.0      return features
+
+Total time: 0.118682 s
+File: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\src\cricket_detector\features\tiling.py
+Function: load_rgb at line 20
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+    20                                           def load_rgb(path: Path) -> np.ndarray:
+    21                                               """Load an image as a ``uint8`` array of shape (H, W, 3).
+    22                                           
+    23                                               Pillow's ``convert("RGB")`` is a no-op for RGB files (identical pixels to
+    24                                               ``skimage.io.imread`` used in Sem-1) and additionally normalises RGBA,
+    25                                               palette and grayscale files, which crashed the Sem-1 notebook.
+    26                                               """
+    27        10          0.0      0.0      0.0      try:
+    28        20         19.5      1.0     16.4          with Image.open(path) as img:
+    29        10         99.2      9.9     83.6              return np.asarray(img.convert("RGB"))
+    30                                               except Exception as exc:  # noqa: BLE001 - re-raised with context
+    31                                                   raise ImageReadError(f"Cannot read image {path}: {exc}") from exc
+
+Total time: 0.466856 s
+File: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\src\cricket_detector\features\tiling.py
+Function: preprocess at line 34
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+    34                                           def preprocess(image_rgb: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    35                                               """Resize to :data:`RESIZE_SHAPE` (float64, [0, 1]) and compute the gray image."""
+    36        10        456.7     45.7     97.8      resized = resize(image_rgb, RESIZE_SHAPE, anti_aliasing=True)
+    37        10         10.2      1.0      2.2      gray = rgb2gray(resized)
+    38        10          0.0      0.0      0.0      return resized, gray
+
+Total time: 4.77866 s
+File: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\src\cricket_detector\features\descriptors.py
+Function: tile_feature_vector at line 213
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+   213                                           def tile_feature_vector(tile_gray: np.ndarray, tile_rgb: np.ndarray) -> np.ndarray:
+   214                                               """Concatenate all descriptors of one tile into a single float64 vector."""
+   215      1280       4778.4      3.7    100.0      return np.concatenate([fn(tile_gray, tile_rgb) for fn in DESCRIPTORS.values()]).astype(
+   216       640          0.3      0.0      0.0          np.float64, copy=False
+   217                                               )
+
+Total time: 1.14459 s
+File: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\src\cricket_detector\features\descriptors.py
+Function: hog_features at line 67
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+    67                                           def hog_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> np.ndarray:
+    68                                               """Histogram of oriented gradients (shape/edge structure)."""
+    69      1280       1143.8      0.9     99.9      return hog(
+    70       640          0.2      0.0      0.0          tile_gray,
+    71       640          0.2      0.0      0.0          orientations=HOG_ORIENTATIONS,
+    72       640          0.1      0.0      0.0          pixels_per_cell=HOG_PIXELS_PER_CELL,
+    73       640          0.1      0.0      0.0          cells_per_block=HOG_CELLS_PER_BLOCK,
+    74       640          0.1      0.0      0.0          block_norm=HOG_BLOCK_NORM,
+    75                                               )
+
+Total time: 1.30415 s
+File: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\src\cricket_detector\features\descriptors.py
+Function: lbp_features at line 78
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+    78                                           def lbp_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> np.ndarray:
+    79                                               """Multi-scale uniform local binary pattern histograms (texture)."""
+    80       640          7.4      0.0      0.6      tile_uint8 = _to_uint8(tile_gray)
+    81       640          0.2      0.0      0.0      histograms = []
+    82      1920          0.7      0.0      0.1      for points, radius in LBP_SCALES:
+    83      1280       1096.5      0.9     84.1          lbp = local_binary_pattern(tile_uint8, P=points, R=radius, method="uniform")
+    84      1280          0.4      0.0      0.0          n_bins = points + 2
+    85      1280        192.1      0.2     14.7          hist, _ = np.histogram(lbp.ravel(), bins=n_bins, range=(0, n_bins), density=True)
+    86      1280          4.7      0.0      0.4          hist = hist.astype("float") / (hist.sum() + _EPS)
+    87      1280          0.3      0.0      0.0          histograms.append(hist)
+    88       640          1.9      0.0      0.1      return np.concatenate(histograms)
+
+Total time: 1.01703 s
+File: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\src\cricket_detector\features\descriptors.py
+Function: hsv_color_features at line 91
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+    91                                           def hsv_color_features(tile_gray: np.ndarray | None, tile_rgb: np.ndarray) -> np.ndarray:
+    92                                               """HSV histograms plus colour moments (ball / pitch separation)."""
+    93       640        516.9      0.8     50.8      tile_hsv = rgb2hsv(tile_rgb)
+    94                                           
+    95       640         81.3      0.1      8.0      hist_h, _ = np.histogram(tile_hsv[:, :, 0], bins=HSV_BINS, range=(0, 1))
+    96       640         70.8      0.1      7.0      hist_s, _ = np.histogram(tile_hsv[:, :, 1], bins=HSV_BINS, range=(0, 1))
+    97       640         68.6      0.1      6.7      hist_v, _ = np.histogram(tile_hsv[:, :, 2], bins=HSV_BINS, range=(0, 1))
+    98       640          2.5      0.0      0.2      hsv_hist = np.concatenate([hist_h, hist_s, hist_v]).astype("float")
+    99       640          1.9      0.0      0.2      hsv_hist /= hsv_hist.sum() + _EPS
+   100                                           
+   101       640          0.2      0.0      0.0      moments: list[float] = []
+   102      2560          0.8      0.0      0.1      for channel_index in range(3):
+   103      1920          7.5      0.0      0.7          channel = tile_hsv[:, :, channel_index].ravel()
+   104      3840          1.4      0.0      0.1          moments.extend(
+   105      1920          0.5      0.0      0.0              [
+   106      1920         22.9      0.0      2.3                  np.mean(channel),
+   107      1920         47.9      0.0      4.7                  np.std(channel),
+   108      1920        191.6      0.1     18.8                  np.mean((channel - np.mean(channel)) ** 3),  # 3rd central moment
+   109                                                       ]
+   110                                                   )
+   111       640          2.4      0.0      0.2      return np.concatenate([hsv_hist, moments])
+
+Total time: 0.358024 s
+File: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\src\cricket_detector\features\descriptors.py
+Function: edge_density_features at line 114
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+   114                                           def edge_density_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> np.ndarray:
+   115                                               """Canny edge density and Sobel gradient-direction histogram (bat / stump edges)."""
+   116       640          7.0      0.0      1.9      tile_uint8 = _to_uint8(tile_gray)
+   117       640         85.4      0.1     23.9      edges = cv2.Canny(tile_uint8, CANNY_LOW, CANNY_HIGH)
+   118       640         25.4      0.0      7.1      edge_density = np.sum(edges > 0) / edges.size
+   119                                           
+   120       640         27.1      0.0      7.6      sobel_x = cv2.Sobel(tile_uint8, cv2.CV_64F, 1, 0, ksize=3)
+   121       640         15.8      0.0      4.4      sobel_y = cv2.Sobel(tile_uint8, cv2.CV_64F, 0, 1, ksize=3)
+   122       640         67.1      0.1     18.8      edge_angles = np.arctan2(sobel_y, sobel_x)
+   123       640        118.4      0.2     33.1      edge_hist, _ = np.histogram(edge_angles, bins=EDGE_DIRECTION_BINS, range=(-np.pi, np.pi))
+   124       640          9.0      0.0      2.5      edge_hist = edge_hist.astype("float") / (np.sum(edge_hist) + _EPS)
+   125       640          2.9      0.0      0.8      return np.concatenate([[edge_density], edge_hist])
+
+Total time: 0.0570175 s
+File: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\src\cricket_detector\features\descriptors.py
+Function: shape_features at line 128
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+   128                                           def shape_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> np.ndarray:
+   129                                               """Contour statistics of the Otsu-thresholded tile (ball circularity etc.)."""
+   130       640          9.0      0.0     15.7      tile_uint8 = _to_uint8(tile_gray)
+   131       640          7.5      0.0     13.1      _, thresh = cv2.threshold(tile_uint8, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+   132       640         24.0      0.0     42.0      contours, _ = cv2.findContours(thresh, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+   133                                           
+   134       640          0.6      0.0      1.0      if len(contours) == 0:
+   135                                                   return np.zeros(5)
+   136                                           
+   137       640          3.2      0.0      5.6      largest = max(contours, key=cv2.contourArea)
+   138       640          0.5      0.0      0.9      area = cv2.contourArea(largest)
+   139       640          1.4      0.0      2.4      perimeter = cv2.arcLength(largest, True)
+   140       640          1.0      0.0      1.7      circularity = 4 * np.pi * area / (perimeter**2 + _EPS)
+   141       640          1.5      0.0      2.7      _, _, width, height = cv2.boundingRect(largest)
+   142       640          0.5      0.0      0.8      aspect_ratio = width / (height + _EPS)
+   143       640          5.4      0.0      9.5      hull_area = cv2.contourArea(cv2.convexHull(largest))
+   144       640          0.3      0.0      0.5      solidity = area / (hull_area + _EPS)
+   145      1280          1.7      0.0      3.0      return np.array(
+   146       640          0.5      0.0      0.9          [len(contours), area / (thresh.size + _EPS), circularity, aspect_ratio, solidity]
+   147                                               )
+
+Total time: 0.254233 s
+File: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\src\cricket_detector\features\descriptors.py
+Function: statistical_features at line 150
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+   150                                           def statistical_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> np.ndarray:
+   151                                               """Order statistics of the gray-level intensities."""
+   152       640          2.8      0.0      1.1      pixels = tile_gray.ravel()
+   153      1280          1.0      0.0      0.4      return np.array(
+   154       640          0.2      0.0      0.1          [
+   155       640         11.8      0.0      4.6              np.mean(pixels),
+   156       640         20.7      0.0      8.2              np.std(pixels),
+   157       640         56.4      0.1     22.2              np.median(pixels),
+   158       640         87.5      0.1     34.4              np.percentile(pixels, 25),
+   159       640         64.9      0.1     25.5              np.percentile(pixels, 75),
+   160       640          5.0      0.0      2.0              np.min(pixels),
+   161       640          3.9      0.0      1.5              np.max(pixels),
+   162                                                   ]
+   163                                               )
+
+Total time: 0.618988 s
+File: I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\src\cricket_detector\features\descriptors.py
+Function: gabor_features at line 166
+
+Line #      Hits         Time  Per Hit   % Time  Line Contents
+==============================================================
+   166                                           def gabor_features(tile_gray: np.ndarray, tile_rgb: np.ndarray | None = None) -> np.ndarray:
+   167                                               """Mean / std of Gabor filter responses (texture and orientation)."""
+   168       640          6.0      0.0      1.0      tile_uint8 = _to_uint8(tile_gray)
+   169       640          0.2      0.0      0.0      values: list[float] = []
+   170      3200          0.8      0.0      0.1      for theta in GABOR_THETAS:
+   171      7680          1.9      0.0      0.3          for frequency in GABOR_FREQUENCIES:
+   172                                                       # Baseline behaviour: the kernel is rebuilt for every tile (see module docstring).
+   173     10240         28.7      0.0      4.6              kernel = cv2.getGaborKernel(
+   174      5120          1.5      0.0      0.2                  GABOR_KSIZE, GABOR_SIGMA, theta, 10 / frequency, GABOR_GAMMA, GABOR_PSI
+   175                                                       )
+   176      5120        398.6      0.1     64.4              filtered = cv2.filter2D(tile_uint8, cv2.CV_64F, kernel)
+   177      5120        180.2      0.0     29.1              values.extend([np.mean(filtered), np.std(filtered)])
+   178       640          1.0      0.0      0.2      return np.array(values)
+

@@ -1,0 +1,112 @@
+
+"AMD uProf (Version:6.0.1520.0)"
+PERFORMANCE ANALYSIS REPORT
+
+EXECUTION
+Target Path:,"C:\Users\jaisw\AppData\Local\Programs\Python\Python313\python.exe"
+Command Line Arguments:,"-m cricket_detector run-all -o data.train_subset=40 -o data.test_subset=10 -o paths.processed=data/processed/w1 -o paths.artifacts=artifacts/w1 -o paths.results=results/w1 "
+Working Directory:,"I:\Abhishek\HPC\HPC-iitb-epgd-sem-III"
+Environment Variables:
+CPU Details:,"Family(0x1a), Model(0x60), Number of Cores(12)"
+Operating System:,"Win1125H2-64"
+Collect Command:,"AMDuProfCLI.exe collect --config data_access -o results\profiling\D\uprof_data_access C:\Users\jaisw\AppData\Local\Programs\Python\Python313\python.exe -m cricket_detector run-all -o data.train_subset=40 -o data.test_subset=10 -o paths.processed=data/processed/w1 -o paths.artifacts=artifacts/w1 -o paths.results=results/w1"
+Report Command:,"AMDuProfCLI.exe report -i results\profiling\D\uprof_data_access"
+
+PROFILE DETAILS
+Profile Session Type:,"Investigate Data Access"
+Profile Scope:,"Single Application"
+CPU Mask:,"0-11"
+CPU Affinity Mask:,"0-11"
+Profile Start Time:,"Thu Dec  3 21:43:59 2026"
+Profile End Time:,"Thu Dec  3 21:45:28 2026"
+Profile Duration:,"88.966 seconds"
+Data Folder:,"I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\results\profiling\D\uprof_data_access"
+Virtual Machine:,"Yes"
+Hypervisor Vendor:,"Microsoft Hyper-V"
+Call Stack Sampling:,"False"
+Selected View:,"Data Cache (Detailed)"
+
+MONITORED EVENTS
+PMC Events:,Name,Interval,Unitmask,Countmask,Invert Countmask,User,OS,Description
+,"CYCLES_NOT_IN_HALT (PMCx076)",250000,0x00,0x00,False,True,False,"The number of cpu cycles when the thread is not in halt state."
+,"RETIRED_INST (PMCx0C0)",250000,0x00,0x00,False,True,False,"The number of instructions retired from execution. This count includes exceptions and interrupts. Each exception or interrupt is counted as one instruction."
+,"L1_DEMAND_DC_REFILLS_LOCAL_L2 (PMCx043)",25000,0x01,0x00,False,True,False,"The demand Data Cache (DC) fills from local L2 cache to the core."
+,"L1_DEMAND_DC_REFILLS_LOCAL_CACHE (PMCx043)",25000,0x02,0x00,False,True,False,"The demand Data Cache (DC) fills from L3 cache of same CCX or different L2 cache in the same CCX."
+,"MISALIGNED_LOADS (PMCx047)",25000,0x03,0x00,False,True,False,"The number of misaligned loads. This event counts the 64B (cacheline crossing) and 4K (page crossing) misaligned loads."
+,"L1_DEMAND_DC_REFILLS_EXTERNAL_CACHE_LOCAL (PMCx043)",25000,0x04,0x00,False,True,False,"The demand Data Cache (DC) fills from cache of different CCX in the same node."
+,"L1_DC_ACCESSES_ALL (PMCx029)",250000,0x07,0x00,False,True,False,"The number of load and store ops dispatched to LS unit. This counts the dispatch of single op that performs a memory load, dispatch of single op that performs a memory store, dispatch of a single op that performs a load from and store to the same memory address."
+,"L1_DEMAND_DC_REFILLS_LOCAL_DRAM (PMCx043)",25000,0x08,0x00,False,True,False,"The demand Data Cache (DC) fills from DRAM or IO connected in the same node."
+,"L2_CACHE_ACCESS_FROM_L1_DC_MISS (PMCx060)",25000,0xE0,0x00,False,True,False,"The L2 cache access requests due to L1 data cache misses. This also counts hardware and software prefetches"
+,"L2_DTLB_MISSES (PMCx045)",25000,0xF0,0x00,False,True,False,"The L2 Data Translation Lookaside Buffer (DTLB) Missed from load store micro-ops."
+,"L1_DTLB_MISSES (PMCx045)",25000,0xFF,0x00,False,True,False,"The L1 Data Translation Lookaside Buffer (DTLB) Misses from load store micro-ops. This event counts both L2-DTLB hit and L2-DTLB Miss."
+
+
+DERIVED METRICS
+Metric Name,Expression,Description
+"CPI","CYCLES_NOT_IN_HALT / RETIRED_INST","The average number of CPU cycles consumed to retire an instruction. This metric is computed as the ratio of CYCLES_NOT_IN_HALT to RETIRED_INST event. The higher values means the application consumes more CPU cycles to retire an instruction due to high cache misses, branch mispredictions, pipeline stalls, I/O or any other bottlenecks. If the CPI values exceeds a threshold value, it will be highlighted in pink."
+"L1_DC_ACCESSES (PTI)","( L1_DC_ACCESSES_ALL * 1000 ) / RETIRED_INST","The number of load and store operations per thousand instructions. This counts the dispatch of single op that performs a memory load, dispatch of single op that performs a memory store, dispatch of a single op that performs a load from and store to the same memory address"
+"%L1_DC_MISSES","( L2_CACHE_ACCESS_FROM_L1_DC_MISS * 100 ) / L1_DC_ACCESSES_ALL","The percentage of L2 cache access requests due to L1 data cache misses with respect to the total number of load and store operations. This also counts the hardware and software prefetches."
+"L1_DEMAND_DC_REFILLS_EXTERNAL_CACHE_LOCAL (PTI)","( L1_DEMAND_DC_REFILLS_EXTERNAL_CACHE_LOCAL * 1000 ) / RETIRED_INST","The number of demand data cache (DC) fills per thousand retired instructions. These DC fills are from external cache to the core."
+"L1_DEMAND_DC_REFILLS_LOCAL_DRAM (PTI)","( L1_DEMAND_DC_REFILLS_LOCAL_DRAM * 1000 ) / RETIRED_INST","The number of demand data cache (DC) fills per thousand retired instructions. These demand DC fills are from DRAM or IO connected in the same package (node)."
+"L1_DEMAND_DC_REFILLS_LOCAL_CACHE (PTI)","( L1_DEMAND_DC_REFILLS_LOCAL_CACHE * 1000 ) / RETIRED_INST","The number of demand data cache (DC) fills per thousand retired instructions. These demand DC fills are from same the cache of same CCX or cache of different CCX in the same package (node)."
+"L1_DEMAND_DC_REFILLS_LOCAL_L2 (PTI)","( L1_DEMAND_DC_REFILLS_LOCAL_L2 * 1000 ) / RETIRED_INST","The number of demand data cache (DC) fills per thousand retired instructions. These DC fills are from local L2 cache to the core."
+"%L1_DEMAND_DC_REFILLS_EXTERNAL_CACHE_LOCAL","( L1_DEMAND_DC_REFILLS_EXTERNAL_CACHE_LOCAL * 100 ) / L1_DC_ACCESSES_ALL","Percentage of L1 demand data cache (DC) fills from some other CCX in same node, with respect to all Data Cache accesses."
+"%L1_DEMAND_DC_REFILLS_LOCAL_DRAM","( L1_DEMAND_DC_REFILLS_LOCAL_DRAM * 100 ) / L1_DC_ACCESSES_ALL","Percentage of L1 demand data cache (DC) fills from Local DRAM, with respect to all Data Cache accesses."
+"%L1_DEMAND_DC_REFILLS_LOCAL_CACHE","( L1_DEMAND_DC_REFILLS_LOCAL_CACHE * 100 ) / L1_DC_ACCESSES_ALL","Percentage of L1 demand data cache (DC) fills from Local Cache, with respect to all Data Cache accesses."
+"%L1_DEMAND_DC_REFILLS_LOCAL_L2","( L1_DEMAND_DC_REFILLS_LOCAL_L2 * 100 ) / L1_DC_ACCESSES_ALL","Percentage of L1 demand data cache (DC) fills from Local L2, with respect to all Data Cache accesses."
+"MISALIGNED_LOADS (PTI)","( MISALIGNED_LOADS * 1000 ) / RETIRED_INST","The number of misaligned loads per thousand retired instructions."
+"L1_DTLB_MISSES (PTI)","( L1_DTLB_MISSES * 1000 ) / RETIRED_INST","The number of L1 Data Translation Lookaside buffer (DTLB) misses from load-store micro-ops."
+"L2_DTLB_MISSES (PTI)","(L2_DTLB_MISSES * 1000) / RETIRED_INST","The number of L2 DTLB misses, per thousand retired instructions."
+"L1_DC_ACCESS_RATE","L1_DC_ACCESSES_ALL / RETIRED_INST","The L1 Data Cache access rate is the number of L1 Data Cache accesses divided by the total number of retired instructions."
+"L1_DC_MISS_RATE","L2_CACHE_ACCESS_FROM_L1_DC_MISS / RETIRED_INST","The L1 Data Cache miss rate is the number of L1 Data Cache misses divided by the total number of retired instructions."
+"L1_DC_MISS_RATIO","L2_CACHE_ACCESS_FROM_L1_DC_MISS / L1_DC_ACCESSES_ALL","The L1 Data Cache miss ratio is the number of L1 Data Cache misses divided by the total number of L1 Data Cache accesses."
+"L1_DTLB_MISS_RATE","L1_DTLB_MISSES / RETIRED_INST","The DTLB L1 miss rate is the number of DTLB L1 misses divided by the total number of retired instructions."
+"L2_DTLB_MISS_RATE","L2_DTLB_MISSES / RETIRED_INST","The L2 DTLB miss rate is the number of L2 DTLB misses divided by the total number of retired instructions."
+
+
+APPLICATION PERFORMANCE SNAPSHOT
+Thread Count,"148"
+
+
+"10 HOTTEST FUNCTIONS (Sort Event - CYCLES_NOT_IN_HALT)"
+FUNCTION,"CYCLES_NOT_IN_HALT","RETIRED_INST","CPI","L1_DC_ACCESSES (PTI)","%L1_DC_MISSES","L1_DEMAND_DC_REFILLS_EXTERNAL_CACHE_LOCAL (PTI)","L1_DEMAND_DC_REFILLS_LOCAL_DRAM (PTI)","L1_DEMAND_DC_REFILLS_LOCAL_CACHE (PTI)","L1_DEMAND_DC_REFILLS_LOCAL_L2 (PTI)","%L1_DEMAND_DC_REFILLS_EXTERNAL_CACHE_LOCAL","%L1_DEMAND_DC_REFILLS_LOCAL_DRAM","%L1_DEMAND_DC_REFILLS_LOCAL_CACHE","%L1_DEMAND_DC_REFILLS_LOCAL_L2","MISALIGNED_LOADS (PTI)","L1_DTLB_MISSES (PTI)","L2_DTLB_MISSES (PTI)","L1_DC_ACCESS_RATE","L1_DC_MISS_RATE","L1_DC_MISS_RATIO","L1_DTLB_MISS_RATE","L2_DTLB_MISS_RATE",Module
+"_sorting.cp313-win_amd64.pyd!0x180007b66",5284.0000,5908.0000,0.8944,1556.5335,0.0261,0.0000,0.0000,0.0339,0.1016,0.0000,0.0000,0.0022,0.0065,0.0000,0.0000,0.0000,1.5565,0.0004,0.0003,0.0000,0.0000,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007b9f",4365.0000,4561.0000,0.9570,1522.0346,0.0360,0.0000,0.0000,0.0000,0.2193,0.0000,0.0000,0.0000,0.0144,0.0000,0.0219,0.0000,1.5220,0.0005,0.0004,0.0000,0.0000,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007b56",3116.0000,3409.0000,0.9141,1439.4251,0.0530,0.0000,0.0000,0.0000,0.1467,0.0000,0.0000,0.0000,0.0102,0.0000,0.0000,0.0000,1.4394,0.0008,0.0005,0.0000,0.0000,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007b5e",2777.0000,3026.0000,0.9177,1446.4640,0.0366,0.0000,0.0000,0.0000,0.2644,0.0000,0.0000,0.0000,0.0183,0.0000,0.0330,0.0000,1.4465,0.0005,0.0004,0.0000,0.0000,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_criterion.cp313-win_amd64.pyd!0x18000f4c5",1868.0000,7286.0000,0.2564,500.8235,0.9811,0.0000,0.0000,0.0000,1.4274,0.0000,0.0000,0.0000,0.2850,0.0000,0.0274,0.0000,0.5008,0.0049,0.0098,0.0000,0.0000,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\tree\_criterion.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x1800078ba",1792.0000,2433.0000,0.7365,934.2376,0.0352,0.0000,0.0000,0.0000,0.1644,0.0000,0.0000,0.0000,0.0176,0.0000,0.0000,0.0000,0.9342,0.0003,0.0004,0.0000,0.0000,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007ba2",1298.0000,1408.0000,0.9219,1525.5682,0.0326,0.0000,0.0000,0.0000,0.1420,0.0000,0.0000,0.0000,0.0093,0.0000,0.0000,0.0000,1.5256,0.0005,0.0003,0.0000,0.0000,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x18000789c",1247.0000,1656.0000,0.7530,943.8406,0.0192,0.0000,0.0000,0.0000,0.0604,0.0000,0.0000,0.0000,0.0064,0.0000,0.0000,0.0000,0.9438,0.0002,0.0002,0.0000,0.0000,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007b5b",1233.0000,1304.0000,0.9456,1430.9816,0.0268,0.0000,0.0000,0.0000,0.3067,0.0000,0.0000,0.0000,0.0214,0.0000,0.0000,0.0000,1.4310,0.0004,0.0003,0.0000,0.0000,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007bda",1225.0000,1396.0000,0.8775,1412.6074,0.0304,0.0000,0.0000,0.0000,0.1433,0.0000,0.0000,0.0000,0.0101,0.0000,0.0000,0.0000,1.4126,0.0004,0.0003,0.0000,0.0000,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+
+"10 HOTTEST PROCESSES (Sort Event - CYCLES_NOT_IN_HALT)"
+PROCESS,"CYCLES_NOT_IN_HALT","RETIRED_INST","CPI","L1_DC_ACCESSES (PTI)","%L1_DC_MISSES","L1_DEMAND_DC_REFILLS_EXTERNAL_CACHE_LOCAL (PTI)","L1_DEMAND_DC_REFILLS_LOCAL_DRAM (PTI)","L1_DEMAND_DC_REFILLS_LOCAL_CACHE (PTI)","L1_DEMAND_DC_REFILLS_LOCAL_L2 (PTI)","%L1_DEMAND_DC_REFILLS_EXTERNAL_CACHE_LOCAL","%L1_DEMAND_DC_REFILLS_LOCAL_DRAM","%L1_DEMAND_DC_REFILLS_LOCAL_CACHE","%L1_DEMAND_DC_REFILLS_LOCAL_L2","MISALIGNED_LOADS (PTI)","L1_DTLB_MISSES (PTI)","L2_DTLB_MISSES (PTI)","L1_DC_ACCESS_RATE","L1_DC_MISS_RATE","L1_DC_MISS_RATIO","L1_DTLB_MISS_RATE","L2_DTLB_MISS_RATE"
+"c:\users\jaisw\appdata\local\programs\python\python313\python.exe (PID:46720)",228855.0000,649662.0000,0.3523,455.0243,1.5974,0.0000,0.1856,0.8303,5.3999,0.0000,0.0408,0.1825,1.1867,3.6907,1.8779,0.0785,0.4550,0.0073,0.0160,0.0019,0.0001
+
+"10 HOTTEST MODULES (Sort Event - CYCLES_NOT_IN_HALT)"
+MODULE,"CYCLES_NOT_IN_HALT","RETIRED_INST","CPI","L1_DC_ACCESSES (PTI)","%L1_DC_MISSES","L1_DEMAND_DC_REFILLS_EXTERNAL_CACHE_LOCAL (PTI)","L1_DEMAND_DC_REFILLS_LOCAL_DRAM (PTI)","L1_DEMAND_DC_REFILLS_LOCAL_CACHE (PTI)","L1_DEMAND_DC_REFILLS_LOCAL_L2 (PTI)","%L1_DEMAND_DC_REFILLS_EXTERNAL_CACHE_LOCAL","%L1_DEMAND_DC_REFILLS_LOCAL_DRAM","%L1_DEMAND_DC_REFILLS_LOCAL_CACHE","%L1_DEMAND_DC_REFILLS_LOCAL_L2","MISALIGNED_LOADS (PTI)","L1_DTLB_MISSES (PTI)","L2_DTLB_MISSES (PTI)","L1_DC_ACCESS_RATE","L1_DC_MISS_RATE","L1_DC_MISS_RATIO","L1_DTLB_MISS_RATE","L2_DTLB_MISS_RATE"
+"c:\users\jaisw\appdata\local\programs\python\python313\python313.dll",43710.0000,123976.0000,0.3526,383.3484,1.6412,0.0000,0.2831,1.3624,4.4783,0.0000,0.0739,0.3554,1.1682,0.1815,4.6412,0.1331,0.3833,0.0063,0.0164,0.0046,0.0001
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\numpy\_core\_multiarray_umath.cp313-win_amd64.pyd",41151.0000,133648.0000,0.3079,366.3504,2.9780,0.0000,0.2118,0.8036,6.8411,0.0000,0.0578,0.2194,1.8674,3.4591,1.8496,0.0778,0.3664,0.0109,0.0298,0.0018,0.0001
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd",34204.0000,40178.0000,0.8513,1303.9225,0.0342,0.0000,0.0050,0.0348,0.1742,0.0000,0.0004,0.0027,0.0134,0.0000,0.0075,0.0000,1.3039,0.0004,0.0003,0.0000,0.0000
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\cv2\cv2.pyd",26839.0000,71235.0000,0.3768,397.8662,3.7220,0.0000,0.0211,1.2859,16.4301,0.0000,0.0053,0.3232,4.1296,18.4460,0.9307,0.0674,0.3979,0.0148,0.0372,0.0009,0.0001
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\skimage\feature\_texture.cp313-win_amd64.pyd",18408.0000,77612.0000,0.2372,335.4249,0.0611,0.0000,0.0000,0.0155,0.0451,0.0000,0.0000,0.0046,0.0134,0.0000,0.0219,0.0000,0.3354,0.0002,0.0006,0.0000,0.0000
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\tree\_criterion.cp313-win_amd64.pyd",15253.0000,63260.0000,0.2411,496.5697,0.6443,0.0000,0.0000,0.0300,2.5814,0.0000,0.0000,0.0060,0.5198,0.0474,0.0443,0.0016,0.4966,0.0032,0.0064,0.0000,0.0000
+"c:\windows\system32\ucrtbase.dll",10366.0000,36189.0000,0.2864,374.8377,0.8588,0.0000,0.0553,0.4366,1.5834,0.0000,0.0147,0.1165,0.4224,1.2407,0.7295,0.0304,0.3748,0.0032,0.0086,0.0007,0.0000
+"c:\windows\system32\ntdll.dll",7609.0000,15114.0000,0.5034,493.5821,3.2225,0.0000,0.3044,1.8195,14.5759,0.0000,0.0617,0.3686,2.9531,2.6069,8.4690,0.4036,0.4936,0.0159,0.0322,0.0085,0.0004
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\scipy\ndimage\_nd_image.cp313-win_amd64.pyd",6154.0000,35039.0000,0.1756,446.0458,0.5477,0.0000,0.1113,0.0143,0.5394,0.0000,0.0250,0.0032,0.1209,0.0000,0.0656,0.0485,0.4460,0.0024,0.0055,0.0001,0.0000
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\pil\_imaging.cp313-win_amd64.pyd",3759.0000,9454.0000,0.3976,393.5900,1.7038,0.0000,0.1058,0.0740,5.8917,0.0000,0.0269,0.0188,1.4969,4.7810,0.1375,0.0106,0.3936,0.0067,0.0170,0.0001,0.0000
+
+"10 HOTTEST THREADS (Sort Event - CYCLES_NOT_IN_HALT)"
+THREAD,"CYCLES_NOT_IN_HALT","RETIRED_INST","CPI","L1_DC_ACCESSES (PTI)","%L1_DC_MISSES","L1_DEMAND_DC_REFILLS_EXTERNAL_CACHE_LOCAL (PTI)","L1_DEMAND_DC_REFILLS_LOCAL_DRAM (PTI)","L1_DEMAND_DC_REFILLS_LOCAL_CACHE (PTI)","L1_DEMAND_DC_REFILLS_LOCAL_L2 (PTI)","%L1_DEMAND_DC_REFILLS_EXTERNAL_CACHE_LOCAL","%L1_DEMAND_DC_REFILLS_LOCAL_DRAM","%L1_DEMAND_DC_REFILLS_LOCAL_CACHE","%L1_DEMAND_DC_REFILLS_LOCAL_L2","MISALIGNED_LOADS (PTI)","L1_DTLB_MISSES (PTI)","L2_DTLB_MISSES (PTI)","L1_DC_ACCESS_RATE","L1_DC_MISS_RATE","L1_DC_MISS_RATIO","L1_DTLB_MISS_RATE","L2_DTLB_MISS_RATE",THREAD ID
+"Thread-53988 (PID:46720)",200675.0000,590092.0000,0.3401,457.3304,1.6570,0.0000,0.1862,0.8599,5.7630,0.0000,0.0407,0.1880,1.2601,3.9260,1.8041,0.0647,0.4573,0.0076,0.0166,0.0018,0.0001,"53988"
+"Thread-17064 (PID:46720)",1928.0000,3926.0000,0.4911,419.7657,0.7828,0.0000,0.0764,0.6623,1.2226,0.0000,0.0182,0.1578,0.2913,0.3821,1.0953,0.1274,0.4198,0.0033,0.0078,0.0011,0.0001,"17064"
+"Thread-27164 (PID:46720)",1805.0000,3842.0000,0.4698,421.3951,0.6918,0.0000,0.0000,0.4164,1.0672,0.0000,0.0000,0.0988,0.2532,0.2863,1.0151,0.1041,0.4214,0.0029,0.0069,0.0010,0.0001,"27164"
+"Thread-1444 (PID:46720)",1794.0000,3930.0000,0.4565,434.6056,0.6265,0.0000,0.0254,0.3817,1.1705,0.0000,0.0059,0.0878,0.2693,0.2545,0.9415,0.1781,0.4346,0.0027,0.0063,0.0009,0.0002,"1444"
+"Thread-33548 (PID:46720)",1789.0000,3883.0000,0.4607,436.7757,0.6014,0.0000,0.0000,0.4121,1.0301,0.0000,0.0000,0.0943,0.2358,0.2060,0.6438,0.1030,0.4368,0.0026,0.0060,0.0006,0.0001,"33548"
+"Thread-53564 (PID:46720)",1747.0000,3845.0000,0.4544,426.0078,0.6227,0.0000,0.0260,0.4421,1.0663,0.0000,0.0061,0.1038,0.2503,0.3641,0.9103,0.0780,0.4260,0.0027,0.0062,0.0009,0.0001,"53564"
+"Thread-23524 (PID:46720)",1734.0000,3862.0000,0.4490,428.7934,0.5918,0.0000,0.0000,0.3625,1.4500,0.0000,0.0000,0.0845,0.3382,0.3884,0.7768,0.1295,0.4288,0.0025,0.0059,0.0008,0.0001,"23524"
+"Thread-40060 (PID:46720)",1711.0000,3802.0000,0.4500,411.6255,0.7157,0.0000,0.0526,0.5260,1.2888,0.0000,0.0128,0.1278,0.3131,0.1841,0.9206,0.1578,0.4116,0.0029,0.0072,0.0009,0.0002,"40060"
+"Thread-50504 (PID:46720)",1652.0000,3653.0000,0.4522,433.0687,0.6637,0.0000,0.0274,0.8212,1.1771,0.0000,0.0063,0.1896,0.2718,0.2190,0.5749,0.0821,0.4331,0.0029,0.0066,0.0006,0.0001,"50504"
+"Thread-7180 (PID:46720)",1553.0000,3622.0000,0.4288,425.1795,0.5130,0.0000,0.0552,0.5522,0.5522,0.0000,0.0130,0.1299,0.1299,0.0828,0.7178,0.3313,0.4252,0.0022,0.0051,0.0007,0.0003,"7180"
