@@ -1,0 +1,24 @@
+2026-12-03 20:28:52,022 | INFO    | cricket_detector | cricket-detector 1.0.0 | command=run-all | run_id=20261203-202852-run-all-85abbc | profiler=none
+2026-12-03 20:28:52,027 | INFO    | cricket_detector.pipeline | ==== EXTRACT ====
+2026-12-03 20:28:52,032 | INFO    | cricket_detector | Stage extract.train: started
+2026-12-03 20:29:19,582 | INFO    | cricket_detector.features.extractor | Extracted 10/82 images (0.39 img/s)
+2026-12-03 20:29:41,404 | INFO    | cricket_detector.features.extractor | Extracted 20/82 images (0.42 img/s)
+2026-12-03 20:30:05,758 | INFO    | cricket_detector.features.extractor | Extracted 30/82 images (0.42 img/s)
+2026-12-03 20:30:29,587 | INFO    | cricket_detector.features.extractor | Extracted 40/82 images (0.42 img/s)
+2026-12-03 20:30:53,397 | INFO    | cricket_detector.features.extractor | Extracted 50/82 images (0.42 img/s)
+2026-12-03 20:31:17,528 | INFO    | cricket_detector.features.extractor | Extracted 60/82 images (0.42 img/s)
+2026-12-03 20:31:40,653 | INFO    | cricket_detector.features.extractor | Extracted 70/82 images (0.42 img/s)
+2026-12-03 20:32:03,920 | INFO    | cricket_detector.features.extractor | Extracted 80/82 images (0.42 img/s)
+2026-12-03 20:32:08,513 | INFO    | cricket_detector.features.extractor | Extracted 82/82 images (0.42 img/s)
+2026-12-03 20:32:09,979 | INFO    | cricket_detector.features.mpi_backend | MPI extract: 4 ranks on node1,node2,node3,node4 | slowest rank 195.33s, fastest 191.12s (imbalance 1.02) | gather 261.9 MB in 1.273s
+2026-12-03 20:32:09,999 | INFO    | cricket_detector | Stage extract.train: success in 197.96 s
+2026-12-03 20:32:10,006 | INFO    | cricket_detector | Stage extract.train.write: started
+2026-12-03 20:32:14,166 | INFO    | cricket_detector | Stage extract.train.write: success in 4.16 s
+2026-12-03 20:32:14,172 | INFO    | cricket_detector | Stage extract.test: started
+2026-12-03 20:32:36,464 | INFO    | cricket_detector.features.extractor | Extracted 10/16 images (0.45 img/s)
+2026-12-03 20:32:48,974 | INFO    | cricket_detector.features.extractor | Extracted 16/16 images (0.46 img/s)
+2026-12-03 20:32:50,198 | INFO    | cricket_detector.features.mpi_backend | MPI extract: 4 ranks on node1,node2,node3,node4 | slowest rank 35.61s, fastest 34.57s (imbalance 1.03) | gather 51.4 MB in 1.204s
+2026-12-03 20:32:50,218 | INFO    | cricket_detector | Stage extract.test: success in 36.04 s
+2026-12-03 20:32:50,221 | INFO    | cricket_detector | Stage extract.test.write: started
+2026-12-03 20:32:51,357 | INFO    | cricket_detector | Stage extract.test.write: success in 1.13 s
+2026-12-03 20:32:51,905 | INFO    | cricket_detector | Run record: /work/results/mpi_docker/runs/20261203-202852-run-all-85abbc/run.json

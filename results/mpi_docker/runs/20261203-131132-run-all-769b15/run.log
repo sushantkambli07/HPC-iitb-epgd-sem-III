@@ -1,0 +1,21 @@
+2026-12-03 13:11:32,605 | INFO    | cricket_detector | cricket-detector 1.0.0 | command=run-all | run_id=20261203-131132-run-all-769b15 | profiler=none
+2026-12-03 13:11:32,637 | INFO    | cricket_detector.pipeline | ==== EXTRACT ====
+2026-12-03 13:11:32,641 | INFO    | cricket_detector | Stage extract.train: started
+2026-12-03 13:11:55,476 | INFO    | cricket_detector.features.extractor | Extracted 10/32 images (0.48 img/s)
+2026-12-03 13:12:16,270 | INFO    | cricket_detector.features.extractor | Extracted 20/32 images (0.48 img/s)
+2026-12-03 13:12:37,991 | INFO    | cricket_detector.features.extractor | Extracted 30/32 images (0.47 img/s)
+2026-12-03 13:12:42,265 | INFO    | cricket_detector.features.extractor | Extracted 32/32 images (0.47 img/s)
+2026-12-03 13:12:42,370 | INFO    | cricket_detector.features.mpi_backend | MPI extract: 1 ranks on node1 | slowest rank 67.71s, fastest 67.71s (imbalance 1.00) | gather 25.7 MB in 0.062s
+2026-12-03 13:12:42,380 | INFO    | cricket_detector | Stage extract.train: success in 69.73 s
+2026-12-03 13:12:42,383 | INFO    | cricket_detector | Stage extract.train.write: started
+2026-12-03 13:12:42,836 | INFO    | cricket_detector | Stage extract.train.write: success in 0.45 s
+2026-12-03 13:12:42,840 | INFO    | cricket_detector | Stage extract.test: started
+2026-12-03 13:13:03,242 | INFO    | cricket_detector.features.extractor | Extracted 10/32 images (0.50 img/s)
+2026-12-03 13:13:22,742 | INFO    | cricket_detector.features.extractor | Extracted 20/32 images (0.51 img/s)
+2026-12-03 13:13:43,356 | INFO    | cricket_detector.features.extractor | Extracted 30/32 images (0.50 img/s)
+2026-12-03 13:13:47,031 | INFO    | cricket_detector.features.extractor | Extracted 32/32 images (0.50 img/s)
+2026-12-03 13:13:47,069 | INFO    | cricket_detector.features.mpi_backend | MPI extract: 1 ranks on node1 | slowest rank 63.90s, fastest 63.90s (imbalance 1.00) | gather 25.7 MB in 0.021s
+2026-12-03 13:13:47,084 | INFO    | cricket_detector | Stage extract.test: success in 64.24 s
+2026-12-03 13:13:47,087 | INFO    | cricket_detector | Stage extract.test.write: started
+2026-12-03 13:13:47,918 | INFO    | cricket_detector | Stage extract.test.write: success in 0.83 s
+2026-12-03 13:13:48,261 | INFO    | cricket_detector | Run record: /work/results/mpi_docker/runs/20261203-131132-run-all-769b15/run.json

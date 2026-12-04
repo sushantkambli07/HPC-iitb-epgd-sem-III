@@ -1,0 +1,345 @@
+{
+  "run_id": "20261203-132355-run-all-fe31cc",
+  "command": "run-all",
+  "argv": [
+    "/work/src/cricket_detector/__main__.py",
+    "run-all",
+    "--stages",
+    "extract",
+    "-o",
+    "features.distributed=mpi",
+    "-o",
+    "paths.processed=results/mpi_docker/processed",
+    "-o",
+    "paths.artifacts=results/mpi_docker/artifacts",
+    "-o",
+    "paths.results=results/mpi_docker",
+    "-o",
+    "runtime.final_report=false",
+    "-o",
+    "storage.dtype=float32",
+    "-o",
+    "features.storage=npz"
+  ],
+  "cli": "cricket-detector run-all --stages extract -o features.distributed=mpi -o paths.processed=results/mpi_docker/processed -o paths.artifacts=results/mpi_docker/artifacts -o paths.results=results/mpi_docker -o runtime.final_report=false -o storage.dtype=float32 -o features.storage=npz",
+  "profiler": "none",
+  "dataset": {
+    "name": "default",
+    "img": "all",
+    "n_train": 326,
+    "n_test": 64,
+    "available_train": 326,
+    "available_test": 64,
+    "tag": "default_all",
+    "selected_by": "config",
+    "output_suffix": null
+  },
+  "config_file": "/work/configs/default.yaml",
+  "overrides": [
+    "features.distributed=mpi",
+    "paths.processed=results/mpi_docker/processed",
+    "paths.artifacts=results/mpi_docker/artifacts",
+    "paths.results=results/mpi_docker",
+    "runtime.final_report=false",
+    "storage.dtype=float32",
+    "features.storage=npz"
+  ],
+  "status": "success",
+  "error": null,
+  "started_utc": "2026-12-03T13:23:55+00:00",
+  "total_wall_s": 673.7321,
+  "peak_rss_mb": 751.8,
+  "stages": [
+    {
+      "name": "extract.train",
+      "backend": "mpi1-serial",
+      "mpi_ranks": 1,
+      "mpi_hosts": [
+        "node1"
+      ],
+      "rank_seconds_max": 520.8726,
+      "rank_seconds_min": 520.8726,
+      "imbalance_max_min": 1.0,
+      "gather_s": 3.029,
+      "gather_mb": 261.9,
+      "per_rank_fields": [
+        "rank",
+        "images",
+        "seconds",
+        "host",
+        "load_wait_s",
+        "descriptor_s",
+        "peak_rss_mb"
+      ],
+      "per_rank": [
+        [
+          0,
+          326,
+          520.873,
+          "node1",
+          69.24,
+          450.719,
+          751.8
+        ]
+      ],
+      "n_images": 326,
+      "n_failed": 0,
+      "n_tiles": 20864,
+      "compute_s": 523.9335,
+      "images_per_s": 0.6222,
+      "prefetch": 0,
+      "load_wait_s": 69.2398,
+      "descriptor_s": 450.7192,
+      "status": "success",
+      "wall_s": 525.1251,
+      "cpu_s": 511.898,
+      "rss_mb": 490.1,
+      "peak_rss_mb": 751.8
+    },
+    {
+      "name": "extract.train.write",
+      "format": "npz",
+      "dtype": "float32",
+      "path": "/work/results/mpi_docker/processed/features_train.npz",
+      "file_mb": 263.5,
+      "status": "success",
+      "wall_s": 6.2898,
+      "cpu_s": 0.8889,
+      "rss_mb": 505.4,
+      "peak_rss_mb": 751.8
+    },
+    {
+      "name": "extract.test",
+      "backend": "mpi1-serial",
+      "mpi_ranks": 1,
+      "mpi_hosts": [
+        "node1"
+      ],
+      "rank_seconds_max": 140.6921,
+      "rank_seconds_min": 140.6921,
+      "imbalance_max_min": 1.0,
+      "gather_s": 0.2461,
+      "gather_mb": 51.4,
+      "per_rank_fields": [
+        "rank",
+        "images",
+        "seconds",
+        "host",
+        "load_wait_s",
+        "descriptor_s",
+        "peak_rss_mb"
+      ],
+      "per_rank": [
+        [
+          0,
+          64,
+          140.692,
+          "node1",
+          18.303,
+          122.128,
+          751.8
+        ]
+      ],
+      "n_images": 64,
+      "n_failed": 0,
+      "n_tiles": 4096,
+      "compute_s": 140.9589,
+      "images_per_s": 0.454,
+      "prefetch": 0,
+      "load_wait_s": 18.303,
+      "descriptor_s": 122.1284,
+      "status": "success",
+      "wall_s": 141.2666,
+      "cpu_s": 138.0286,
+      "rss_mb": 279.1,
+      "peak_rss_mb": 751.8
+    },
+    {
+      "name": "extract.test.write",
+      "format": "npz",
+      "dtype": "float32",
+      "path": "/work/results/mpi_docker/processed/features_test.npz",
+      "file_mb": 51.9,
+      "status": "success",
+      "wall_s": 0.9884,
+      "cpu_s": 0.2281,
+      "rss_mb": 294.9,
+      "peak_rss_mb": 751.8
+    }
+  ],
+  "metrics": {},
+  "environment": {
+    "package_version": "1.0.0",
+    "python": "3.12.16",
+    "platform": "Linux-6.18.58.1-microsoft-standard-WSL2-x86_64-with-glibc2.36",
+    "processor": "",
+    "cpu_physical_cores": 2,
+    "cpu_logical_cores": 4,
+    "cpu_max_mhz": 0.0,
+    "ram_total_gb": 3.8,
+    "thread_env": {
+      "OMP_NUM_THREADS": "1"
+    },
+    "threadpools": [
+      {
+        "internal_api": "openblas",
+        "num_threads": 1,
+        "version": "0.3.34.237.2"
+      },
+      {
+        "internal_api": "openblas",
+        "num_threads": 1,
+        "version": "0.3.31.dev"
+      },
+      {
+        "internal_api": "openblas",
+        "num_threads": 1,
+        "version": "0.3.15"
+      },
+      {
+        "internal_api": "openmp",
+        "num_threads": 1,
+        "version": null
+      }
+    ],
+    "packages": {
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "scikit-learn": "1.9.1",
+      "scikit-image": "0.26.0",
+      "opencv-python-headless": "5.1.0.95",
+      "imbalanced-learn": "0.14.2",
+      "joblib": "1.6.0",
+      "threadpoolctl": "3.8.0",
+      "scipy": "1.18.1"
+    },
+    "git_commit": null
+  },
+  "config": {
+    "random_state": 42,
+    "paths": {
+      "root": "/work",
+      "train_images": "/work/data/raw/train",
+      "test_images": "/work/data/raw/test",
+      "annotations": "/work/data/annotations",
+      "manifest": "/work/data/manifest.json",
+      "processed": "/work/results/mpi_docker/processed",
+      "artifacts": "/work/results/mpi_docker/artifacts",
+      "results": "/work/results/mpi_docker",
+      "cache": "/work/data/cache",
+      "final": "/work/final"
+    },
+    "data": {
+      "image_extensions": [
+        ".png",
+        ".jpg",
+        ".jpeg",
+        ".webp"
+      ],
+      "train_subset": null,
+      "test_subset": null
+    },
+    "storage": {
+      "format": "csv",
+      "dtype": "float32"
+    },
+    "features": {
+      "backend": "python",
+      "n_threads": 0,
+      "storage": "npz",
+      "prefetch": 0,
+      "cache": false,
+      "opencv_threads": null,
+      "overlap_python": false,
+      "distributed": "mpi"
+    },
+    "training": {
+      "test_size": 0.2,
+      "cv_folds": 5,
+      "cv_scoring": "f1_weighted",
+      "cv_n_jobs": -1,
+      "schedule": "sequential",
+      "use_pca": true,
+      "pca_variance": 0.95,
+      "feature_selection": {
+        "method": "hybrid",
+        "n_features": 250,
+        "univariate_k": 500,
+        "rfe_step": 20,
+        "rfe_estimators": 50,
+        "rfe_n_jobs": null,
+        "rfe_background_sample": null
+      },
+      "sampling": {
+        "strategy": "borderline_smote",
+        "borderline_kind": "borderline-2"
+      },
+      "models": {
+        "random_forest": {
+          "enabled": true,
+          "n_estimators": 200,
+          "max_depth": 20,
+          "min_samples_split": 10,
+          "min_samples_leaf": 4,
+          "class_weight": "balanced",
+          "n_jobs": -1
+        },
+        "svc": {
+          "enabled": true,
+          "kernel": "rbf",
+          "C": 10.0,
+          "gamma": "scale",
+          "probability": true,
+          "class_weight": "balanced",
+          "cache_size": 200.0,
+          "cv_probability": true,
+          "final_cache_size": null,
+          "calibration": "libsvm",
+          "engine": "libsvm"
+        }
+      }
+    },
+    "inference": {
+      "apply_margin_rule": true,
+      "min_confidence_margin": 0.45,
+      "n_jobs": null,
+      "label_from": "predict"
+    },
+    "marker": {
+      "splits": [
+        "test"
+      ],
+      "alpha": 140,
+      "font_size": 40,
+      "draw_cell_numbers": true,
+      "n_jobs": null
+    },
+    "runtime": {
+      "log_level": "INFO",
+      "record_runs": true,
+      "progress_every": 10,
+      "final_report": false
+    },
+    "source_file": "/work/configs/default.yaml",
+    "overrides": [
+      "features.distributed=mpi",
+      "paths.processed=results/mpi_docker/processed",
+      "paths.artifacts=results/mpi_docker/artifacts",
+      "paths.results=results/mpi_docker",
+      "runtime.final_report=false",
+      "storage.dtype=float32",
+      "features.storage=npz"
+    ],
+    "dataset": {
+      "name": "default",
+      "img": "all",
+      "n_train": 326,
+      "n_test": 64,
+      "available_train": 326,
+      "available_test": 64,
+      "tag": "default_all",
+      "selected_by": "config",
+      "output_suffix": null
+    }
+  }
+}

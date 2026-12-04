@@ -1,0 +1,19 @@
+2026-12-03 15:07:41,613 | INFO    | cricket_detector | cricket-detector 1.0.0 | command=run-all | run_id=20261203-150741-run-all-394197 | profiler=none
+2026-12-03 15:07:41,628 | INFO    | cricket_detector.pipeline | ==== EXTRACT ====
+2026-12-03 15:07:41,651 | INFO    | cricket_detector | Stage extract.train: started
+2026-12-03 15:09:41,450 | INFO    | cricket_detector.features.extractor | Extracted 10/326 images (0.09 img/s)
+2026-12-03 15:11:22,841 | INFO    | cricket_detector.features.extractor | Extracted 20/326 images (0.09 img/s)
+2026-12-03 15:12:08,149 | INFO    | cricket_detector.features.extractor | Extracted 30/326 images (0.12 img/s)
+2026-12-03 15:13:02,817 | INFO    | cricket_detector.features.extractor | Extracted 40/326 images (0.13 img/s)
+2026-12-03 15:13:50,350 | INFO    | cricket_detector.features.extractor | Extracted 50/326 images (0.14 img/s)
+2026-12-03 15:14:38,813 | INFO    | cricket_detector.features.extractor | Extracted 60/326 images (0.15 img/s)
+2026-12-03 15:15:54,601 | INFO    | cricket_detector.features.extractor | Extracted 70/326 images (0.14 img/s)
+2026-12-03 15:16:39,525 | INFO    | cricket_detector.features.extractor | Extracted 80/326 images (0.15 img/s)
+2026-12-03 15:17:28,265 | INFO    | cricket_detector.features.extractor | Extracted 90/326 images (0.16 img/s)
+2026-12-03 15:18:07,412 | INFO    | cricket_detector.features.extractor | Extracted 100/326 images (0.16 img/s)
+2026-12-03 15:19:12,462 | INFO    | cricket_detector.features.extractor | Extracted 110/326 images (0.16 img/s)
+2026-12-03 15:21:36,367 | INFO    | cricket_detector.features.extractor | Extracted 120/326 images (0.15 img/s)
+2026-12-03 15:25:07,740 | INFO    | cricket_detector.features.extractor | Extracted 130/326 images (0.13 img/s)
+2026-12-03 15:28:33,128 | INFO    | cricket_detector | Stage extract.train: failed in 1251.14 s
+2026-12-03 15:28:33,404 | ERROR   | cricket_detector | Interrupted by user
+2026-12-03 15:29:08,349 | INFO    | cricket_detector | Run record: /work/results/mpi_docker/runs/20261203-150741-run-all-394197/run.json

@@ -1,0 +1,51 @@
+2026-12-03 20:14:56,407 | INFO    | cricket_detector | cricket-detector 1.0.0 | command=run-all | run_id=20261203-201456-run-all-ecf99d | profiler=none
+2026-12-03 20:14:56,410 | INFO    | cricket_detector.pipeline | ==== EXTRACT ====
+2026-12-03 20:14:56,412 | INFO    | cricket_detector | Stage extract.train: started
+2026-12-03 20:15:09,060 | INFO    | cricket_detector.features.extractor | Extracted 10/326 images (0.86 img/s)
+2026-12-03 20:15:19,999 | INFO    | cricket_detector.features.extractor | Extracted 20/326 images (0.89 img/s)
+2026-12-03 20:15:31,008 | INFO    | cricket_detector.features.extractor | Extracted 30/326 images (0.89 img/s)
+2026-12-03 20:15:41,791 | INFO    | cricket_detector.features.extractor | Extracted 40/326 images (0.90 img/s)
+2026-12-03 20:15:52,746 | INFO    | cricket_detector.features.extractor | Extracted 50/326 images (0.90 img/s)
+2026-12-03 20:16:03,830 | INFO    | cricket_detector.features.extractor | Extracted 60/326 images (0.90 img/s)
+2026-12-03 20:16:15,075 | INFO    | cricket_detector.features.extractor | Extracted 70/326 images (0.90 img/s)
+2026-12-03 20:16:26,289 | INFO    | cricket_detector.features.extractor | Extracted 80/326 images (0.90 img/s)
+2026-12-03 20:16:46,591 | INFO    | cricket_detector.features.extractor | Extracted 90/326 images (0.82 img/s)
+2026-12-03 20:17:04,554 | INFO    | cricket_detector.features.extractor | Extracted 100/326 images (0.79 img/s)
+2026-12-03 20:17:49,296 | INFO    | cricket_detector.features.extractor | Extracted 110/326 images (0.64 img/s)
+2026-12-03 20:18:08,061 | INFO    | cricket_detector.features.extractor | Extracted 120/326 images (0.63 img/s)
+2026-12-03 20:18:25,877 | INFO    | cricket_detector.features.extractor | Extracted 130/326 images (0.62 img/s)
+2026-12-03 20:18:43,835 | INFO    | cricket_detector.features.extractor | Extracted 140/326 images (0.62 img/s)
+2026-12-03 20:19:01,045 | INFO    | cricket_detector.features.extractor | Extracted 150/326 images (0.62 img/s)
+2026-12-03 20:19:19,280 | INFO    | cricket_detector.features.extractor | Extracted 160/326 images (0.61 img/s)
+2026-12-03 20:19:37,087 | INFO    | cricket_detector.features.extractor | Extracted 170/326 images (0.61 img/s)
+2026-12-03 20:19:54,957 | INFO    | cricket_detector.features.extractor | Extracted 180/326 images (0.61 img/s)
+2026-12-03 20:20:12,811 | INFO    | cricket_detector.features.extractor | Extracted 190/326 images (0.60 img/s)
+2026-12-03 20:20:30,829 | INFO    | cricket_detector.features.extractor | Extracted 200/326 images (0.60 img/s)
+2026-12-03 20:20:48,666 | INFO    | cricket_detector.features.extractor | Extracted 210/326 images (0.60 img/s)
+2026-12-03 20:21:06,264 | INFO    | cricket_detector.features.extractor | Extracted 220/326 images (0.60 img/s)
+2026-12-03 20:21:23,409 | INFO    | cricket_detector.features.extractor | Extracted 230/326 images (0.60 img/s)
+2026-12-03 20:21:40,547 | INFO    | cricket_detector.features.extractor | Extracted 240/326 images (0.60 img/s)
+2026-12-03 20:21:58,392 | INFO    | cricket_detector.features.extractor | Extracted 250/326 images (0.59 img/s)
+2026-12-03 20:22:16,008 | INFO    | cricket_detector.features.extractor | Extracted 260/326 images (0.59 img/s)
+2026-12-03 20:22:34,047 | INFO    | cricket_detector.features.extractor | Extracted 270/326 images (0.59 img/s)
+2026-12-03 20:22:51,495 | INFO    | cricket_detector.features.extractor | Extracted 280/326 images (0.59 img/s)
+2026-12-03 20:23:09,368 | INFO    | cricket_detector.features.extractor | Extracted 290/326 images (0.59 img/s)
+2026-12-03 20:23:26,751 | INFO    | cricket_detector.features.extractor | Extracted 300/326 images (0.59 img/s)
+2026-12-03 20:23:44,535 | INFO    | cricket_detector.features.extractor | Extracted 310/326 images (0.59 img/s)
+2026-12-03 20:24:01,633 | INFO    | cricket_detector.features.extractor | Extracted 320/326 images (0.59 img/s)
+2026-12-03 20:24:12,812 | INFO    | cricket_detector.features.extractor | Extracted 326/326 images (0.59 img/s)
+2026-12-03 20:24:13,021 | INFO    | cricket_detector | Stage extract.train: success in 556.59 s
+2026-12-03 20:24:13,030 | INFO    | cricket_detector | Stage extract.train.write: started
+2026-12-03 20:24:21,104 | INFO    | cricket_detector | Stage extract.train.write: success in 8.07 s
+2026-12-03 20:24:21,185 | INFO    | cricket_detector | Stage extract.test: started
+2026-12-03 20:24:40,382 | INFO    | cricket_detector.features.extractor | Extracted 10/64 images (0.54 img/s)
+2026-12-03 20:24:57,700 | INFO    | cricket_detector.features.extractor | Extracted 20/64 images (0.56 img/s)
+2026-12-03 20:25:15,657 | INFO    | cricket_detector.features.extractor | Extracted 30/64 images (0.56 img/s)
+2026-12-03 20:25:33,601 | INFO    | cricket_detector.features.extractor | Extracted 40/64 images (0.56 img/s)
+2026-12-03 20:25:50,718 | INFO    | cricket_detector.features.extractor | Extracted 50/64 images (0.56 img/s)
+2026-12-03 20:26:08,322 | INFO    | cricket_detector.features.extractor | Extracted 60/64 images (0.56 img/s)
+2026-12-03 20:26:15,136 | INFO    | cricket_detector.features.extractor | Extracted 64/64 images (0.56 img/s)
+2026-12-03 20:26:15,153 | INFO    | cricket_detector | Stage extract.test: success in 113.96 s
+2026-12-03 20:26:15,157 | INFO    | cricket_detector | Stage extract.test.write: started
+2026-12-03 20:26:16,307 | INFO    | cricket_detector | Stage extract.test.write: success in 1.15 s
+2026-12-03 20:26:16,890 | INFO    | cricket_detector | Run record: /work/results/mpi_docker/runs/20261203-201456-run-all-ecf99d/run.json
