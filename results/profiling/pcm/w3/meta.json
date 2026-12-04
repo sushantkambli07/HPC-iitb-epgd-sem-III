@@ -1,0 +1,17 @@
+{
+  "name": "w3",
+  "metrics": "ipc,fp,cache_fills",
+  "requested_interval_ms": 1024,
+  "command": [
+    "I:\\Abhishek\\HPC\\HPC-iitb-epgd-sem-III\\.venv\\Scripts\\cricket-detector.exe",
+    "run-all",
+    "-o",
+    "paths.annotations=data/raw/augmented_annotations"
+  ],
+  "duration_s": null,
+  "exit_code": 0,
+  "start_epoch": 1796305762.231,
+  "end_epoch": 1796314138.612,
+  "wall_s": 8376.38,
+  "note": "system-wide core counters; rows are consecutive sample intervals from start_epoch"
+}

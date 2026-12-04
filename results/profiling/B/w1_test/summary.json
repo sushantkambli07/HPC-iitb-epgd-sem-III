@@ -1,0 +1,32 @@
+{
+  "command": [
+    ".venv/Scripts\\cricket-detector.exe",
+    "run-all",
+    "--workload",
+    "W1",
+    "-o",
+    "data.train_subset=40",
+    "-o",
+    "data.test_subset=10",
+    "-o",
+    "paths.processed=data/processed/w1",
+    "-o",
+    "paths.artifacts=artifacts/w1",
+    "-o",
+    "paths.results=results/w1"
+  ],
+  "started_epoch": 1796297773.487,
+  "exit_code": 0,
+  "wall_s": 60.07,
+  "samples": 106,
+  "logical_cpus": 12,
+  "mean_tree_cpu_pct": 135.9,
+  "mean_cores_busy": 1.36,
+  "peak_tree_cpu_pct": 752.4,
+  "peak_tree_rss_mb": 1953.9,
+  "peak_processes": 17,
+  "peak_threads": 119,
+  "mean_system_cpu_pct": 27.5,
+  "peak_tree_write_mbs": 28.67,
+  "peak_disk_write_mbs": 630.46
+}

@@ -1,0 +1,109 @@
+
+"AMD uProf (Version:6.0.1520.0)"
+PERFORMANCE ANALYSIS REPORT
+
+EXECUTION
+Target Path:,"C:\Users\jaisw\AppData\Local\Programs\Python\Python313\python.exe"
+Command Line Arguments:,"-m cricket_detector run-all -o data.train_subset=40 -o data.test_subset=10 -o paths.processed=data/processed/w1 -o paths.artifacts=artifacts/w1 -o paths.results=results/w1 "
+Working Directory:,"I:\Abhishek\HPC\HPC-iitb-epgd-sem-III"
+Environment Variables:
+CPU Details:,"Family(0x1a), Model(0x60), Number of Cores(12)"
+Operating System:,"Win1125H2-64"
+Collect Command:,"AMDuProfCLI.exe collect --config pipeline_util -o results\profiling\D\uprof_pipeline_util C:\Users\jaisw\AppData\Local\Programs\Python\Python313\python.exe -m cricket_detector run-all -o data.train_subset=40 -o data.test_subset=10 -o paths.processed=data/processed/w1 -o paths.artifacts=artifacts/w1 -o paths.results=results/w1"
+Report Command:,"AMDuProfCLI.exe report -i results\profiling\D\uprof_pipeline_util"
+
+PROFILE DETAILS
+Profile Session Type:,"Pipeline Utilization Analysis"
+Profile Scope:,"Single Application"
+CPU Mask:,"0-11"
+CPU Affinity Mask:,"0-11"
+Profile Start Time:,"Thu Dec  3 21:42:33 2026"
+Profile End Time:,"Thu Dec  3 21:43:53 2026"
+Profile Duration:,"79.945 seconds"
+Data Folder:,"I:\Abhishek\HPC\HPC-iitb-epgd-sem-III\results\profiling\D\uprof_pipeline_util"
+Virtual Machine:,"Yes"
+Hypervisor Vendor:,"Microsoft Hyper-V"
+Call Stack Sampling:,"False"
+Selected View:,"Pipeline Utilization Analysis"
+
+MONITORED EVENTS
+PMC Events:,Name,Interval,Unitmask,Countmask,Invert Countmask,User,OS,Description
+,"CYCLES_NOT_IN_HALT (PMCx076)",2000101,0x00,0x00,False,True,False,"The number of cpu cycles when the thread is not in halt state."
+,"RETIRED_INST (PMCx0C0)",2000101,0x00,0x00,False,True,False,"The number of instructions retired from execution. This count includes exceptions and interrupts. Each exception or interrupt is counted as one instruction."
+,"RETIRED_MACRO_OPS (PMCx0C1)",7999993,0x00,0x00,False,True,False,"The number of macro-ops retired. This count includes all processor activity - instructions, exceptions, interrupts, microcode assists, etc."
+,"RETIRED_BR_INST_MISP (PMCx0C3)",400000,0x00,0x00,False,True,False,"The number of retired branch instructions, that were mispredicted.Note that only EX direct mispredicts and indirect target mispredicts are counted.
+            "
+,"BP_redirects.Resync (PMCx09F)",400000,0x01,0x00,False,True,False,"Counts redirects of the branch predictor. To support legacy software, counts both EX mispredict and resyncs when unit_mask[7:0] is set to 0."
+,"FRONTEND_STALLS (PMCx1A0)",4000101,0x01,0x00,False,True,False,"Counts dispatch slots left empty because the front-end did not supply ops."
+,"CYCLES_WITH_NO_RETIRE_LOAD_ALU_NOCOMPLETE_SELF (PMCx0D6)",4000101,0x02,0x00,False,True,False,"Load and ALU completion is considered for UnitMask[1]: NotComplete events."
+,"OP_DISPATCHED_FROM_CACHE_DECODER_LOOPBUFFER (PMCx0AA)",7999993,0x07,0x00,False,True,False,"Count of ops dispatched from Loop buffer, cache and decoder"
+,"BACKEND_STALLS (PMCx1A0)",8000101,0x1E,0x00,False,True,False,"Counts ops unable to dispatch due to back-end stalls."
+,"COUNTS_ADDITIONAL_CYCLES (PMCx1A2)",2000101,0x30,0x00,False,True,False,"Counts additional cycles dispatch is stalled due to the lack of dispatch resources."
+,"SMT_CONTENTION (PMCx1A0)",4000101,0x60,0x00,False,True,False,"Counts ops unable to dispatch because the dispatch cycle was granted to the other SMT thread."
+,"CYCLES_WITH_NO_RETIRE_MISALIGNEDLOAD_NOCOMPLETE_SELF (PMCx0D6)",4000101,0xA2,0x00,False,True,False,"Only missing Load completion is considered for UnitMask[1]: NotComplete events."
+,"FRONTEND_STALLS_CMASK0x8 (PMCx1A0)",1000101,0x01,0x08,False,True,False,"Counts dispatch slots left empty because the front-end did not supply ops."
+
+
+DERIVED METRICS
+Metric Name,Expression,Description
+"IPC","RETIRED_INST / CYCLES_NOT_IN_HALT","The average number of retired instructions per CPU Cycle. The lower IPC value means the application consumes more cycles due to  cache misses, branch mispredictions, pipeline stalls, I/O or any other performance bottlenecks."
+"CPI","CYCLES_NOT_IN_HALT / RETIRED_INST","The average number of CPU cycles consumed to retire an instruction. This metric is computed as the ratio of CYCLES_NOT_IN_HALT to RETIRED_INST event. The higher values means the application consumes more CPU cycles to retire an instruction due to high cache misses, branch mispredictions, pipeline stalls, I/O or any other bottlenecks. If the CPI values exceeds a threshold value, it will be highlighted in pink."
+"SMT_Disp_contention","(SMT_CONTENTION / Total_Dispatch_Slots) * (1 - AUX_DispStallFrac) * 100 ","Fraction of dispatch slots unable to dispatch because the dispatch cycle was granted to the other SMT thread."
+"Frontend_Bound","(FRONTEND_STALLS / Total_Dispatch_Slots) * 100 ","Fraction of dispatch slots that remained unused because the frontend did not supply enough instructions/ops."
+"Bad_Speculation","(OP_DISPATCHED_FROM_CACHE_DECODER_LOOPBUFFER * AUX_NoRetFrac / Total_Dispatch_Slots) * 100 ","Fraction of dispatched ops that did not retire."
+"Backend_Bound","((BACKEND_STALLS / Total_Dispatch_Slots) + (SMT_CONTENTION / Total_Dispatch_Slots) * AUX_DispStallFrac) * 100","Fraction of dispatch slots that remained unused because of backend stalls, including the SMT contention slots the back-end was responsible for."
+"Retiring","(OP_DISPATCHED_FROM_CACHE_DECODER_LOOPBUFFER * (1 - AUX_NoRetFrac) / Total_Dispatch_Slots) * 100","Fraction of dispatch slots used by ops that retired."
+"Frontend_Bound.Latency","Frontend_Bound * (1 - AUX_FeBwFrac)","Fraction of dispatch slots that remained unused because of a latency bottleneck in the frontend, suchas Instruction Cache or ITLB misses."
+"Frontend_Bound.BW","Frontend_Bound * AUX_FeBwFrac","Fraction of dispatch slots that remained unused because of a bandwidth bottleneck in the frontend, such as decode bandwidth or Op Cache fetch bandwidth."
+"Bad_Speculation.Mispredicts"," (Bad_Speculation * RETIRED_BR_INST_MISP / ( RETIRED_BR_INST_MISP + BP_redirects.Resync)) ","Fraction of dispatched ops that were flushed due to branch mispredicts."
+"Bad_Speculation.Pipeline_Restarts","(Bad_Speculation * BP_redirects.Resync / ( RETIRED_BR_INST_MISP + BP_redirects.Resync))","Fraction of dispatched ops that were flushed due to pipeline restarts (resyncs)."
+"Backend_Bound.Memory","Backend_Bound * (1 - AUX_BeCpuFrac)","Fraction of dispatched slots that remained unused because of stalls due to the memory subsystem."
+"Backend_Bound.CPU","Backend_Bound * AUX_BeCpuFrac","Fraction of dispatched slots that remained unused because of stalls not related to the memory subsystem."
+
+
+APPLICATION PERFORMANCE SNAPSHOT
+Thread Count,"148"
+
+
+"10 HOTTEST FUNCTIONS (Sort Event - CYCLES_NOT_IN_HALT)"
+FUNCTION,"CYCLES_NOT_IN_HALT","RETIRED_INST","IPC","CPI","SMT_Disp_contention","Frontend_Bound","Bad_Speculation","Backend_Bound","Retiring","Frontend_Bound.Latency","Frontend_Bound.BW","Bad_Speculation.Mispredicts","Bad_Speculation.Pipeline_Restarts","Backend_Bound.Memory","Backend_Bound.CPU",Module
+"_sorting.cp313-win_amd64.pyd!0x180007b56",879.0000,1081.0000,1.2298,0.8131,2.0808,43.0974,38.8640,2.5902,13.3676,28.9058,14.1916,38.0789,0.7851,0.7923,1.7979,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007b66",754.0000,882.0000,1.1698,0.8549,1.2076,41.3405,41.0453,2.7467,13.6600,30.1334,11.2070,41.0453,0.0000,0.5916,2.1551,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007b9f",753.0000,779.0000,1.0345,0.9666,1.8857,44.7355,39.7962,1.8907,11.6919,35.5152,9.2204,39.7962,0.0000,0.5252,1.3655,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007b5e",535.0000,532.0000,0.9944,1.0056,1.6482,45.2167,37.2992,1.9458,13.8901,34.7773,10.4395,37.2992,0.0000,0.3072,1.6386,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x180007bda",368.0000,416.0000,1.1304,0.8846,2.4757,42.6112,36.9088,2.7007,15.3036,31.5107,11.1005,36.9088,0.0000,0.6969,2.0037,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_criterion.cp313-win_amd64.pyd!0x18000f4c5",357.0000,1351.0000,3.7843,0.2642,0.4899,4.1988,9.3771,35.9695,49.9647,0.4199,3.7789,0.0000,9.3771,4.1964,31.7730,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\tree\_criterion.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x1800078ba",266.0000,353.0000,1.3271,0.7535,1.4837,51.8305,24.9255,3.3630,18.3974,43.5251,8.3054,24.9255,0.0000,2.3354,1.0276,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"python313.dll!0x1800866e2",257.0000,1447.0000,5.6304,0.1776,2.6015,23.4208,6.7396,9.9512,57.2868,3.3702,20.0507,0.0000,0.0000,8.8455,1.1057,"c:\users\jaisw\appdata\local\programs\python\python313\python313.dll"
+"_sorting.cp313-win_amd64.pyd!0x180007b5b",231.0000,281.0000,1.2165,0.8221,1.7537,43.7051,39.9579,2.9290,11.6544,33.3016,10.4034,39.9579,0.0000,1.0251,1.9038,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+"_sorting.cp313-win_amd64.pyd!0x18000789c",227.0000,314.0000,1.3833,0.7229,1.8565,46.6590,29.7026,2.9703,18.8116,37.6271,9.0319,29.7026,0.0000,1.3861,1.5842,"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd"
+
+"10 HOTTEST PROCESSES (Sort Event - CYCLES_NOT_IN_HALT)"
+PROCESS,"CYCLES_NOT_IN_HALT","RETIRED_INST","IPC","CPI","SMT_Disp_contention","Frontend_Bound","Bad_Speculation","Backend_Bound","Retiring","Frontend_Bound.Latency","Frontend_Bound.BW","Bad_Speculation.Mispredicts","Bad_Speculation.Pipeline_Restarts","Backend_Bound.Memory","Backend_Bound.CPU"
+"c:\users\jaisw\appdata\local\programs\python\python313\python.exe (PID:31132)",41260.0000,124898.0000,3.0271,0.3303,3.3743,32.6664,9.3976,18.7223,35.8395,20.8289,11.8376,9.2047,0.1929,13.2924,5.4299
+
+"10 HOTTEST MODULES (Sort Event - CYCLES_NOT_IN_HALT)"
+MODULE,"CYCLES_NOT_IN_HALT","RETIRED_INST","IPC","CPI","SMT_Disp_contention","Frontend_Bound","Bad_Speculation","Backend_Bound","Retiring","Frontend_Bound.Latency","Frontend_Bound.BW","Bad_Speculation.Mispredicts","Bad_Speculation.Pipeline_Restarts","Backend_Bound.Memory","Backend_Bound.CPU"
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\numpy\_core\_multiarray_umath.cp313-win_amd64.pyd",7882.0000,27256.0000,3.4580,0.2892,1.9198,29.5897,4.1170,24.3413,40.0322,18.1417,11.4479,3.8895,0.2275,17.6889,6.6524
+"c:\users\jaisw\appdata\local\programs\python\python313\python313.dll",7704.0000,23987.0000,3.1136,0.3212,1.9472,39.4847,4.5235,20.0012,34.0434,24.2757,15.2090,4.4738,0.0497,19.7354,0.2658
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\utils\_sorting.cp313-win_amd64.pyd",6407.0000,7597.0000,1.1857,0.8434,1.7034,43.9460,37.5682,2.6048,14.1776,34.0710,9.8750,37.4586,0.1095,0.9899,1.6149
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\cv2\cv2.pyd",3990.0000,11069.0000,2.7742,0.3605,10.4904,41.7329,1.9305,13.8171,32.0291,26.8796,14.8533,1.8640,0.0666,10.5986,3.2184
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\skimage\feature\_texture.cp313-win_amd64.pyd",3480.0000,15129.0000,4.3474,0.2300,1.8150,31.1854,1.8294,7.8780,57.2922,15.0620,16.1234,1.8294,0.0000,1.4188,6.4592
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\tree\_criterion.cp313-win_amd64.pyd",2626.0000,11667.0000,4.4429,0.2251,3.8573,9.0236,4.0793,29.3697,53.6701,5.0385,3.9850,2.5253,1.5540,5.5007,23.8690
+"c:\windows\system32\ucrtbase.dll",2043.0000,7332.0000,3.5888,0.2786,2.7523,22.2374,3.8694,25.6759,45.4651,12.7702,9.4671,3.8694,0.0000,6.9737,18.7022
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\scipy\ndimage\_nd_image.cp313-win_amd64.pyd",1386.0000,8285.0000,5.9776,0.1673,2.6822,14.6940,1.3076,13.7322,67.5839,4.8525,9.8415,0.7846,0.5231,8.2393,5.4929
+"c:\windows\system32\ntdll.dll",1250.0000,2739.0000,2.1912,0.4564,5.2371,36.6436,6.9145,24.9137,26.2911,24.1629,12.4807,6.5077,0.4067,24.1663,0.7474
+"i:\abhishek\hpc\hpc-iitb-epgd-sem-iii\.venv\lib\site-packages\sklearn\tree\_partitioner.cp313-win_amd64.pyd",738.0000,1444.0000,1.9566,0.5111,2.4756,13.0393,9.2317,51.6014,23.6520,7.4131,5.6262,8.3925,0.8392,32.5766,19.0247
+
+"10 HOTTEST THREADS (Sort Event - CYCLES_NOT_IN_HALT)"
+THREAD,"CYCLES_NOT_IN_HALT","RETIRED_INST","IPC","CPI","SMT_Disp_contention","Frontend_Bound","Bad_Speculation","Backend_Bound","Retiring","Frontend_Bound.Latency","Frontend_Bound.BW","Bad_Speculation.Mispredicts","Bad_Speculation.Pipeline_Restarts","Backend_Bound.Memory","Backend_Bound.CPU",THREAD ID
+"Thread-19704 (PID:31132)",37170.0000,116312.0000,3.1292,0.3196,2.1017,31.4768,10.0402,19.2776,37.1037,19.9127,11.5641,9.8338,0.2064,13.1992,6.0784,"19704"
+"Thread-34820 (PID:31132)",252.0000,498.0000,1.9762,0.5060,13.2778,54.7897,3.2566,6.6457,22.0302,38.7005,16.0891,3.2566,0.0000,6.6457,0.0000,"34820"
+"Thread-15880 (PID:31132)",251.0000,512.0000,2.0398,0.4902,15.7811,52.5428,0.0000,6.2529,25.4233,37.0794,15.4634,0.0000,0.0000,6.2529,0.0000,"15880"
+"Thread-34652 (PID:31132)",249.0000,514.0000,2.0643,0.4844,14.4706,53.2542,0.0000,5.8115,26.4637,31.0221,22.2321,0.0000,0.0000,4.4441,1.3674,"34652"
+"Thread-25472 (PID:31132)",234.0000,502.0000,2.1453,0.4661,14.6588,52.3147,1.0764,6.1163,25.8338,38.9699,13.3448,1.0764,0.0000,6.1163,0.0000,"25472"
+"Thread-36844 (PID:31132)",234.0000,513.0000,2.1923,0.4561,16.8532,50.5597,1.7897,4.6234,26.1740,33.7836,16.7761,1.7897,0.0000,3.1276,1.4958,"36844"
+"Thread-24676 (PID:31132)",233.0000,485.0000,2.0815,0.4804,14.9807,50.4518,8.0239,5.8820,20.6616,33.9046,16.5472,8.0239,0.0000,4.9333,0.9487,"24676"
+"Thread-46480 (PID:31132)",227.0000,502.0000,2.2115,0.4522,16.3940,51.6997,1.2358,7.3959,23.2745,31.3105,20.3891,0.8239,0.4119,5.6209,1.7750,"46480"
+"Thread-50480 (PID:31132)",226.0000,469.0000,2.0752,0.4819,15.3245,51.1789,1.1223,5.6633,26.7111,31.4280,19.7509,1.1223,0.0000,5.4535,0.2098,"50480"
+"Thread-32820 (PID:31132)",207.0000,469.0000,2.2657,0.4414,15.9370,50.9505,1.1876,5.0845,26.8404,36.1075,14.8430,1.1876,0.0000,5.0845,0.0000,"32820"

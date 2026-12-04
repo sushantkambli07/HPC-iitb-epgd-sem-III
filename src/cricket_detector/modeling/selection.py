@@ -17,6 +17,7 @@ import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.feature_selection import RFE, SelectKBest, f_classif
 
+from cricket_detector import progress
 from cricket_detector.config import FeatureSelectionConfig
 
 logger = logging.getLogger(__name__)
@@ -61,7 +62,10 @@ def _rfe(n_features: int, cfg: FeatureSelectionConfig, step: int, random_state: 
         random_state=random_state,
         n_jobs=cfg.rfe_n_jobs,  # baseline: None -> one core (HPC improvement E3a)
     )
-    return RFE(estimator, n_features_to_select=n_features, step=step)
+    # verbose=1 only feeds the live status line (one message per elimination step); it does
+    # not change the fit. Without a status line the baseline object is built unchanged.
+    return RFE(estimator, n_features_to_select=n_features, step=step,
+               verbose=1 if progress.is_active() else 0)
 
 
 def select_features(
@@ -96,7 +100,8 @@ def select_features(
 
         if cfg.method == "rfe":
             selector = _rfe(n_features, cfg, step=50, random_state=random_state)
-            X_selected = _fit_rfe(selector, X, y, rows)
+            with progress.rfe_progress(X.shape[1], n_features, 50):
+                X_selected = _fit_rfe(selector, X, y, rows)
             logger.info("Selected %d features (RFE)", n_features)
             return X_selected, selector
 
@@ -106,7 +111,8 @@ def select_features(
         X_temp = univariate.fit_transform(X, y)
         n_features = min(n_features, X_temp.shape[1])
         rfe = _rfe(n_features, cfg, step=cfg.rfe_step, random_state=random_state)
-        X_selected = _fit_rfe(rfe, X_temp, y, rows)
+        with progress.rfe_progress(X_temp.shape[1], n_features, cfg.rfe_step):
+            X_selected = _fit_rfe(rfe, X_temp, y, rows)
         logger.info("Selected %d features (hybrid: k=%d -> RFE)", n_features, k)
         return X_selected, (univariate, rfe)
 

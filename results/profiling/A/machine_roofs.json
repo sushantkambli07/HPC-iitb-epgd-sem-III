@@ -1,0 +1,53 @@
+{
+  "machine": {
+    "physical_cores": 6,
+    "logical_cpus": 12
+  },
+  "bandwidth": [
+    {
+      "level": "L2",
+      "threads": 1,
+      "working_set_mb": 0.6,
+      "median_gbs": 214.44501624115068,
+      "best_gbs": 216.43616103829677
+    },
+    {
+      "level": "L3",
+      "threads": 1,
+      "working_set_mb": 6.0,
+      "median_gbs": 116.43069922209467,
+      "best_gbs": 128.77802548621983
+    },
+    {
+      "level": "DRAM",
+      "threads": 1,
+      "working_set_mb": 1200.0,
+      "median_gbs": 37.90319521272204,
+      "best_gbs": 38.44992951960111
+    },
+    {
+      "level": "DRAM",
+      "threads": 6,
+      "working_set_mb": 1200.0,
+      "median_gbs": 33.91474374366396,
+      "best_gbs": 34.842233002761844
+    }
+  ],
+  "compute": [
+    {
+      "n": 4096,
+      "threads": 1,
+      "median_gflops": 62.757544521472845,
+      "best_gflops": 63.20805075247354
+    },
+    {
+      "n": 4096,
+      "threads": "all",
+      "median_gflops": 192.27233025931292,
+      "best_gflops": 193.36780722170576
+    }
+  ],
+  "ridge_1_thread": 1.6557322982735914,
+  "ridge_all_threads": 5.6692844773516455,
+  "method": "medians of 5 repeats after 1 warm-up; triad counts 40 B/element"
+}

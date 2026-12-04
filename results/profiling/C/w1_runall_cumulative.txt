@@ -1,0 +1,51 @@
+command: run-all -o data.train_subset=40 -o data.test_subset=10 -o paths.processed=data/processed/w1 -o paths.artifacts=artifacts/w1 -o paths.results=results/w1
+wall: 62.54s (includes profiler overhead)
+
+         24010399 function calls (23780446 primitive calls) in 70.886 seconds
+
+   Ordered by: cumulative time
+   List reduced from 11663 to 40 due to restriction <40>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+    676/3    0.128    0.000   63.787   21.262 text.py:416(_get_layout)
+   1946/3    0.008    0.000   60.323   20.108 text.py:47(_get_text_metrics_with_cache)
+        1    0.006    0.006   30.645   30.645 pipeline.py:55(run_extract)
+     28/3    0.000    0.000   23.705    7.902 text.py:114(_text_metrics)
+        2    0.032    0.016   23.603   11.801 extractor.py:51(extract_dataset)
+       50    0.036    0.001   23.522    0.470 extractor.py:28(extract_image_features)
+     32/3    8.486    0.265   23.330    7.777 backend_agg.py:251(get_text_width_height_descent)
+     3200    0.046    0.000   20.544    0.006 descriptors.py:213(tile_feature_vector)
+       43    0.001    0.000   17.733    0.412 parallel.py:54(__call__)
+     28/8    0.003    0.000   15.352    1.919 base.py:1381(wrapper)
+    15/12    0.000    0.000   14.924    1.244 _set_output.py:325(wrapped)
+        3    0.000    0.000   14.747    4.916 base.py:913(fit_transform)
+       15    0.001    0.000   14.735    0.982 _forest.py:302(fit)
+        1    0.000    0.000   14.717   14.717 selection.py:34(select_features)
+        1    0.000    0.000   14.501   14.501 _rfe.py:241(fit)
+        1    0.019    0.019   14.501   14.501 _rfe.py:279(_fit)
+       43    0.001    0.000   14.484    0.337 parallel.py:1995(__call__)
+2200/2001    0.055    0.000   14.413    0.007 parallel.py:140(__call__)
+  900/701    0.021    0.000   14.223    0.020 _forest.py:132(_parallel_build_trees)
+     2080    0.008    0.000   14.163    0.007 parallel.py:1914(_get_sequential_output)
+  900/701   13.147    0.015   13.759    0.020 _classes.py:226(_fit)
+        9    0.000    0.000   12.452    1.384 io.py:25(write_table)
+        9    0.000    0.000   12.445    1.383 generic.py:3828(to_csv)
+        9    0.000    0.000   12.444    1.383 format.py:978(to_csv)
+        9    0.000    0.000   12.442    1.382 csvs.py:246(save)
+        9    0.000    0.000   12.437    1.382 csvs.py:274(_save)
+        9    0.128    0.014   12.436    1.382 csvs.py:307(_save_body)
+      200    4.529    0.023   12.307    0.062 csvs.py:317(_save_chunk)
+      261    0.007    0.000    7.931    0.030 __init__.py:1(<module>)
+134416/134143    6.952    0.000    7.004    0.000 {method 'astype' of 'numpy.ndarray' objects}
+      251    0.005    0.000    6.989    0.028 managers.py:410(apply)
+      200    0.001    0.000    6.981    0.035 frame.py:1214(_get_values_for_csv)
+      200    0.001    0.000    6.977    0.035 managers.py:640(get_values_for_csv)
+      763    0.003    0.000    6.964    0.009 blocks.py:640(get_values_for_csv)
+      772    0.094    0.000    6.949    0.009 base.py:8570(get_values_for_csv)
+     6450    0.015    0.000    6.763    0.001 utils.py:582(fixed_func)
+     3200    0.045    0.000    6.110    0.002 descriptors.py:78(lbp_features)
+        1    0.000    0.000    5.967    5.967 pipeline.py:88(run_label)
+     6400    5.184    0.001    5.285    0.001 texture.py:318(local_binary_pattern)
+     3200    0.833    0.000    4.517    0.001 descriptors.py:91(hsv_color_features)
+
+

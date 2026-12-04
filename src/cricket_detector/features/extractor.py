@@ -48,6 +48,7 @@ import cv2
 import numpy as np
 import pandas as pd
 
+from cricket_detector import progress
 from cricket_detector.constants import GRID_SIZE, METADATA_COLUMNS, TILES_PER_IMAGE
 from cricket_detector.features.cache import FeatureCache
 from cricket_detector.features.descriptors import N_FEATURES, feature_columns, tile_feature_vector
@@ -206,6 +207,7 @@ def extract_dataset(
     def load(path: Path) -> _Loaded:
         return _load(path, cache, prepare)
 
+    progress.update(0, len(image_paths), "images")
     for index, (path, get) in enumerate(_loads_in_order(image_paths, load, prefetch), start=1):
         t0 = time.perf_counter()
         try:
@@ -213,6 +215,7 @@ def extract_dataset(
         except ImageReadError as exc:
             logger.warning("Skipping image: %s", exc)
             report.failed_images.append(path.name)
+            progress.update(index, len(image_paths), "images")  # live status line only
             continue
         finally:
             report.load_wait_seconds += time.perf_counter() - t0
@@ -233,6 +236,7 @@ def extract_dataset(
         row = len(names) * TILES_PER_IMAGE
         matrix[row:row + TILES_PER_IMAGE] = features
         names.append(path.name)
+        progress.update(index, len(image_paths), "images")  # live status line only
 
         if progress_every and (index % progress_every == 0 or index == len(image_paths)):
             elapsed = time.perf_counter() - start

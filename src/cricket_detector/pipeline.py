@@ -28,6 +28,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from cricket_detector import progress
 from cricket_detector.config import AppConfig
 from cricket_detector.constants import LABEL_COLUMN, SPLITS
 from cricket_detector.data import images as image_index
@@ -174,6 +175,7 @@ def run_extract(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
                             report.cache_hits, report.cache_misses)
         with recorder.stage(f"extract.{name}.write", format=config.table_format,
                             dtype=config.storage.dtype) as st:
+            progress.watch_file(config.features_file(name))  # status line: growing file size
             written = write_features(table, config.features_file(name))
             st.update(path=str(written.path), file_mb=round(written.bytes / 1024**2, 1))
         del table  # free the matrix before the next split is extracted
@@ -195,6 +197,7 @@ def run_label(config: AppConfig, recorder: RunRecorder) -> None:
         st["class_counts"] = {int(k): int(v) for k, v in counts.items()}
         logger.info("Label distribution: %s", st["class_counts"])
     with recorder.stage("label.write", format=config.table_format) as st:
+        progress.watch_file(config.labelled_train_file)  # status line: growing file size
         # same rows as the features (nothing dropped): npy hard-links the matrix instead of copying it
         same = config.features_file("train") if len(labelled) == len(features) else None
         written = write_features(labelled, config.labelled_train_file, same_matrix_as=same)
@@ -258,6 +261,7 @@ def run_predict(config: AppConfig, recorder: RunRecorder, split: str = "all") ->
             st.update(tiles=len(table), images=int(table["image"].nunique()),
                       margin_adjusted=result.n_adjusted)
         with recorder.stage(f"predict.{name}.write"):
+            progress.watch_file(config.predictions_file(name))
             write_table(table, config.predictions_file(name))
             write_table(build_grid(table, SPLITS[name]), config.grid_file(name))
         if LABEL_COLUMN in features.columns:
@@ -318,6 +322,7 @@ def run_mark(config: AppConfig, recorder: RunRecorder, splits: Sequence[str] | N
                 cells = row[[f"c{i:02d}" for i in range(1, 65)]].astype(int).tolist()
                 jobs.append((image_path, config.marked_dir(name) / f"marked_{row['ImageFileName']}",
                              cells))
+            progress.note(f"drawing {len(jobs)} overlay(s), n_jobs={config.marker.n_jobs}")
             written = len(draw_overlays(
                 jobs, config.marker.n_jobs, alpha=config.marker.alpha,
                 font_size=config.marker.font_size, draw_numbers=config.marker.draw_cell_numbers,
