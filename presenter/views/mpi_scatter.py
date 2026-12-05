@@ -8,8 +8,10 @@ FILE = "views/mpi_scatter.py"
 
 ui.header("6 · Live demo", "MPI scatter & gather on the Docker nodes",
           "A small, real MPI job on the team's four Docker nodes (Open MPI, <code>mpirun</code> on node1, one rank per "
-          "node): rank 0 broadcasts the job, scatters the images to every rank over the network, each rank extracts "
-          "the features of its own images with the pipeline's code (sending rank 0 a point-to-point message after "
+          "node): rank 0 broadcasts the job and scatters each rank its share. All four nodes mount the same "
+          "<code>/work</code> folder, so by default rank 0 scatters only the <b>chunk numbers</b> and every rank reads "
+          "its own images from the shared storage (switch to <b>image bytes</b> to send the images over MPI instead). "
+          "Each rank extracts the features of its own images with the pipeline's code (sending rank 0 a point-to-point message after "
           "each one), and Gatherv brings every feature block back to rank 0. Every MPI call is time-stamped on every "
           "rank and replayed below: communication in slow motion, compute fast-forwarded, the clock always in real "
           "time. (<b>Live MPI run</b> runs the whole pipeline on the same nodes.)")
@@ -23,7 +25,8 @@ _wf_set = st.session_state.get("mpi_set") or (sets[0] if sets else ("", "data/ra
 _wf_last = (st.session_state.get("mpi_scatter_runs") or [None])[-1]
 st.image(mpi_scatter.workflow_svg(st.session_state.get("mpi_ranks", 4), st.session_state.get("mpi_n", 8),
                                   mpi_scatter.mean_file_bytes(_wf_set[1]),
-                                  _wf_last["meta"].get("launch_s") if _wf_last else None), width="stretch")
+                                  _wf_last["meta"].get("launch_s") if _wf_last else None,
+                                  st.session_state.get("mpi_mode", "index")), width="stretch")
 st.caption("Five phases, left to right. Each lane is a separate process in its own container; the arrows are the "
            "only way data moves between them. The numbers follow the sliders below.")
 
@@ -71,6 +74,12 @@ with st.container(border=True):
     with k3:
         chosen = st.selectbox("Image folder", sets or [("—", "", 0)], format_func=lambda s: f"{s[0]} ({s[2]})",
                               key="mpi_set", disabled=not sets)
+    mode = st.radio("What rank 0 scatters", list(mpi_scatter.MODES), format_func=mpi_scatter.MODES.get,
+                    key="mpi_mode", horizontal=True,
+                    help="Chunk numbers: the nodes share storage (/work is the same folder on every node), so only "
+                         "(start, stop) travels over MPI, a few bytes per rank, and every rank reads its own files, "
+                         "in parallel. Image bytes: rank 0 reads all the files and sends ~0.5 MB per image over TCP, "
+                         "which is what you need when the nodes do NOT share storage.")
     where = mpi_scatter.placement(ranks)
     # Estimate from the last real run on these nodes (this session first, else the recorded sample): its start-up
     # (launch to barrier: mpirun over SSH + imports) and its per-image time. Both grow when the laptop is busy.
@@ -93,14 +102,15 @@ with st.container(border=True):
         st.warning("This would take more than a minute: use fewer images or more ranks. Other containers using the "
                    "CPU (see `docker stats`) slow every node down.", icon=":material/timer:")
     with st.expander("The command", icon=":material/terminal:"):
-        st.code(mpi_scatter.pretty_command(ranks, n_images, chosen[1] or "data/raw/test"), language="bash")
+        st.code(mpi_scatter.pretty_command(ranks, n_images, chosen[1] or "data/raw/test", mode), language="bash")
     go = st.button(f"Run on {ranks} MPI rank{'s' if ranks > 1 else ''}", type="primary",
                    icon=":material/rocket_launch:", disabled=not can_run, key="mpi_go")
 
 if go:
     bar = st.progress(0.0, text=f"mpirun -np {ranks} on node1: starting the ranks over SSH and importing the pipeline…")
     try:
-        with st.status(f"mpirun -np {ranks} python3 tools/mpi/mpi_live_demo.py --n {n_images}", expanded=True) as status:
+        with st.status(f"mpirun -np {ranks} python3 tools/mpi/mpi_live_demo.py --n {n_images} --scatter {mode}",
+                       expanded=True) as status:
             log = st.empty()
             lines: list[str] = []
 
@@ -109,7 +119,8 @@ if go:
                 if ph == "bcast":
                     text = f"rank 0 broadcast the job: {msg['images']} images over {msg['ranks']} ranks"
                 elif ph == "scatter":
-                    text = "rank 0 scattered the images to every rank"
+                    text = ("rank 0 scattered the chunk numbers; every rank reads its own files from /work"
+                            if msg.get("mode") == "index" else "rank 0 read the files and scattered the image bytes")
                 elif ph == "compute":
                     who = "rank 0 (itself)" if msg["from"] == 0 else f"message from rank {msg['from']}"
                     text = f"{who}: {msg['image']} done ({msg['done']} of {msg['total']})"
@@ -124,7 +135,7 @@ if go:
                 lines.append(f"[{t:5.1f} s] {text}")
                 log.code("\n".join(lines[-12:]), language=None)
 
-            run, tail = mpi_scatter.run_job(ranks, n_images, chosen[1], progress)
+            run, tail = mpi_scatter.run_job(ranks, n_images, chosen[1], progress, mode)
             status.update(label=f"MPI run finished: {run['meta']['n_images']} images on {ranks} ranks in "
                                 f"{run['meta']['launch_s']:.1f} s (launch to exit)", state="complete", expanded=False)
         runs.append(run)
@@ -159,7 +170,10 @@ if not run:
 m = run["meta"]
 k = [(f"{m['wall_s']:.1f} s", f"MPI time, barrier to reduce ({m['ranks']} ranks, {m['n_images']} images)", True),
      (f"{m['images_per_s']:.2f} img/s" if m.get("images_per_s") else "—", "throughput of this run"),
-     (f"{m['scatter_bytes'] / 1024 ** 2:.1f} MB", "image bytes scattered by rank 0"),
+     ((f"{m['scatter_bytes']:,} bytes", f"scattered by rank 0: chunk numbers only. The ranks read "
+       f"{m.get('read_bytes', 0) / 1024 ** 2:.1f} MB of images from shared /work themselves")
+      if m.get("scatter_mode") == "index" else
+      (f"{m['scatter_bytes'] / 1024 ** 2:.1f} MB", "image bytes scattered by rank 0 over MPI")),
      (f"{m['gather_bytes'] / 1024 ** 2:.1f} MB", "float32 features gathered on rank 0"),
      (f"{m['imbalance']:.2f}×" if m.get("imbalance") else "—", "load imbalance: slowest / fastest rank"),
      ("✓ verified" if m.get("gathered_ok") else "✗ mismatch", "every rank's block checksum matches on rank 0")]
@@ -193,7 +207,8 @@ with right:
 
 if len(runs) > 1:
     st.subheader("Runs on the Docker nodes, this session")
-    rows = [{"Run": i + 1, "Ranks": r["meta"]["ranks"], "Images": r["meta"]["n_images"],
+    rows = [{"Run": i + 1, "Scatter": r["meta"].get("scatter_mode", "bytes"), "Ranks": r["meta"]["ranks"],
+             "Images": r["meta"]["n_images"], "Scattered (KB)": round(r["meta"]["scatter_bytes"] / 1024, 2),
              "MPI time (s)": round(r["meta"]["wall_s"], 2), "Images / s": round(r["meta"]["images_per_s"], 3),
              "Per image (s)": round(r["meta"]["per_image_mean_s"], 2), "Imbalance": round(r["meta"]["imbalance"], 2)}
             for i, r in enumerate(runs)]
@@ -209,7 +224,13 @@ with st.expander("The MPI calls in the job (tools/mpi/mpi_live_demo.py)", icon="
 rank, size = comm.Get_rank(), comm.Get_size()
 
 job = comm.bcast(job, root=0)                       # 1. same job description on every rank
-mine = comm.scatter(chunks, root=0)                 # 2. rank r gets ITS block of images (raw bytes)
+
+# 2. scatter, --scatter index (default): only the chunk numbers travel; the nodes share /work
+start, stop = comm.scatter(blocks, root=0)          #    rank r gets (start, stop): a few bytes
+mine = [(n, (folder / n).read_bytes()) for n in names[start:stop]]   # each rank reads its own files
+
+# 2. scatter, --scatter bytes: rank 0 reads every file and sends the image bytes over MPI
+# mine = comm.scatter(chunks, root=0)               #    rank r gets ITS block of images (~0.5 MB each)
 
 for name, data in mine:                             # 3. compute, in this rank's own memory
     local[k] = features_from_arrays(*preprocess(decode_rgb(data)))

@@ -109,34 +109,39 @@ def placement(ranks: int) -> dict:
     return docker_mpi.placement(ranks)
 
 
-def command(ranks: int, n_images: int, folder_rel: str, out_name: str) -> list[str]:
+MODES = {"index": "Chunk numbers: every node reads its own files from the shared /work",
+         "bytes": "Image bytes: rank 0 reads every file and sends them over MPI"}
+
+
+def command(ranks: int, n_images: int, folder_rel: str, out_name: str, mode: str = "index") -> list[str]:
     """The exact host command: docker compose exec on node1, mpirun across the nodes, the demo job."""
     return [*docker_mpi.COMPOSE, "exec", "-T", "-u", "mpiuser", "node1",
             "mpirun", *MCA, "--hostfile", "docker/mpi/hostfile", "-np", str(ranks), "--map-by", "node",
             "-x", "PYTHONPATH=/work/src", "-x", "OMP_NUM_THREADS=1", "-x", "OPENBLAS_NUM_THREADS=1",
             "-x", "MKL_NUM_THREADS=1", "-x", "PYTHONUNBUFFERED=1",
             "python3", JOB_REL, "--n", str(n_images), "--images", f"/work/{folder_rel}",
-            "--out", f"/work/{OUT_REL}/{out_name}"]
+            "--out", f"/work/{OUT_REL}/{out_name}", "--scatter", mode]
 
 
-def pretty_command(ranks: int, n_images: int, folder_rel: str) -> str:
+def pretty_command(ranks: int, n_images: int, folder_rel: str, mode: str = "index") -> str:
     return (f"docker compose exec -T -u mpiuser node1 \\\n"
             f"  mpirun --hostfile docker/mpi/hostfile -np {ranks} --map-by node \\\n"
             f"    --mca btl self,vader,tcp --mca btl_tcp_if_include eth0 ... -x OMP_NUM_THREADS=1 \\\n"
-            f"  python3 {JOB_REL} --n {n_images} --images /work/{folder_rel} --out /work/{OUT_REL}/run.json")
+            f"  python3 {JOB_REL} --n {n_images} --images /work/{folder_rel} --out /work/{OUT_REL}/run.json \\\n    --scatter {mode}")
 
 
-def run_job(ranks: int, n_images: int, folder_rel: str, on_progress: Callable[[dict], None]) -> tuple[dict, str]:
+def run_job(ranks: int, n_images: int, folder_rel: str, on_progress: Callable[[dict], None],
+            mode: str = "index") -> tuple[dict, str]:
     """Run the MPI job on the Docker nodes; return (recorded run, console tail). Raises RuntimeError on failure."""
     cl = cluster()
     if not cl.ready:
         raise RuntimeError("The Docker cluster is not ready: start Docker Desktop and the four nodes first.")
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    name = f"run_{time.strftime('%Y%m%d_%H%M%S')}_p{ranks}_n{n_images}.json"
+    name = f"run_{time.strftime('%Y%m%d_%H%M%S')}_p{ranks}_n{n_images}_{mode}.json"
     out = OUT_DIR / name
     t0 = time.perf_counter()
     lines: list[str] = []
-    proc = subprocess.Popen(command(ranks, n_images, folder_rel, name), cwd=str(docker_mpi.DOCKER_DIR),
+    proc = subprocess.Popen(command(ranks, n_images, folder_rel, name, mode), cwd=str(docker_mpi.DOCKER_DIR),
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
                             errors="replace", bufsize=1, creationflags=_NO_WINDOW)
     try:
@@ -204,7 +209,8 @@ def rank_rows(run: dict) -> list[dict]:
         g = ev["gather"][0]
         rows.append({
             "Rank": r["rank"], "Node": r["host"], "PID": r["pid"], "Images": len(r["images"]),
-            "Received (MB)": round(ev["scatter"][0]["bytes"] / 1024 ** 2, 2),
+            "Scatter in (bytes)": ev["scatter"][0]["bytes"],
+            "Read from /work (MB)": round(sum(e["bytes"] for e in ev.get("read", [])) / 1024 ** 2, 2),
             "Compute (s)": round(sum(c["t1"] - c["t0"] for c in comp), 2),
             "Per image (s)": round(sum(c["t1"] - c["t0"] for c in comp) / len(comp), 2) if comp else None,
             # workers: waiting in Gatherv; rank 0: draining its receive queue after its own images
@@ -276,7 +282,7 @@ align-content:end;gap:3px 10px}
 background:#fff}
 .log .row b{font-variant-numeric:tabular-nums;color:var(--muted);font-weight:600;margin-right:4px}
 .log .row.new{box-shadow:0 0 0 1px #A3AAFF;background:#F4F5FF}
-.log .bcast{border-left-color:var(--violet)} .log .scatter{border-left-color:#9E77ED}
+.log .bcast{border-left-color:var(--violet)} .log .scatter{border-left-color:#9E77ED} .log .read{border-left-color:#98A2B3}
 .log .compute{border-left-color:var(--brand)} .log .done{border-left-color:var(--green)}
 .log .p2p{border-left-color:var(--amber)} .log .gather{border-left-color:var(--green)}
 .log .reduce{border-left-color:var(--teal)} .log .wait{border-left-color:#98A2B3}
@@ -332,6 +338,9 @@ for (const e of R.events) { const k = RK[e.rank]; if (e.kind === "compute") k.co
 RK.forEach(k => k.computes.sort((a, b) => a.t0 - b.t0));
 const IMG = Object.fromEntries(R.images.map(i => [i.name, i]));
 const root = RK[0];
+// index: only chunk numbers are scattered and every rank reads its own files from the shared storage;
+// bytes (and older recordings): rank 0 reads every file and scatters the image bytes.
+const IDX = R.meta.scatter_mode === "index";
 const END = Math.max(R.meta.wall_s, ...R.events.map(e => e.t1));
 
 // ---------------------------------------------------------------- the replay clock
@@ -339,8 +348,9 @@ const END = Math.max(R.meta.wall_s, ...R.events.map(e => e.t1));
 // compute is fast-forwarded. The clock in the banner and the timeline always show REAL recorded time.
 const W = [
   {name: "bcast", a: Math.min(...RK.map(k => k.bcast.t0)), b: Math.max(...RK.map(k => k.bcast.t1)), d: 2.6},
-  {name: "scatter", a: Math.min(root.read ? root.read.t0 : 1e9, ...RK.map(k => k.scatter.t0)),
-   b: Math.max(...RK.map(k => k.scatter.t1)), d: Math.min(7, 3 + 0.35 * R.images.length)},
+  {name: "scatter", a: Math.min(root.read && !IDX ? root.read.t0 : 1e9, ...RK.map(k => k.scatter.t0)),
+   b: Math.max(...RK.map(k => Math.max(k.scatter.t1, IDX && k.read ? k.read.t1 : 0))),
+   d: Math.min(7, 3 + 0.35 * R.images.length)},
   {name: "gather", a: root.gather.t0, b: Math.max(...RK.map(k => k.gather.t1)), d: 3.6},
   {name: "reduce", a: Math.min(...RK.map(k => k.reduce.t0)), b: Math.max(...RK.map(k => k.reduce.t1)), d: 2.6},
 ];
@@ -363,7 +373,7 @@ function Dinv(d) { if (d <= 0) return 0; for (let i = 1; i < Y.length; i++) if (
 W.forEach(w => { w.da = D(w.a); w.db = D(w.b); });
 const [WB, WS, WG, WR] = W;
 RK.forEach(k => { k.computes.forEach(c => { c.d0 = D(c.t0); c.d1 = D(c.t1); });
-  ["bcast", "scatter", "gather", "reduce"].forEach(n => { k[n].d0 = D(k[n].t0); k[n].d1 = D(k[n].t1); }); });
+  ["bcast", "scatter", "gather", "reduce", "read"].forEach(n => { if (k[n]) { k[n].d0 = D(k[n].t0); k[n].d1 = D(k[n].t1); } }); });
 
 // ---------------------------------------------------------------- stage layout
 const stage = document.getElementById("stage");
@@ -393,7 +403,7 @@ function onLink(r, f, back) {               // point on the root -> worker curve
 
 // the image pile on "disk"
 el("text", {x: PILE_X, y: rootY - 92, "font-size": 11, fill: "#5F6B80", "font-weight": 600}, stage)
-  .textContent = "disk · " + R.meta.folder;
+  .textContent = (IDX ? "shared /work · " : "disk · ") + R.meta.folder;
 const pile = R.images.map((im, j) => {
   const g = el("g", {}, stage);
   const x = PILE_X + (j % 4) * 3, y = rootY - 80 + j * Math.min(10, 150 / R.images.length);
@@ -401,6 +411,17 @@ const pile = R.images.map((im, j) => {
   el("image", {href: im.thumb, x, y, width: 96, height: 72, preserveAspectRatio: "xMidYMid slice"}, g);
   return {g, x, y};
 });
+// index mode: every node mounts the same folder, drawn as a faint line from the pile to each rank
+const PILE_OUT = [PILE_X + 96, rootY - 40];
+const slotOf = r => [(r === 0 ? RX : WX) + 56, nodeY(r)];
+function mountCtrl(r) { const [tx, ty] = slotOf(r); if (r === 0) return [(PILE_OUT[0] + tx) / 2, (PILE_OUT[1] + ty) / 2];
+  const up = ty <= rootY; return [RX + CW / 2, Math.max(8, Math.min(SH - 8, up ? Math.min(PILE_OUT[1], ty) - 150
+    : Math.max(PILE_OUT[1], ty) + 150))]; }
+function onMount(r, f) { const [x0, y0] = PILE_OUT, [cx, cy] = mountCtrl(r), [x1, y1] = slotOf(r), u = 1 - f;
+  return [u*u*x0 + 2*u*f*cx + f*f*x1, u*u*y0 + 2*u*f*cy + f*f*y1]; }
+if (IDX) for (let r = 0; r < P; r++) { const [cx, cy] = mountCtrl(r), [x1, y1] = slotOf(r);
+  el("path", {d: `M${PILE_OUT[0]},${PILE_OUT[1]} Q${cx},${cy} ${x1},${y1}`, fill: "none", stroke: "#B9C0D4",
+    "stroke-width": 1.4, "stroke-dasharray": "2 5", id: "mount" + r}, stage); }
 const pileLabel = el("text", {x: PILE_X, y: pile[pile.length - 1].y + 90, "font-size": 11, fill: "#5F6B80"}, stage);
 
 // rank cards
@@ -450,6 +471,10 @@ function packet(kind, opts) {
   if (kind === "img") {
     el("rect", {x: -21, y: -16, width: 42, height: 32, rx: 4, fill: "#fff", stroke: "#9E77ED", "stroke-width": 2}, g);
     el("image", {href: opts.thumb, x: -19, y: -14, width: 38, height: 28, preserveAspectRatio: "xMidYMid slice"}, g);
+  } else if (kind === "chunk") {
+    el("rect", {x: -25, y: -10, width: 50, height: 20, rx: 10, fill: "#fff", stroke: "#9E77ED", "stroke-width": 2}, g);
+    el("text", {x: 0, y: 4, "font-size": 10.5, fill: "#6941C6", "text-anchor": "middle", "font-weight": 700,
+      "font-family": "Consolas, monospace"}, g).textContent = opts.label;
   } else if (kind === "job") {
     el("rect", {x: -20, y: -10, width: 40, height: 20, rx: 10, fill: "#7A5AF8"}, g);
     el("text", {x: 0, y: 4, "font-size": 10.5, fill: "#fff", "text-anchor": "middle", "font-weight": 700}, g)
@@ -471,7 +496,21 @@ function packet(kind, opts) {
 }
 // bcast: the same job description to every rank
 for (let r = 1; r < P; r++) packet("job", {r, dep: WB.da + .15 * (WB.db - WB.da), arr: WB.da + .8 * (WB.db - WB.da)});
-// scatter: rank 0 reads every file, then each rank's block travels to it, image by image
+// scatter, index mode: a few bytes per rank (the chunk numbers) over MPI, then every rank reads its own files
+// from the shared storage, all at the same time
+const BLK = RK.map(k => { const ix = R.images.map((m, i) => m.rank === k.r ? i : -1).filter(i => i >= 0);
+  return ix.length ? [ix[0], ix[ix.length - 1] + 1] : [0, 0]; });
+if (IDX) {
+  const span = WS.db - WS.da;
+  for (let r = 1; r < P; r++) packet("chunk", {r, dep: WS.da + span * .04, arr: WS.da + span * .36,
+    label: `[${BLK[r][0]},${BLK[r][1]})`});
+  RK.forEach(k => k.info.images.forEach((n, i) => {
+    const dep = WS.da + span * (.42 + .07 * i);
+    packet("img", {r: k.r, name: n, thumb: IMG[n].thumb, pile: R.images.findIndex(m => m.name === n), direct: true,
+      dep, arr: Math.min(WS.db - span * .02, dep + span * .38)});
+  }));
+} else
+// scatter, bytes mode: rank 0 reads every file, then each rank's block travels to it, image by image
 {
   const order = []; RK.forEach(k => k.info.images.forEach(n => order.push([k.r, n])));
   const span = WS.db - WS.da;
@@ -503,9 +542,18 @@ const LOG = [];
 const add = (d, t, cls, html) => LOG.push({d, t, cls, html});
 add(WB.da + .8 * (WB.db - WB.da), RK[P-1].bcast.t1, "bcast",
   `<b>${fmt(RK[P-1].bcast.t1, 3)}s</b>rank 0 → all ${P} ranks: <i>bcast</i> job description (${kb(root.bcast.bytes)})`);
-if (root.read) add(WS.da + .05 * (WS.db - WS.da), root.read.t1, "scatter",
-  `<b>${fmt(root.read.t1, 3)}s</b>rank 0 read ${R.meta.n_images} files from disk (${mb(R.meta.scatter_bytes)})`);
-RK.forEach(k => { const ims = PK.filter(p => p.kind === "img" && p.r === k.r);
+if (root.read && !IDX) add(WS.da + .05 * (WS.db - WS.da), root.read.t1, "scatter",
+  `<b>${fmt(root.read.t1, 3)}s</b>rank 0 read ${R.meta.n_images} files from disk (${mb(R.meta.image_bytes || R.meta.scatter_bytes)})`);
+if (IDX) RK.forEach(k => {
+  const ch = PK.find(p => p.kind === "chunk" && p.r === k.r);
+  add(ch ? ch.arr : WS.da + .04 * (WS.db - WS.da), k.scatter.t1, "scatter", `<b>${fmt(k.scatter.t1, 3)}s</b>rank ${k.r} ← ` +
+    `chunk [${BLK[k.r][0]}, ${BLK[k.r][1]}): ${k.scatter.bytes} bytes <i>scatter</i>${k.r === 0 ? " (its own)" : ""}`);
+  const ims = PK.filter(p => p.kind === "img" && p.r === k.r);
+  if (k.read) add(ims.length ? Math.max(...ims.map(p => p.arr)) : WS.db, k.read.t1, "read", `<b>${fmt(k.read.t1, 3)}s</b>` +
+    `rank ${k.r} read its ${k.info.images.length} file(s) from shared /work: ${kb(k.read.bytes)} in ` +
+    `${fmt((k.read.t1 - k.read.t0) * 1000, 1)} ms, no MPI`);
+});
+else RK.forEach(k => { const ims = PK.filter(p => p.kind === "img" && p.r === k.r);
   const d = ims.length ? Math.max(...ims.map(p => p.arr)) : WS.db;
   add(d, k.scatter.t1, "scatter", `<b>${fmt(k.scatter.t1, 3)}s</b>rank ${k.r} ← ${k.info.images.length} image(s), ` +
     `${kb(k.scatter.bytes)} <i>scatter</i>${k.r === 0 ? " (keeps its own block)" : ""}`); });
@@ -545,7 +593,8 @@ function seg(r, t0, t1, fill, title, minw = 3) {
   el("title", {}, s).textContent = title; return s;
 }
 RK.forEach(k => {
-  if (k.read) seg(0, k.read.t0, k.read.t1, "#98A2B3", `rank 0 reads files ${fmt((k.read.t1 - k.read.t0) * 1000, 1)} ms`);
+  if (k.read) seg(k.r, k.read.t0, k.read.t1, "#98A2B3", `rank ${k.r} reads ${IDX ? "its own files from /work" : "every file"} ` +
+    `${fmt((k.read.t1 - k.read.t0) * 1000, 1)} ms`);
   seg(k.r, k.bcast.t0, k.bcast.t1, "#7A5AF8", `bcast ${fmt((k.bcast.t1 - k.bcast.t0) * 1000, 1)} ms`);
   seg(k.r, k.scatter.t0, k.scatter.t1, "#9E77ED", `scatter ${fmt((k.scatter.t1 - k.scatter.t0) * 1000, 1)} ms`);
   k.computes.forEach((c, i) => seg(k.r, c.t0, c.t1, i % 2 ? "#6172F3" : "#444CE7", `${c.image}: ${fmt(c.t1 - c.t0)} s`, 2));
@@ -579,7 +628,11 @@ G.addEventListener("click", ev => {
 const TXT = {
   bcast: ["MPI_Bcast", "comm.bcast(job, root=0)", "Rank 0 sends the SAME job description to every rank: the image " +
     "list and which block of images each rank owns. One call; afterwards every rank has an identical copy."],
-  scatter: ["MPI_Scatter", "mine = comm.scatter(chunks, root=0)", `Rank 0 reads the files and hands each rank a ` +
+  scatter: IDX ? ["MPI_Scatter", "start, stop = comm.scatter(blocks, root=0)", `Rank 0 sends each rank only its ` +
+    `CHUNK NUMBERS (${R.meta.scatter_bytes} bytes in total), not the images. Every node mounts the same /work folder, ` +
+    `so each rank then reads its own files (${mb(R.meta.read_bytes || 0)} in all) from the shared storage, all at once. ` +
+    `No image data crosses the MPI network.`]
+    : ["MPI_Scatter", "mine = comm.scatter(chunks, root=0)", `Rank 0 reads the files and hands each rank a ` +
     `DIFFERENT block of images as raw bytes (${mb(R.meta.scatter_bytes)} in total), over the network between the ` +
     `nodes. Rank 0 keeps its own block.`],
   compute: ["Compute", "features_from_arrays(*preprocess(decode_rgb(data)))", "Every rank works only on its own " +
@@ -636,6 +689,11 @@ function render(d) {
     const recvd = new Set(PK.filter(p => p.kind === "img" && p.r === k.r && d >= p.arr).map(p => p.name));
     let s1 = "", s2 = "", s3 = "", col = "#444CE7", active = false;
     if (d < WB.db) { s1 = k.r ? "MPI_Bcast: receiving" : "MPI_Bcast: sending"; s2 = "the job description"; col = "#7A5AF8"; active = true; }
+    else if (d < WS.db && IDX) { const ch = PK.find(p => p.kind === "chunk" && p.r === k.r);
+      if (ch && d < ch.arr) { s1 = "MPI_Scatter: receiving"; s2 = "its chunk numbers"; }
+      else if (k.r === 0 && d < WS.da + .42 * (WS.db - WS.da)) { s1 = "MPI_Scatter: sending"; s2 = "chunk numbers to every rank"; }
+      else { s1 = "reading from /work"; s2 = `${recvd.size} of ${k.info.images.length} file(s) read`; }
+      s3 = `chunk [${BLK[k.r][0]}, ${BLK[k.r][1]})`; col = "#9E77ED"; active = true; }
     else if (d < WS.db) { s1 = k.r ? "MPI_Scatter: receiving" : "MPI_Scatter: sending";
       s2 = `${recvd.size} of ${k.info.images.length} image(s) here`; col = "#9E77ED"; active = true; }
     else if (cur) { s1 = "computing features"; s2 = cur.image; const f = (d - cur.d0) / (cur.d1 - cur.d0);
@@ -680,16 +738,21 @@ function render(d) {
       const f = ease((d - p.dep) / (p.arr - p.dep));
       if (p.kind === "img") {
         const sp = pile[p.pile], sx = sp.x + 48, sy = sp.y + 36;
-        if (p.r === 0) { place(p.g, lerp(sx, RX + 56, f), lerp(sy, rootY, f)); }
+        if (p.direct) { if (f < .12) { const g = f / .12; place(p.g, lerp(sx, PILE_OUT[0], g), lerp(sy, PILE_OUT[1], g)); }
+          else { const [x, y] = onMount(p.r, (f - .12) / .88); place(p.g, x, y); } }
+        else if (p.r === 0) { place(p.g, lerp(sx, RX + 56, f), lerp(sy, rootY, f)); }
         else if (f < .3) { const g = f / .3; place(p.g, lerp(sx, RX + CW, g), lerp(sy, rootY, g)); }
         else { const [x, y] = onLink(p.r, (f - .3) / .7, false); place(p.g, x, y); }
-      } else { const back = p.kind !== "job"; const [x, y] = onLink(p.r, f, back); place(p.g, x, y); }
+      } else { const back = p.kind !== "job" && p.kind !== "chunk"; const [x, y] = onLink(p.r, f, back); place(p.g, x, y); }
       vis = true;
     }
     if (!vis && p.g.getAttribute("display") !== "none") p.g.setAttribute("display", "none");
   }
   // links glow while something travels on them
-  for (let r = 1; r < P; r++) { const busy = PK.some(p => p.r === r && d >= p.dep && d < p.arr);
+  if (IDX) for (let r = 0; r < P; r++) { const on = PK.some(p => p.direct && p.r === r && d >= p.dep && d < p.arr);
+    const M = document.getElementById("mount" + r); M.setAttribute("stroke", on ? "#98A2B3" : "#B9C0D4");
+    M.setAttribute("stroke-width", on ? 2.4 : 1.4); }
+  for (let r = 1; r < P; r++) { const busy = PK.some(p => !p.direct && p.r === r && d >= p.dep && d < p.arr);
     const L = document.getElementById("link" + r); L.setAttribute("stroke", busy ? "#A3AAFF" : "#D0D5DD");
     L.setAttribute("stroke-width", busy ? 3 : 2); }
   // log
@@ -733,7 +796,8 @@ def mean_file_bytes(rel: str) -> float:
 WORKFLOW_W, WORKFLOW_H = 1200, 560
 
 
-def workflow_svg(ranks: int, n_images: int, mean_bytes: float, launch_s: Optional[float] = None) -> str:
+def workflow_svg(ranks: int, n_images: int, mean_bytes: float, launch_s: Optional[float] = None,
+                 mode: str = "index") -> str:
     """Swimlane diagram of one run: lanes = processes, columns = phases, arrows = messages."""
     from html import escape
 
@@ -810,12 +874,21 @@ def workflow_svg(ranks: int, n_images: int, mean_bytes: float, launch_s: Optiona
         arrow(0, 2, 195, 398, "#98A2B3")
 
     # ② Distribute
-    box(1, 222, 48, "4 · MPI_Bcast(job)", ["image list + who gets which"], "#7A5AF8")
-    box(1, 278, 64, "5 · MPI_Scatter(chunks)", [f"reads {n_images} files ({scatter_mb:.1f} MB)",
-                                                 f"keeps its own {per_rank} image(s)"], "#9E77ED")
+    if mode == "index":
+        box(1, 222, 48, "4 · MPI_Bcast(job)", ["image list + folder"], "#7A5AF8")
+        box(1, 278, 64, "5 · MPI_Scatter(blocks)", ["(start, stop) per rank: bytes", f"reads its own {per_rank} file(s)"],
+            "#9E77ED")
+        if ranks > 1:
+            box(1, 372, 76, "receive + read", ["the job (bcast), its chunk no.", f"reads its own {per_rank} file(s)",
+                                               f"from shared /work ≈ {scatter_mb / ranks:.1f} MB"], "#9E77ED", stack=True)
+    else:
+        box(1, 222, 48, "4 · MPI_Bcast(job)", ["image list + who gets which"], "#7A5AF8")
+        box(1, 278, 64, "5 · MPI_Scatter(chunks)", [f"reads {n_images} files ({scatter_mb:.1f} MB)",
+                                                     f"keeps its own {per_rank} image(s)"], "#9E77ED")
+        if ranks > 1:
+            box(1, 372, 76, "receive", ["the job (bcast)", f"its {per_rank} image(s) as bytes",
+                                        f"≈ {scatter_mb / ranks:.1f} MB over TCP (scatter)"], "#9E77ED", stack=True)
     if ranks > 1:
-        box(1, 372, 76, "receive", ["the job (bcast)", f"its {per_rank} image(s) as bytes",
-                                    f"≈ {scatter_mb / ranks:.1f} MB over TCP (scatter)"], "#9E77ED", stack=True)
         arrow(1, 0, 246, 392, "#7A5AF8")
         arrow(1, 1, 310, 420, "#9E77ED")
 

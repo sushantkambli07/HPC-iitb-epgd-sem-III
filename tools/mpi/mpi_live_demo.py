@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Live MPI demo: scatter images, extract features on every rank, gather the results.
+r"""Live MPI demo: scatter images, extract features on every rank, gather the results.
 
 A small, fully instrumented run for the presenter app (page "MPI live: scatter & gather"). Every rank
 time-stamps every MPI call it makes, and rank 0 writes them to one JSON file that the page replays as an
@@ -8,8 +8,13 @@ matrix by ``cricket_detector`` (the same code as the serial extract stage).
 
 The communication pattern (SPMD: rank 0 is the root AND does its share of the work):
 
-  1. ``bcast``    rank 0 sends the job description (image names, decomposition) to every rank
-  2. ``scatter``  rank 0 reads the image files and sends each rank its block of images, as raw bytes
+  1. ``bcast``    rank 0 sends the job description (image names, folder) to every rank
+  2. ``scatter``  each rank gets its OWN share of the work. Two variants (``--scatter``):
+                  ``index`` (default): only the chunk numbers (start, stop) are scattered: a few bytes per rank.
+                      Every node mounts the same storage (/work on the Docker nodes), so each rank then reads
+                      its own image files itself, in parallel. No image data crosses the MPI network.
+                  ``bytes``: rank 0 reads every file and scatters the raw image bytes (~0.5 MB per image) over
+                      MPI: what you would do if the nodes did NOT share storage.
   3. compute      each rank decodes its images and extracts the features, one image at a time
   4. ``isend``    after each image a worker sends a small progress message to rank 0 (point-to-point);
                   rank 0 receives them between its own images (``iprobe`` + ``recv``)
@@ -18,7 +23,10 @@ The communication pattern (SPMD: rank 0 is the root AND does its share of the wo
 
 Usage: on the Docker nodes (docker/mpi), the way the presenter page runs it (one OpenCV/BLAS thread per rank):
     cd docker/mpi
-    docker compose exec -T -u mpiuser node1 mpirun --hostfile docker/mpi/hostfile -np 4 --map-by node         --mca btl self,vader,tcp --mca btl_tcp_if_include eth0 --mca oob_tcp_if_include eth0         -x PYTHONPATH=/work/src -x OMP_NUM_THREADS=1         python3 tools/mpi/mpi_live_demo.py --n 8 --images /work/data/raw/test --out /work/results/mpi_scatter/run.json
+    docker compose exec -T -u mpiuser node1 mpirun --hostfile docker/mpi/hostfile -np 4 --map-by node \
+        --mca btl self,vader,tcp --mca btl_tcp_if_include eth0 --mca oob_tcp_if_include eth0 \
+        -x PYTHONPATH=/work/src -x OMP_NUM_THREADS=1 \
+        python3 tools/mpi/mpi_live_demo.py --n 8 --images /work/data/raw/test --out /work/results/mpi_scatter/run.json
 Any other MPI works too (mpirun -np 4 python3 tools/mpi/mpi_live_demo.py --n 8 --out run.json).
 """
 from __future__ import annotations
@@ -27,6 +35,7 @@ import argparse
 import base64
 import json
 import os
+import pickle
 import platform
 import sys
 import time
@@ -73,6 +82,9 @@ def main() -> int:
     ap.add_argument("--images", default=str(ROOT / "data" / "raw" / "test"), help="image folder")
     ap.add_argument("--n", type=int, default=12, help="number of images")
     ap.add_argument("--out", required=True, help="JSON file written by rank 0")
+    ap.add_argument("--scatter", choices=("index", "bytes"), default="index",
+                    help="index: scatter only the chunk numbers, every rank reads its own files from the shared "
+                         "storage (default); bytes: rank 0 reads every file and scatters the image bytes")
     args = ap.parse_args()
 
     t_launch = time.time()
@@ -96,35 +108,48 @@ def main() -> int:
         return MPI.Wtime() - t0
 
     # 1. bcast: the job description --------------------------------------------------------------------------
-    job = None
+    job = blocks = None
     if rank == 0:
         paths = pick_images(Path(args.images), args.n)
-        job = {"names": [p.name for p in paths], "folder": str(Path(args.images)),
-               "blocks": [block_range(len(paths), size, r) for r in range(size)]}
-        say({"phase": "bcast", "images": len(paths), "ranks": size})
+        blocks = [list(block_range(len(paths), size, r)) for r in range(size)]
+        job = {"names": [p.name for p in paths], "folder": str(Path(args.images)), "mode": args.scatter}
+        if args.scatter == "bytes":
+            job["blocks"] = blocks
+        say({"phase": "bcast", "images": len(paths), "ranks": size, "mode": args.scatter})
     a = now()
     job = comm.bcast(job, root=0)
     events.append({"rank": rank, "kind": "bcast", "t0": a, "t1": now(),
                    "bytes": len(json.dumps(job))})
     names = job["names"]
-    start, stop = job["blocks"][rank]
+    folder = Path(job["folder"])
 
-    # 2. scatter: rank 0 reads the files and sends every rank its block of images as raw bytes ---------------
-    chunks = None
-    if rank == 0:
+    if job["mode"] == "index":
+        # 2a. scatter only the chunk numbers: rank r gets (start, stop), a few bytes ---------------------------
+        if rank == 0:
+            say({"phase": "scatter", "mode": "index"})
         a = now()
-        folder = Path(job["folder"])
-        chunks = [[(names[i], (folder / names[i]).read_bytes()) for i in range(s, e)] for s, e in job["blocks"]]
-        events.append({"rank": 0, "kind": "read", "t0": a, "t1": now(),
-                       "bytes": sum(len(b) for c in chunks for _, b in c)})
-        say({"phase": "scatter"})
-    a = now()
-    mine = comm.scatter(chunks, root=0)
-    events.append({"rank": rank, "kind": "scatter", "t0": a, "t1": now(),
-                   "bytes": sum(len(b) for _, b in mine), "images": [n for n, _ in mine]})
-    image_bytes = {n: len(b) for n, b in mine}
-    if rank == 0:
-        all_bytes = {n: len(b) for c in chunks for n, b in c}
+        start, stop = comm.scatter(blocks, root=0)
+        events.append({"rank": rank, "kind": "scatter", "t0": a, "t1": now(),
+                       "bytes": len(pickle.dumps([start, stop])), "images": names[start:stop]})
+        # ... and every rank reads ITS OWN files from the shared storage, all ranks at the same time
+        a = now()
+        mine = [(names[i], (folder / names[i]).read_bytes()) for i in range(start, stop)]
+        events.append({"rank": rank, "kind": "read", "t0": a, "t1": now(),
+                       "bytes": sum(len(b) for _, b in mine)})
+    else:
+        # 2b. scatter the image bytes: rank 0 reads every file and sends each rank its block ------------------
+        start, stop = job["blocks"][rank]
+        chunks = None
+        if rank == 0:
+            a = now()
+            chunks = [[(names[i], (folder / names[i]).read_bytes()) for i in range(s, e)] for s, e in blocks]
+            events.append({"rank": 0, "kind": "read", "t0": a, "t1": now(),
+                           "bytes": sum(len(b) for c in chunks for _, b in c)})
+            say({"phase": "scatter", "mode": "bytes"})
+        a = now()
+        mine = comm.scatter(chunks, root=0)
+        events.append({"rank": rank, "kind": "scatter", "t0": a, "t1": now(),
+                       "bytes": sum(len(b) for _, b in mine), "images": [n for n, _ in mine]})
         del chunks
 
     # 3 + 4. compute, with point-to-point progress messages to rank 0 -----------------------------------------
@@ -213,8 +238,9 @@ def main() -> int:
     sends = {(e["rank"], e["image"]): e["t"] for ev in all_events for e in ev if e["kind"] == "send"}
     messages = [{"src": m["src"], "dst": 0, "image": m["image"], "ts": sends[(m["src"], m["image"])],
                  "tr": m["tr"]} for m in received]
-    folder = Path(job["folder"])
-    images = [{"name": n, "rank": next(r for r, (s, e) in enumerate(job["blocks"]) if s <= i < e),
+    all_bytes = {n: (folder / n).stat().st_size for n in names}
+    every = [e for ev in all_events for e in ev]
+    images = [{"name": n, "rank": next(r for r, (s, e) in enumerate(blocks) if s <= i < e),
                "kb": round(all_bytes[n] / 1024, 1), "thumb": thumbnail((folder / n).read_bytes())}
               for i, n in enumerate(names)]
     flat_events = sorted((e for ev in all_events for e in ev if e["kind"] not in ("send", "recv")),
@@ -233,7 +259,10 @@ def main() -> int:
                  "imbalance": t_max / t_min if t_min > 0 else None,
                  "per_image_mean_s": sum(image_times) / len(image_times) if image_times else None,
                  "images_per_s": len(names) / wall if wall > 0 else None, "tiles": tiles,
-                 "features_per_tile": N_FEATURES, "scatter_bytes": sum(all_bytes.values()),
+                 "features_per_tile": N_FEATURES, "scatter_mode": job["mode"],
+                 "scatter_bytes": sum(e["bytes"] for e in every if e["kind"] == "scatter"),
+                 "image_bytes": sum(all_bytes.values()),
+                 "read_bytes": sum(e["bytes"] for e in every if e["kind"] == "read"),
                  "gather_bytes": int(matrix.nbytes), "gathered_ok": gathered_ok,
                  "launch_to_end_s": time.time() - t_launch},
         "ranks": [{k: v for k, v in i.items() if k != "checksum"} for i in sorted(infos, key=lambda i: i["rank"])],
